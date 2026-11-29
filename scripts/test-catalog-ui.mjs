@@ -109,11 +109,20 @@ try {
   assert.equal(await mobile.locator("article h2:visible").first().innerText(), title);
   assert.equal(await mobile.getByRole("button", { name: "მონახაზის გამოქვეყნება" }).count(), 0);
   assert.equal(await publicName(), initial);
+  await mobile.goto(base + "/admin/settings/khidi");
+  await mobile.waitForURL(url => url.pathname === "/admin/login");
   await mobile.goto(base + "/admin/settings");
   await mobile.waitForURL(url => url.pathname === "/admin/login");
 
   console.log("Mobile draft saved, preview private, editor restricted.");
   await login(page, admin, "/admin");
+  await page.goto(base + "/admin/settings");
+  await page.getByRole("link", { name: "ხიდთან დაკავშირება", exact: true }).click();
+  await page.getByRole("heading", { name: "ხიდთან დაკავშირება" }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "განაცხადის გაგზავნა" }).isDisabled(), "incomplete seller/domain prevent sending an invitation");
+  await page.getByRole("link", { name: "გამყიდველის რეკვიზიტების შევსება" }).click();
+  await page.waitForURL("**/admin/settings#seller");
+  await page.goto(base + "/admin");
   await visible(page.locator('main a[href="/admin/catalog?status=draft"]')).click();
   // Follow the handoff directly into the catalog's existing draft filter.
   await visible(page.getByRole("heading", { name: "პროდუქტების მართვა" })).waitFor();
