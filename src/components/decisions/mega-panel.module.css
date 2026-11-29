@@ -57,3 +57,33 @@
 .modelSearch button { display:grid; place-items:center; min-width:48px; min-height:48px; border-radius:var(--store-radius); background:var(--accent); color:var(--accent-ink); }
 @container (min-width:560px) { .homeGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @container (min-width:1100px) { .homeGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } .homeCard {padding:1.15rem;} }
+
+.mobileBack { display:none; }
+.previewGrid { display:grid; grid-template-columns:minmax(0,1fr); gap:.6rem; margin:.5rem 0; }
+.previewDetails { margin-bottom:.5rem; font-size:.85rem; color:var(--ink-2); }
+.previewDetails summary { cursor:pointer; padding:.4rem 0; }
+.productCard { display:grid; gap:.5rem; border:1px solid var(--line); border-radius:var(--store-radius); background:var(--surface); padding:.6rem; min-width:0; }
+.productTop { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:.6rem; min-width:0; text-decoration:none; }
+.productPhoto { position:relative; display:grid; place-items:center; aspect-ratio:1; width:76px; border-radius:var(--store-radius); background:var(--bg); overflow:hidden; color:var(--ink-2); text-align:center; font-size:.7rem; }
+.productPhoto img { object-fit:contain; }
+.productInfo { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
+.productInfo h5 { font-size:.85rem; line-height:1.45; font-weight:650; }
+.productInfo strong { font-size:1rem; }
+.productStock { font-size:.8rem; color:var(--ink-2); }
+.productStock[data-status="in_stock"] { color:var(--accent); }
+.productActions { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; border-top:1px solid var(--line); padding-top:.4rem; }
+.productDetails,.productBuy { display:inline-flex; align-items:center; justify-content:center; min-height:44px; font-size:.8rem; padding:.5rem .65rem; border-radius:var(--store-radius); }
+.productDetails { border:1px solid var(--line); }
+.productBuy { background:var(--accent); color:var(--accent-ink); font-weight:650; }
+.productBuy:disabled { opacity:.5; }
+@media (min-width:1024px) {
+ .previewGrid { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+}
+@media (max-width:1023px) {
+ .work[data-detail="true"] > .rail,.equipment[data-detail="true"] > .equipmentControls { display:none; }
+ .work[data-detail="false"] > .content,.equipment[data-detail="false"] > .content { display:none; }
+ .mobileBack { display:flex; align-items:center; gap:.5rem; min-height:44px; color:var(--accent); font-size:.875rem; font-weight:600; }
+}
+@container (min-width:900px) {
+ .homeGrid[data-contact="false"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

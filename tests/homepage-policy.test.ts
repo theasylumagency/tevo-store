@@ -119,7 +119,7 @@ test("publication checks active promises while inactive unfinished content remai
   assert.ok(diagnosis.warnings.some(e => e.code === "empty_collection"));
 });
 
-test("offer and guide primary layouts are blocked when their commercial premise no longer holds", () => {
+test("offer is blocked without a real discount; guide uses fallback shortcuts", () => {
   const doc = initialHome();
   doc.preset = "offer";
   doc.offer.product = "at-1";
@@ -131,14 +131,15 @@ test("offer and guide primary layouts are blocked when their commercial premise 
   assert.ok(assessHome(doc, catalog([product(1)]), { now: localTime("2027-02-01T12:00") }).errors.some(e => e.code === "offer_unavailable"));
   doc.preset = "guide";
   doc.guide.tasks = [{ title: "მორწყვა", text: "", type: "MISSING" }];
-  assert.ok(assessHome(doc, c).errors.some(e => e.code === "empty_guide"));
+  assert.ok(assessHome(doc, c).warnings.some(e => e.code === "unavailable_tasks"));
+  assert.ok(!assessHome(doc, c).errors.some(e => e.block === "guide"));
 });
 
-test("an unfinished guide destination autosaves but cannot become the primary published guide", () => {
+test("an unfinished editorial shortcut autosaves and falls back to real catalog tasks", () => {
   const doc = initialHome();
   doc.preset = "guide";
   doc.guide.tasks = [{ title: "ნიადაგის დამუშავება", text: "", type: "" }];
   const draft = parseHome(doc);
   assert.equal(draft.guide.tasks[0].type, "");
-  assert.ok(assessHome(draft, catalog([product(1)])).errors.some(e => e.code === "empty_guide"));
+  assert.ok(assessHome(draft, catalog([product(1)])).warnings.some(e => e.code === "unavailable_tasks"));
 });

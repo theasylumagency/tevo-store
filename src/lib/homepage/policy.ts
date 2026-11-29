@@ -1,6 +1,7 @@
 import type { Catalog } from "@/lib/catalog/types";
 import { blockNames, inWindow, normalizeHome, type Block, type HomeDocument, type HomeTarget } from "./model";
-import { homeEligible, homeSelection, resolveHomeTarget } from "./selection";
+import { tasksForType } from "@/lib/decisions/tasks";
+import { homeSelection, resolveHomeTarget } from "./selection";
 
 export interface HomeIssue { code: string; message: string; block?: Block | "intro" }
 export interface HomeAssessment {
@@ -66,12 +67,9 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
     }
   }
   if (active.includes("guide")) {
-    const valid = doc.guide.tasks.filter(task => task.title.trim() && catalog.products.some(p => homeEligible(p) && p.product_type === task.type));
-    if (!valid.length) (doc.preset === "guide" ? errors : warnings).push({ code: "empty_guide", block: "guide",
-      message: "არჩევაში დახმარებისთვის დაამატე მინიმუმ ერთი დასახელებული ამოცანა შესაბამისი ხელმისაწვდომი პროდუქტებით." });
-    else required(doc.guide.title, "არჩევაში დახმარების სექციას სათაური სჭირდება.", "guide");
-    if (valid.length && valid.length < doc.guide.tasks.length) warnings.push({ code: "unavailable_tasks", block: "guide",
-      message: "ზოგი ამოცანა დაუსრულებელია ან შესაბამისი პროდუქტი არ აქვს და არ გამოჩნდება." });
+    const valid=doc.guide.tasks.filter(task=>task.title.trim()&&tasksForType(task.type).some(t=>t.id!=="parts")&&catalog.products.some(p=>p.visible&&p.product_type===task.type));
+    if (valid.length < doc.guide.tasks.length || !valid.length) warnings.push({ code: "unavailable_tasks", block:"guide",
+      message:"ზოგი მოკლე გადასასვლელი მიუწვდომელია. მუდმივი სამუშაოების არჩევა მოქმედი კატალოგის მიხედვით შეივსება." });
   }
   if (active.includes("advice")) {
     required(doc.advice.title, "რჩევას სათაური სჭირდება.", "advice");

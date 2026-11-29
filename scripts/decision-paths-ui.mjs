@@ -11,16 +11,24 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     await page.goto(base);
     const entry=visible(page.getByTestId("decision-entry"));
     await entry.waitFor();
+    assert.equal(await page.locator('[data-home-block="guide"]').count(),0);
+    if(await entry.getByTestId("home-contact").count())assert.ok(await entry.getByTestId("home-contact").locator('a[href^="tel:"],a[href^="mailto:"]').count());
     await visible(entry.getByTestId("home-work")).click();
     const dialog=visible(page.getByRole("dialog"));
     await dialog.waitFor();
     assert.equal(await dialog.getByTestId("mega-tab-work").getAttribute("aria-pressed"),"true");
     const work=visible(dialog.getByTestId("mega-work"));
+    assert.equal(await work.locator('[data-task-id="parts"]').count(),0);
+    await visible(work.locator('[data-task-id="soil"]')).click();
+    assert.equal(await work.locator('nav[aria-label="სამუშაოები"]').isVisible(),false);
+    assert.equal(await work.getByTestId("work-budget").count(),0);
+    await visible(work.getByRole("button",{name:"ყველა სამუშაო",exact:true})).click();
     await visible(work.locator('[data-task-id="soil"]')).click();
     await visible(work.getByRole("button",{name:"ტექნიკას ვეძებ",exact:true})).click();
     const group=visible(work.locator('a[href*="/motoblock"]'));
     await group.waitFor();
     assert.match(await group.innerText(),new RegExp(String(expected.length)));
+    assert.ok(await work.getByTestId("panel-product").count()>0);
     await work.getByTestId("work-budget").fill("0");
     const filtered=visible(work.locator('a[href*="/motoblock?price_to=0"]'));
     await filtered.waitFor();
@@ -29,6 +37,10 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     await dialog.getByTestId("mega-tab-equipment").click();
     const equipment=visible(dialog.getByTestId("mega-equipment"));
     await equipment.waitFor();
+    assert.ok(await equipment.getByTestId("equipment-model").locator("optgroup").count());
+    await equipment.getByTestId("equipment-query").fill("no-model-xyz-999");
+    assert.equal(await equipment.getByTestId("equipment-model").locator("option").count(),1);
+    await equipment.getByTestId("equipment-query").fill("");
     const model=equipment.getByTestId("equipment-model");
     const id=await model.locator("option").nth(1).getAttribute("value");
     assert.ok(id);
@@ -36,10 +48,21 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     await model.selectOption(id);
     const result=await (await response).json();
     assert.equal(result.machine.id,id);
+    await visible(equipment.getByRole("button",{name:"სხვა მოდელი",exact:true})).waitFor();
+    for(const c of result.candidates){
+      const card=equipment.locator(`[data-testid="panel-product"][data-product-id="${c.id}"]`);
+      await card.waitFor();
+      const allowed=c.evidence==="fits"&&c.price!==null&&c.price>0&&["in_stock","low_stock"].includes(c.availability);
+      assert.equal(await card.getByTestId("panel-add-to-cart").count(),allowed?1:0);
+    }
     await visible(equipment.getByTestId("save-equipment")).click();
     await visible(equipment.getByText("შენახულია ამ ბრაუზერში",{exact:true})).waitFor();
     await dialog.getByTestId("mega-tab-work").click();
     assert.equal(await work.getByTestId("work-budget").inputValue(),"0","work context survives switching views");
+    await visible(work.getByRole("button",{name:"ტექნიკა უკვე მაქვს",exact:true})).click();
+    assert.equal(await dialog.getByTestId("mega-tab-equipment").getAttribute("aria-pressed"),"true");
+    assert.equal(await visible(dialog.getByTestId("equipment-type")).inputValue(),"MOTOBLOCK");
+    assert.match(await dialog.getByTestId("mega-equipment").innerText(),/მიწის დამუშავება/);
     await page.keyboard.press("Escape");
     await dialog.waitFor({state:"hidden"});
     await page.getByTestId("home-work").evaluate(el=>{if(document.activeElement!==el)throw Error("focus not restored");});
@@ -58,6 +81,9 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     assert.equal(await visible(page.getByTestId("mega-tab-categories")).getAttribute("aria-pressed"),"true");
     assert.ok(await visible(page.getByRole("dialog")).locator('a[href="/search"]').count());
     await page.keyboard.press("Escape");
+    await page.goto(base+"/info/contact");
+    await visible(page.getByTestId("public-contact")).waitFor();
+    assert.ok(!(await page.locator("main").innerText()).includes("[შესავსებია:"));
     await page.goto(base+"/choose/soil");
     const section=visible(page.getByTestId("task-products"));
     await section.locator("[data-product-card]").first().waitFor();

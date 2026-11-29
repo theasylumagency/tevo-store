@@ -5,20 +5,20 @@ import { getIndex, getNavigation } from "@/lib/catalog";
 import { getStore } from "@/config/store";
 import { t } from "@/i18n";
 import { getSettings } from "@/lib/settings";
-import { formatPhone } from "@/lib/phone";
+import { contactPresentation } from "@/lib/contact-presentation";
 import { createSearchIndex } from "@/lib/catalog/search";
 import { availablePaymentMethods, paymentsMode } from "@/lib/payments/providers";
 import { StoreNavigation } from "./StoreNavigation";
 
 export async function Header() {
   const store = getStore();
-  const [nav, { catalog, visible }] = await Promise.all([getNavigation(), getIndex()]);
+  const [nav, { catalog, visible }, {contact}] = await Promise.all([getNavigation(), getIndex(), getSettings()]);
   return (
     <header className="relative z-30 border-b border-line bg-surface">
       {store.showReview && (
         <div className="bg-warn-soft px-4 py-2 text-center text-sm leading-5 text-warn">{t("review.banner")}</div>
       )}
-      <StoreNavigation storeId={store.id} storeName={store.name} nav={nav} searchIndex={createSearchIndex(catalog, visible)} />
+      <StoreNavigation contact={contactPresentation(contact)} maxQuantity={store.maxQuantityPerLine} storeId={store.id} storeName={store.name} nav={nav} searchIndex={createSearchIndex(catalog, visible)} />
     </header>
   );
 }
@@ -42,7 +42,8 @@ async function PaymentNote() {
 
 export async function Footer() {
   const { contact } = await getSettings();
-  const phone = contact.phone ? formatPhone(contact.phone) : null;
+  const channels=contactPresentation(contact);
+  const phone=channels.phone?.label;
   return (
     <footer className="mt-16 border-t border-line bg-surface">
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-sm sm:grid-cols-[1fr_2fr]">
@@ -55,10 +56,10 @@ export async function Footer() {
           </ul>
         </div>
         <div className="space-y-2 text-sm leading-6 text-ink-2">
-          {(phone || contact.email || contact.hours) && (
+          {(phone || channels.email || channels.hours) && (
             <p className="text-sm text-ink" data-testid="footer-contact">
-              {phone && <a href={`tel:${contact.phone!.replace(/[^\d+]/g, "")}`} className="mr-3 font-semibold">{phone}</a>}
-              {contact.email && <a href={`mailto:${contact.email}`} className="mr-3 underline">{contact.email}</a>}
+              {phone && <a href={channels.phone!.href} className="mr-3 font-semibold">{phone}</a>}
+              {channels.email && <a href={channels.email.href} className="mr-3 underline">{channels.email.label}</a>}
               {contact.hours && <span className="text-ink-2">{contact.hours}</span>}
             </p>
           )}

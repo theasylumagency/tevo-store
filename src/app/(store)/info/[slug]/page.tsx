@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LEGAL, LEGAL_SLUGS, type LegalSlug } from "@/content/legal";
+import { ContactDetails } from "@/components/ContactDetails";
 import { LegalText } from "@/components/LegalText";
 import { AnalyticsPreferenceControl } from "@/components/analytics/AnalyticsPreference";
 import { getStoreProfile } from "@/lib/settings";
@@ -39,7 +40,8 @@ async function InfoContent({ params }: PageProps<"/info/[slug]">) {
         {!store.legalReviewed && (
           <p className="mb-6 rounded-card border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">{t("legal.draft")}</p>
         )}
-        <LegalText blocks={page.blocks} store={store} />
+        {slug === "contact" && <ContactDetails contact={store.contact} />}
+        <LegalText blocks={slug === "contact" ? page.blocks.slice(1) : page.blocks} store={store} />
         {slug === "privacy" && <AnalyticsPreferenceControl />}
       </article>
     </div>
