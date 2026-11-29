@@ -120,6 +120,4 @@ export function spec(p: Product, key: string) {
   return p.specs.find((s) => s.key === key);
 }
 
-export function mainImage(p: Product) {
-  return p.media.find((m) => m.role === "main") ?? p.media[0];
-}
+export { mainImage } from "./product-media";
