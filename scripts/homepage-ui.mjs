@@ -11,6 +11,8 @@ async function capture(page, filename) {
 }
 async function assertHomeGuardrails(home, context) {
   await home.waitFor({ state: "visible" });
+  assert.equal(await home.getAttribute("data-home-presentation"), "standard", `${context}: reference presentation selected`);
+  assert.equal(await home.getAttribute("data-home-renderer"), "standard", `${context}: same reference renderer`);
   assert.equal(await home.locator("h1").count(), 1, `${context}: exactly one page heading`);
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
