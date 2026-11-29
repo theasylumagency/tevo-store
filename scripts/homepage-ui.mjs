@@ -188,7 +188,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   const seasonalReason = "სეზონური სამუშაო ბაღში";
   const clock = Date.now();
   const wallTime = offset => new Date(clock + 4 * 3600000 + offset).toISOString().slice(0, 16);
-  await visible(page.getByLabel("მოკლე ტექსტი", {exact:true})).fill(seasonalReason);
+  await visible(page.getByRole("textbox", {name: /^მოკლე ტექსტი/})).fill(seasonalReason);
   await visible(page.getByLabel("სეზონის დაწყება · თბილისი")).fill(wallTime(-86400000));
   await visible(page.getByLabel("სეზონის დასრულება · თბილისი")).fill(wallTime(86400000));
   await visible(page.getByRole("button", { name: "შენახვა და წინასწარი ნახვა" })).click();
