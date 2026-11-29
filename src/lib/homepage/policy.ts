@@ -38,6 +38,11 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
   if (doc.categoryIds.length && doc.categoryIds.some(id => !catalog.categories.some(c => c.id === id && catalog.products.some(p => p.visible && p.category === id)))) {
     warnings.push({ code: "missing_categories", block: "catalog", message: "ზოგი გამორჩეული კატეგორია ამჟამად ცარიელია. თუ არცერთი დარჩა, გამოჩნდება მთელი კატალოგი." });
   }
+  if (active.includes("seasonal") && (doc.seasonal.start || doc.seasonal.end)) {
+    if (!doc.seasonal.start || !doc.seasonal.end || doc.seasonal.end <= doc.seasonal.start)
+      errors.push({ code: "seasonal_window", block: "seasonal", message: "სეზონური ბეიჯისთვის მიუთითე დაწყება და მასზე გვიანი დასრულება." });
+    required(doc.seasonal.text, "სეზონური ბეიჯისთვის მოკლედ აღწერე, რა სამუშაოსთვის შეარჩიე პროდუქტები.", "seasonal");
+  }
   for (const key of ["picks", "seasonal"] as const) {
     if (!active.includes(key)) continue;
     const collection = doc[key], selected = view[key];

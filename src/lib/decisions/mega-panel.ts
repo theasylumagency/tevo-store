@@ -74,6 +74,7 @@ export function canAddEquipment(candidate: Pick<EquipmentCandidate,"evidence"|"p
     (candidate.availability==="in_stock"||candidate.availability==="low_stock");
 }
 const COMPONENTS = new Set(["TRAILER", "AGRI_ATTACHMENT", "IRRIGATION_ACCESSORY", "TIRE", "TUBE", "WHEEL_RIM", "ENGINE", "SPARE_PART", "ACCESSORY", "CONSUMABLE"]);
+export const isEquipmentComponent = (type: string) => COMPONENTS.has(type);
 const RELATED: readonly RelationType[] = ["spare_part", "accessory", "consumable"];
 const cleanReason = (reason?: string) => reason?.trim() || null;
 /** Only explicit published relations. An accessory's fits -> exact machine ID

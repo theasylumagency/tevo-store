@@ -335,3 +335,19 @@ export const storeSales = pgTable("store_sales", {
   closedAt: timestamp("closed_at", { withTimezone: true }),
   closedBy: text("closed_by"),
 }, t => [index("store_sales_product_idx").on(t.storeId, t.productId, t.ends)]);
+
+export const dailyPicks = pgTable("daily_picks", {
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  day: date("day").notNull(),
+  productId: text("product_id").notNull(),
+  reason: text("reason").notNull(),
+  actor: text("actor").notNull(),
+  revision: uuid("revision").notNull().defaultRandom(),
+}, t => [primaryKey({ columns: [t.storeId, t.day] })]);
+
+export const productDebuts = pgTable("product_debuts", {
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  productId: text("product_id").notNull(),
+  // A null date records legacy inventory whose original publication time is unknown.
+  firstPublished: timestamp("first_published", { withTimezone: true }),
+}, t => [primaryKey({ columns: [t.storeId, t.productId] })]);

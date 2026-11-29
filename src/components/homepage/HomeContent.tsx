@@ -5,7 +5,8 @@ import { availableTasks, tasksForType } from "@/lib/decisions/tasks";
 import { contactPresentation } from "@/lib/contact-presentation";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import Image, { getImageProps } from "next/image";
-import { cacheLife, cacheTag } from "next/cache";
+import { badgeView } from "@/lib/badges/public";
+import { ProductBadge } from "@/components/badges/ProductBadge";
 import { getIndex, getNavigation, mainImage, toSlug, type Product } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { getStore } from "@/config/store";
@@ -43,17 +44,13 @@ function Photo({ file, options, available, priority, previewScreen, compact = fa
   </picture></div>;
 }
 
-export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
-  doc: HomeDocument; offerOpen: boolean; previewScreen?: Screen;
+export async function HomeContent({ doc: input, offerOpen, previewScreen, previewAt }: {
+  doc: HomeDocument; offerOpen: boolean; previewScreen?: Screen; previewAt?: number;
 }) {
-  "use cache";
   const doc = normalizeHome(input);
   const active = doc.layouts[doc.preset];
-  if (active.includes("popular")) { cacheLife("minutes"); cacheTag("home-sales"); }
-  else cacheLife("hours");
-  cacheTag("catalog", "media", "homepage", "settings");
-  const [index, nav, media, sales, store] = await Promise.all([getIndex(), getNavigation(), getAvailableMedia(),
-    active.includes("popular") ? getTopSellers() : [], getStoreProfile()]);
+  const [index, nav, media, sales, store, badges] = await Promise.all([getIndex(), getNavigation(), getAvailableMedia(),
+    active.includes("popular") ? getTopSellers() : [], getStoreProfile(), previewScreen ? badgeView(doc, previewAt) : badgeView()]);
   const { offer, picks, seasonal, popular, sections } = homeSelection(doc, index.visible, sales, offerOpen);
   const available = new Set(media);
   const review = getStore().showReview;
@@ -65,7 +62,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
   const hasIntroAction = !!introTarget && !!doc.intro.target.label.trim();
   function productCards(products: Product[]) {
     return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4}>
-      {products.map(p => <li key={p.id}><ProductCard p={p} available={available}
+      {products.map(p => <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} available={available}
         brand={p.brand ? index.brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
     </ul></div>;
   }
@@ -91,6 +88,11 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
   const primaryOffer = doc.preset === "offer" && !!offer;
   const primaryGuide = doc.preset === "guide";
   const catalogLink = <Link href="/search" className={foundation.quietAction}>სრული კატალოგი<ChevronIcon size={18}/></Link>;
+  const dailyPick = badges.dayProduct && !(primaryOffer && offer?.id === badges.dayProduct.id) && <section className={css.advice} aria-label="დღის პროდუქტი">
+      <div><p className={foundation.eyebrow}>დღის პროდუქტი</p><h2 className={foundation.sectionTitle}><Link href={"/p/" + badges.dayProduct.slug}>{badges.dayProduct.name}</Link></h2>
+        <p className={css.adviceCopy}>{badges.byId.get(badges.dayProduct.id)?.badge?.detail}</p>
+        <Link className={foundation.secondaryAction} href={"/p/" + badges.dayProduct.slug}>პროდუქტის ნახვა</Link></div>
+    </section>;
   return <div className={css.home} data-home-preset={doc.preset}><div className={css.stack}>
     {!primaryOffer && <header className={css.hero} data-photo={!!introPhoto} data-compact={primaryGuide}>
       <div className={css.heroCopy}>
@@ -106,7 +108,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
       </div>
       {introPhoto && <Photo file={introPhoto} options={doc.intro} available={available} priority={!primaryGuide} compact={primaryGuide} previewScreen={previewScreen}/>}
     </header>}
-    {!primaryOffer && <DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />}
+    {!primaryOffer && <><DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />{dailyPick}</>}
     {sections.map(({ key, fallback }) => {
       if (key === "catalog") return <section key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
@@ -130,6 +132,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
         return <Fragment key={key}><section aria-labelledby="home-offer-title" className={css.offer} data-home-block={key} data-photo={!!photo}>
           <div className={css.heroCopy}><p className={foundation.eyebrow}>{doc.offer.title.trim() || blockNames.offer}</p>
             <Heading id="home-offer-title" className={primaryOffer ? foundation.pageTitle : foundation.sectionTitle}>{offer.name}</Heading>
+            {badges.byId.has(offer.id) && <ProductBadge data={badges.byId.get(offer.id)!} detailed/>}
             {doc.offer.text && <p className={foundation.lead}>{doc.offer.text}</p>}
             <div className={css.offerPrice}><Price price={offer.price} size="lg"/></div>
             <p className={css.availability}>{t(`product.availability.${offer.availability.status}`)}</p>
@@ -139,8 +142,9 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
             </div>
           </div>
           {photo && <Photo file={photo} options={doc.offer} available={available} priority={primaryOffer} previewScreen={previewScreen}/>}
-        </section>{primaryOffer && <DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />}</Fragment>;
+        </section>{primaryOffer && <><DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />{dailyPick}</>}</Fragment>;
       }
+      if (key === "seasonal" && !badges.seasonOpen) return null;
       if (key === "guide") return null; // folded into the permanent entry shortcuts
       if (key === "picks" || key === "seasonal" || key === "popular") {
         const collection = key === "popular" ? null : doc[key];

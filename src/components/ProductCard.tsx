@@ -1,3 +1,5 @@
+import type { ProductBadges } from "@/lib/badges/model";
+import { ProductBadge } from "./badges/ProductBadge";
 import Link from "next/link";
 import type { Product } from "@/lib/catalog";
 import { mainImage } from "@/lib/catalog";
@@ -8,12 +10,13 @@ import { t } from "@/i18n";
 import { formatSpec, productHighlights } from "@/lib/catalog/product-presentation";
 import css from "./storefront/catalog.module.css";
 
-export function ProductCard({ p, brand, available, review }: {
+export function ProductCard({ p, brand, available, review, badge }: {
   p: Product;
   brand: string | null;
   available: Set<string>;
   review?: boolean;
   showDetails?: boolean;
+  badge?: ProductBadges;
 }) {
   const img = mainImage(p);
   const details = productHighlights(p);
@@ -27,6 +30,7 @@ export function ProductCard({ p, brand, available, review }: {
           {brand && <span className={css.brand}>{brand}</span>}
           {p.model && <span className={css.model}><span className="sr-only">მოდელი: </span>{p.model}</span>}
         </span>
+        {badge && <ProductBadge data={badge}/>}
         <span className={css.name}>{p.name}</span>
         {p.subtitle && <span className={css.subtitle}>{p.subtitle}</span>}
         {details.length > 0 && <dl className={css.specs}>{details.map(s => <div key={s.key}>

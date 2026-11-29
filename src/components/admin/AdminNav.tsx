@@ -16,6 +16,7 @@ const groups: { label: string; sections: Section[] }[] = [
   ] },
   { label: "მაღაზია", sections: [
     { href: "/admin/catalog", title: "კატალოგი", icon: "catalog", editor: true },
+    { href: "/admin/badges", title: "პროდუქტის ბეიჯები", icon: "calendar" },
     { href: "/admin/pricing", title: "ფასები", icon: "pricing" },
     { href: "/admin/voice", title: "მაღაზიის ხმა", icon: "voice", editor: true },
     { href: "/admin/homepage", title: "მთავარი გვერდი", icon: "homepage" },

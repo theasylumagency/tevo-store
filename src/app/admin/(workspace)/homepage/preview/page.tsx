@@ -71,7 +71,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
       <div data-storefront-theme="" data-testid="homepage-preview" className="mx-auto bg-bg p-4 text-ink"
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
-        <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewScreen={mobile ? "mobile" : "desktop"}/>
+        <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>
     </div>
   </div>;

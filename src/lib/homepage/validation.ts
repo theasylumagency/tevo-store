@@ -37,7 +37,7 @@ const schema = z.object({
   offer: z.object({ title, text, ...media, product: z.union([sku, z.literal("")]), start: date, end: date, fallback: z.enum(["hide", "picks"]) }),
   guide: z.object({ title, tasks: z.array(z.object({ title, text, type })).max(6) }),
   picks: collection,
-  seasonal: collection.default(defaults.seasonal),
+  seasonal: collection.extend({ start: date.optional(), end: date.optional() }).default(defaults.seasonal),
   advice: z.object({ title, text, target }).default(defaults.advice),
   service: z.object({ title, items: z.array(z.enum(Object.keys(serviceNames) as [keyof typeof serviceNames, ...(keyof typeof serviceNames)[]]))
     .max(4).refine(a => new Set(a).size === a.length) }).default(defaults.service),

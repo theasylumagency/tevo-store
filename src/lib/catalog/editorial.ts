@@ -8,6 +8,7 @@ import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type
 import { samePrice } from "./pricing";
 import type { Product } from "./types";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
+import { recordDebuts } from "./debuts";
 import { reconcileSales } from "./sales";
 
 export { lockedCatalog, nextCatalogVersion } from "./lock";
@@ -47,6 +48,8 @@ export async function importCatalog() {
     if (input.digest === row.digest) return false;
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);
+    const previous = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
+    await recordDebuts(tx, row.storeId, publication.published.products.filter(p => p.visible && !previous.has(p.id)), new Date());
     await recordPrices(tx, row.storeId, row.published.products, publication.published.products, "import");
     await tx.update(storeCatalogs).set({ ...input, ...publication, saleWindows: await reconcileSales(tx, row, input.source, publication.published, "იმპორტი"), policyVersion: row.policyVersion + 1 }).where(forStore());
     return true;

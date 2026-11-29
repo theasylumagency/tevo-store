@@ -35,10 +35,9 @@ function BrandLinks({ index, category, close }: { index: CatalogSearchIndex; cat
   return <details className="my-4 rounded-xl border border-line p-3"><summary className="cursor-pointer font-semibold text-sm">ბრენდები ამ კატეგორიაში</summary><div className="mt-2 flex flex-wrap gap-2">{brands.map(b=><Link key={b.id} onNavigate={close} href={categoryHref(category)+"?"+new URLSearchParams({brand:b.id})} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">{b.name}<span className="text-ink-2">{counts.get(b.id)}</span></Link>)}</div></details>;
 }
 
-export function StoreNavigation({ storeId, storeName, nav, searchIndex, contact, maxQuantity }: {
+export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuantity }: {
   contact: ContactPresentation;
   maxQuantity:number;
-  storeId: string;
   storeName: string;
   nav: NavigationCategory[];
   searchIndex: CatalogSearchIndex;
@@ -178,7 +177,7 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex, contact,
             <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
           </div>}
           {open && <div hidden={view!=="equipment"} className={view==="equipment"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
-            <EquipmentView key={panel?.selection?.task??"no-task"} index={searchIndex} storeId={storeId} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
+            <EquipmentView key={panel?.selection?.task??"no-task"} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
           </div>}
           <nav aria-label="მომხმარებლის დახმარება" className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-line bg-bg/60 px-5 py-3 lg:px-6">
             <Link href="/search" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</Link>

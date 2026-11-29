@@ -48,7 +48,7 @@ export interface HomeDocument {
   offer: HomePhoto & { title: string; text: string; product: string; start: string; end: string; fallback: "hide" | "picks" };
   guide: { title: string; tasks: { title: string; text: string; type: string }[] };
   picks: HomeCollection;
-  seasonal: HomeCollection;
+  seasonal: HomeCollection & { start?: string; end?: string };
   advice: { title: string; text: string; target: HomeTarget };
   service: { title: string; items: ServiceItem[] };
   popularTitle: string;
