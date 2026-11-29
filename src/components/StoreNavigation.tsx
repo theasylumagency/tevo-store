@@ -9,6 +9,11 @@ import { ChoiceLinks } from "./choices/ChoiceLinks";
 import { OverlayDialog } from "./OverlayDialog";
 import { SearchBox } from "./SearchBox";
 import { CategoryIcon, ChevronIcon, CloseIcon, GridIcon } from "./StoreIcons";
+import { useCatalogPanel } from "./decisions/CatalogPanelProvider";
+import { WorkView, EquipmentView } from "./decisions/MegaPanelViews";
+import type { PanelView } from "@/lib/decisions/mega-panel";
+import { reportDecisionEvent } from "@/lib/analytics/client";
+import mega from "./decisions/mega-panel.module.css";
 
 export interface NavigationCategory {
   id: string;
@@ -21,12 +26,24 @@ export interface NavigationCategory {
 const categoryHref = (category: NavigationCategory) => `/catalog/${category.slug}`;
 const typeHref = (category: NavigationCategory, type: NavigationCategory["types"][number]) => `${categoryHref(category)}/${type.slug}`;
 
-export function StoreNavigation({ storeName, nav, searchIndex }: {
+function BrandLinks({ index, category, close }: { index: CatalogSearchIndex; category: NavigationCategory; close: () => void }) {
+  const counts=new Map<string,number>();
+  for(const p of index.products) if(p.categoryId===category.id && p.brandId) counts.set(p.brandId,(counts.get(p.brandId)??0)+1);
+  const brands=index.brands.filter(b=>counts.has(b.id)).sort((a,b)=>(counts.get(b.id)??0)-(counts.get(a.id)??0)||a.name.localeCompare(b.name));
+  if(!brands.length)return null;
+  return <details className="my-4 rounded-xl border border-line p-3"><summary className="cursor-pointer font-semibold text-sm">ბრენდები ამ კატეგორიაში</summary><div className="mt-2 flex flex-wrap gap-2">{brands.map(b=><Link key={b.id} onNavigate={close} href={categoryHref(category)+"?"+new URLSearchParams({brand:b.id})} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">{b.name}<span className="text-ink-2">{counts.get(b.id)}</span></Link>)}</div></details>;
+}
+
+export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
+  storeId: string;
   storeName: string;
   nav: NavigationCategory[];
   searchIndex: CatalogSearchIndex;
 }) {
-  const [open, setOpen] = useState(false);
+  const panel = useCatalogPanel();
+  const closePanel = panel?.closePanel;
+  const open = panel?.selection !== null && panel?.selection !== undefined;
+  const view = panel?.selection?.view ?? "categories";
   const [selected, setSelected] = useState<string | null>(null);
   const [mobileCategory, setMobileCategory] = useState<string | null>(null);
   const lastMobileCategory = useRef<string | null>(null);
@@ -34,11 +51,11 @@ export function StoreNavigation({ storeName, nav, searchIndex }: {
 
   useLayoutEffect(() => {
     return () => {
-      setOpen(false);
+      closePanel?.();
       setMobileCategory(null);
       lastMobileCategory.current = null;
     };
-  }, []);
+  }, [closePanel]);
 
   const desktopCategory = nav.find((category) => category.id === selected) ?? nav[0];
   const mobileCurrent = nav.find((category) => category.id === mobileCategory);
@@ -54,14 +71,19 @@ export function StoreNavigation({ storeName, nav, searchIndex }: {
     return type ? [{ ...item, href: type.href }] : [];
   });
 
-  function close() { setOpen(false); }
+  function close() { panel?.closePanel(); setMobileCategory(null); lastMobileCategory.current = null; }
+  function changeView(next: PanelView) {
+    panel?.openPanel(next, panel.selection?.task, panel.selection?.brand);
+    void reportDecisionEvent(next === "categories" ? "mega_categories" : next === "work" ? "mega_work" : "mega_equipment");
+  }
   function openCatalog(event: MouseEvent<HTMLButtonElement>) {
     // Some touch browsers do not focus clicked buttons. Restore focus to the
     // catalog trigger on close, rather than reopening a previously focused search.
     event.currentTarget.focus({ preventScroll: true });
     setMobileCategory(null);
     lastMobileCategory.current = null;
-    setOpen(true);
+    panel?.openPanel("categories");
+    void reportDecisionEvent("mega_categories");
   }
 
   return (
@@ -78,28 +100,29 @@ export function StoreNavigation({ storeName, nav, searchIndex }: {
       </div>
       <div className="border-t border-line/70">
         <div className="mx-auto flex min-h-12 max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-0 px-4">
-          <nav aria-label="არჩევის გზები" className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:gap-5">
-            <Link href="/choose" className="flex min-h-11 items-center justify-center text-center text-sm font-semibold text-accent lg:justify-start" data-testid="nav-choose">სამუშაოს მიხედვით</Link>
-            <Link href="/help" className="flex min-h-11 items-center justify-center text-center text-sm font-medium text-ink-2 hover:text-accent lg:justify-start" data-testid="nav-help">დახმარება არჩევაში</Link>
-          </nav>
-          <nav aria-label="სწრაფი გადასვლა" className="hidden min-w-0 items-center gap-4 xl:flex">
-            {quickLinks.map((item, i) => <Link key={item.id} href={item.href} className={`${i > 1 ? "hidden 2xl:flex" : "flex"} min-h-11 items-center whitespace-nowrap text-sm text-ink-2 transition-colors hover:text-accent`}>{item.label}</Link>)}
+          <nav aria-label="სწრაფი გადასვლა" className="hidden min-w-0 items-center gap-4 lg:flex">
+            {quickLinks.map((item, i) => <Link key={item.id} href={item.href} className={`${i > 2 ? "hidden xl:flex" : "flex"} min-h-11 items-center whitespace-nowrap text-sm text-ink-2 transition-colors hover:text-accent`}>{item.label}</Link>)}
           </nav>
           <ChoiceLinks />
           <Link href="/info/contact" className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 underline decoration-line underline-offset-4 hover:text-accent lg:flex">{text.contact}</Link>
         </div>
       </div>
 
-      <OverlayDialog id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className="inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-8 lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[calc(100dvh-64px)] lg:w-[calc(100%-32px)] lg:max-w-[1050px] lg:rounded-2xl">
+      <OverlayDialog id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className="inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-8 lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[calc(100dvh-64px)] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl">
         <div className="flex h-full min-h-0 flex-col lg:max-h-[calc(100dvh-64px)]">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 lg:px-6 lg:py-5">
             <div>
               <h2 id={`${dialogId}-title`} className="text-xl font-bold">{text.catalog}</h2>
-              <p className="mt-1 text-sm text-ink-2">{text.catalogHint}</p>
+              <p className="mt-1 text-sm text-ink-2">ერთი კატალოგი · აირჩიე შენთვის მოსახერხებელი ხედი</p>
             </div>
             <button type="button" onClick={close} aria-label={text.closeCatalog} data-dialog-autofocus className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line text-ink-2 transition-colors hover:bg-bg"><CloseIcon /></button>
           </div>
 
+          <nav className={mega.tabs} aria-label="კატალოგის ხედები">
+            {([["categories","კატეგორიები"],["work","სამუშაო"],["equipment","ჩემი ტექნიკა"]] as const).map(([id,label])=>
+              <button key={id} type="button" data-testid={"mega-tab-"+id} aria-pressed={view===id} className={mega.tab} onClick={()=>changeView(id)}>{label}</button>)}
+          </nav>
+          {view === "categories" && <>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:hidden">
             {mobileCurrent ? (
               <div className="p-5">
@@ -109,6 +132,7 @@ export function StoreNavigation({ storeName, nav, searchIndex }: {
                 <nav aria-label={mobileCurrent.name} className="divide-y divide-line">
                   {mobileCurrent.types.map((type) => <Link key={type.id} href={typeHref(mobileCurrent, type)} onNavigate={close} className="flex min-h-16 items-center justify-between gap-3 py-3 text-base"><span>{type.name}</span><span className="rounded-md bg-bg px-2 py-1 text-sm text-ink-2">{type.count}</span></Link>)}
                 </nav>
+                <BrandLinks index={searchIndex} category={mobileCurrent} close={close}/>
               </div>
             ) : (
               <nav aria-label={text.catalogAll} className="p-2.5">
@@ -140,11 +164,20 @@ export function StoreNavigation({ storeName, nav, searchIndex }: {
               <nav aria-label={desktopCategory.name} className="my-5 grid grid-cols-2 gap-3">
                 {desktopCategory.types.map((type) => <Link key={type.id} href={typeHref(desktopCategory, type)} onNavigate={close} className="group min-h-24 rounded-xl border border-line p-4 transition-colors hover:border-accent/40 hover:bg-accent-soft/40"><span className="block text-base font-semibold leading-relaxed group-hover:text-accent">{type.name}</span><span className="mt-2 block text-sm text-ink-2">{type.count} {text.products}</span></Link>)}
               </nav>
+              <BrandLinks index={searchIndex} category={desktopCategory} close={close}/>
               <Link href={categoryHref(desktopCategory)} onNavigate={close} className="inline-flex min-h-11 items-center rounded-xl bg-accent-soft px-4 text-sm font-semibold text-accent hover:bg-accent-soft/70">{text.categoryAll}</Link>
             </section>
           </div>}
 
+          </>}
+          {open && <div hidden={view!=="work"} className={view==="work"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
+            <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} openEquipment={()=>changeView("equipment")}/>
+          </div>}
+          {open && <div hidden={view!=="equipment"} className={view==="equipment"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
+            <EquipmentView index={searchIndex} storeId={storeId} initialBrand={panel?.selection?.brand} close={close}/>
+          </div>}
           <nav aria-label="მომხმარებლის დახმარება" className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-line bg-bg/60 px-5 py-3 lg:px-6">
+            <Link href="/search" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</Link>
             <Link href="/info/delivery" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.delivery}</Link>
             <Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>
           </nav>
