@@ -18,7 +18,7 @@ export async function Header() {
       {store.showReview && (
         <div className="bg-warn-soft px-4 py-2 text-center text-sm leading-5 text-warn">{t("review.banner")}</div>
       )}
-      <StoreNavigation contact={contactPresentation(contact)} maxQuantity={store.maxQuantityPerLine} storeId={store.id} storeName={store.name} nav={nav} searchIndex={createSearchIndex(catalog, visible)} />
+      <StoreNavigation contact={contactPresentation(contact)} maxQuantity={store.maxQuantityPerLine} storeName={store.name} nav={nav} searchIndex={createSearchIndex(catalog, visible)} />
     </header>
   );
 }

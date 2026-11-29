@@ -1,3 +1,5 @@
+import { ProductBadge } from "./badges/ProductBadge";
+import { badgeView } from "@/lib/badges/public";
 import Link from "next/link";
 import { brandName, getIndex, type Product, getRelated, toSlug } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
@@ -25,8 +27,8 @@ import ui from "./storefront/foundation.module.css";
 import styles from "./product.module.css";
 
 export async function ProductView({ product: p, preview = false }: { product: Product; preview?: boolean }) {
-  const [{ catalog, types, categories }, media, related, brand, store] = await Promise.all([
-    getIndex(), getAvailableMedia(), getRelated(p), brandName(p.brand), getStoreProfile(),
+  const [{ catalog, types, categories }, media, related, brand, store, badges] = await Promise.all([
+    getIndex(), getAvailableMedia(), getRelated(p), brandName(p.brand), getStoreProfile(), preview ? null : badgeView(),
   ]);
   const images = productImages(p.media, new Set(media));
   const type = types.get(p.product_type)!;
@@ -61,6 +63,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             {brand && <p className={ui.eyebrow}>{brand}</p>}
             {p.model && <p>{t("product.model")}: <span>{p.model}</span></p>}
           </div>
+          {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
           <Title className={ui.pageTitle}>{p.name}</Title>
           {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
           {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}

@@ -11,14 +11,14 @@ import {
 } from "@/lib/homepage/model";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { selectCollection } from "@/lib/homepage/selection";
-import { button, primary } from "../catalog/styles";
+import { button, field, primary } from "../catalog/styles";
 import { Choice, PhotoSettings, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
 import { clearHomeRecovery, readHomeRecovery, writeHomeRecovery, type HomeRecovery } from "./draft-recovery";
 
 type Props = {
   draft: HomeDocument; published: HomeDocument; revision: number; updatedAt: string | null;
   catalog: Catalog; photos: Option[]; sales: string[]; schedule: HomeSchedule | null; now: number;
-  suggestedProductId?: string;
+  suggestedProductId?: string; initialSection?: "seasonal";
 };
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 const descriptions: Record<Block | "intro", string> = {
@@ -103,7 +103,7 @@ function CollectionFields({ collectionKey, collection, products, allProducts, ty
   }
 
 
-export function HomeEditor({ draft, published, revision, updatedAt, catalog, photos: initialPhotos, sales, schedule, now, suggestedProductId }: Props) {
+export function HomeEditor({ draft, published, revision, updatedAt, catalog, photos: initialPhotos, sales, schedule, now, suggestedProductId, initialSection }: Props) {
   const router = useRouter();
   const [doc, setDoc] = useState(() => normalizeHome(draft));
   const latest = useRef(doc);
@@ -120,7 +120,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState(updatedAt);
-  const [section, setSection] = useState<Block | "intro">("intro");
+  const [section, setSection] = useState<Block | "intro">(initialSection ?? "intro");
   const [photos, setPhotos] = useState(initialPhotos);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -396,6 +396,13 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
           collection={doc[section]} products={products} allProducts={catalog.products} types={types} photoSet={photoSet}
           onChange={value => patch(section, value)} onAdd={id => edit(prev => ({ ...prev,
             [section]: { ...prev[section], ids: [...prev[section].ids, id] } }))}/>}
+        {section === "seasonal" && <fieldset className="space-y-2 rounded-card border border-line p-3">
+          <legend className="px-1 font-semibold">სეზონური ბეიჯის პერიოდი</legend>
+          <p className="text-sm text-ink-2">ორივე თარიღის მითითებისას შერჩევა და ბეიჯი ამ პერიოდში გამოჩნდება. მოკლე ტექსტში დაწერე შერჩევის მიზეზი.</p>
+          <div className="flex flex-wrap gap-3">{(["start", "end"] as const).map(k => <label key={k} className="text-sm">
+            {k === "start" ? "სეზონის დაწყება" : "სეზონის დასრულება"} · თბილისი
+            <input className={field} type="datetime-local" value={doc.seasonal[k] ?? ""} onChange={e => patch("seasonal", { [k]: e.target.value })}/>
+          </label>)}</div></fieldset>}
         {section === "offer" && <>
           <TextField label="შეთავაზების სათაური" value={doc.offer.title} onChange={title => patch("offer", { title })}/>
           <ProductPicker label="პროდუქტი" value={doc.offer.product} products={products} photos={photoSet} allowAutomatic onChange={product => patch("offer", { product })}/>

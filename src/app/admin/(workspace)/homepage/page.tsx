@@ -47,9 +47,9 @@ async function Editor({ searchParams }: PageProps<"/admin/homepage">) {
       <p>დაგეგმილი შეთავაზების პირობები აღარ სრულდება. გაასწორე მონახაზი და ხელახლა დაგეგმე კამპანია.</p>
       <ul className="list-disc pl-5">{live.errors.map(issue => <li key={issue.code + issue.message}>{issue.message}</li>)}</ul>
     </section>}
-    <HomeEditor key={String(sp.done ?? "edit") + ":" + String(sp.revision ?? "initial")} draft={row.draft} published={row.published} revision={row.revision}
+    <HomeEditor key={String(sp.done ?? "edit") + ":" + String(sp.revision ?? "initial") + ":" + String(sp.section ?? "")} draft={row.draft} published={row.published} revision={row.revision}
       updatedAt={row.updatedAt?.toISOString() ?? null} photos={photos} catalog={catalog} sales={sales}
-      schedule={row.schedule} now={now} suggestedProductId={feature}/>
+      initialSection={sp.section === "seasonal" ? "seasonal" : undefined} schedule={row.schedule} now={now} suggestedProductId={feature}/>
   </div>;
 }
 export default function Page(props: PageProps<"/admin/homepage">) { return <Suspense><Editor {...props}/></Suspense>; }

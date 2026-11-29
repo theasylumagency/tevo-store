@@ -5,6 +5,7 @@ import type { StoreDatabase } from "@/db";
 import { storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { prepareCatalog, validateImport } from "./publication";
+import { recordDebuts } from "./debuts";
 import { createCatalogSource } from "./source";
 
 export async function readCatalogInput() {
@@ -19,5 +20,9 @@ export async function bootstrapCatalog(db: StoreDatabase) {
   if (existing) return;
   const input = await readCatalogInput();
   const publication = prepareCatalog(input.source, new Map(), null, input.source.generated_at);
-  await db.insert(storeCatalogs).values({ storeId, ...input, ...publication }).onConflictDoNothing();
+  await db.transaction(async tx => {
+    const inserted = await tx.insert(storeCatalogs).values({ storeId, ...input, ...publication }).onConflictDoNothing()
+      .returning({ id: storeCatalogs.storeId });
+    if (inserted.length) await recordDebuts(tx, storeId, publication.published.products, null);
+  });
 }

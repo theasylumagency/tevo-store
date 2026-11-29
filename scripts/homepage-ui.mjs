@@ -185,6 +185,24 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.match(await visible(page.getByTestId("seasonal-result")).innerText(), /ახლა გამოჩნდება 1 პროდუქტი/);
   await visible(page.getByTestId("home-save-state").filter({ hasText: "მონახაზი შენახულია" })).waitFor();
 
+  const seasonalReason = "სეზონური სამუშაო ბაღში";
+  const clock = Date.now();
+  const wallTime = offset => new Date(clock + 4 * 3600000 + offset).toISOString().slice(0, 16);
+  await visible(page.getByRole("textbox", {name: /^მოკლე ტექსტი/})).fill(seasonalReason);
+  await visible(page.getByLabel("სეზონის დაწყება · თბილისი")).fill(wallTime(-86400000));
+  await visible(page.getByLabel("სეზონის დასრულება · თბილისი")).fill(wallTime(86400000));
+  await visible(page.getByRole("button", { name: "შენახვა და წინასწარი ნახვა" })).click();
+  await page.waitForURL(url => url.pathname === adminPath + "/preview");
+  await visible(preview.locator('[data-home-block="seasonal"] [data-badge="seasonal"]')).waitFor();
+  await customer.reload();
+  assert.equal(await home.locator('[data-badge="seasonal"]').count(), 0);
+  await visible(page.getByRole("button", { name: "ახლავე გამოქვეყნება" })).click();
+  await page.waitForURL(url => url.searchParams.get("done") === "publish");
+  await customer.reload();
+  await visible(home.locator('[data-home-block="seasonal"] [data-badge="seasonal"]')).waitFor();
+  await customer.goto(base + "/p/mini-motobloki-agri-ag-3600b");
+  await visible(customer.locator('article header [data-badge="seasonal"]').getByText(seasonalReason)).waitFor();
+  await customer.goto(base);
   // Restoring a release is another private draft change, not an immediate public rollback.
   await visible(page.getByRole("link", { name: "ცვლილებების ისტორია" })).click();
   await page.waitForURL(url => url.pathname === adminPath + "/history");

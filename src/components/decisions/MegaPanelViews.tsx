@@ -1,5 +1,6 @@
 "use client";
 
+import { useEquipment } from "@/components/badges/EquipmentSelection";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
@@ -93,17 +94,19 @@ const headings = [
   { evidence: "related", title: "კატალოგში დაკავშირებული ნაწილები", text: "თავსებადობა დასაზუსტებელია." },
 ] as const;
 type EquipmentState = { id: string; result: EquipmentResult | null; error: "missing" | "failed" | null };
-function readSaved(key: string): string[] {
-  try { const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? [...new Set(value.filter((id): id is string=>typeof id === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(id)))].slice(0,10) : []; }
-  catch { return []; }
-}
-export function EquipmentView({ index, storeId, close, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; storeId: string; close: Close; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
+export function EquipmentView({ index, close, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
   const options = useMemo(()=>equipmentOptions(index),[index]);
   const brands = useMemo(()=>[...new Map(options.map(p=>[p.brandId!,p.brandName ?? p.brandId!])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"ka")),[options]);
-  const key = "store:equipment:" + storeId;
-  const [saved, setSaved] = useState<string[]>(()=>readSaved(key));
+  const equipment = useEquipment();
+  const saved = equipment.saved;
   const [brand, setBrand] = useState(initialBrand && brands.some(([id])=>id===initialBrand)?initialBrand:"");
-  const [id, setId] = useState("");
+  const initial = options.find(p => p.id === equipment.active && (!initialBrand || p.brandId === initialBrand) &&
+    (!taskContext || getDecisionTask(taskContext)?.types.includes(p.typeId)));
+  const [id, setLocalId] = useState(initial?.id ?? "");
+  function setId(value: string) {
+    setLocalId(value);
+    equipment.select(value);
+  }
   const task=getDecisionTask(taskContext);
   const [type,setType]=useState(task?.types.length===1?task.types[0]:"");
   const [query,setQuery]=useState("");
@@ -134,18 +137,20 @@ export function EquipmentView({ index, storeId, close, initialBrand, taskContext
     if(option){setBrand(option.brandId ?? "");setType(option.typeId);setQuery("");}
     if(!modelId)setDetail(false);
     if(modelId){setDetail(true);if(window.matchMedia("(max-width:1023px)").matches)requestAnimationFrame(()=>resultRef.current?.focus());}
-    if(modelId!==id){setState(null);setId(modelId);}setMessage("");
+    if(modelId!==id)setState(null);setId(modelId);setMessage("");
   }
-  function persist(next:string[]) {
-    try {localStorage.setItem(key,JSON.stringify(next));setSaved(next);setMessage("ცვლილება შენახულია ამ ბრაუზერში.");}
-    catch{setMessage("ბრაუზერში შენახვა ვერ მოხერხდა.");}
+  function persist(value: string, add: boolean) {
+    if (!equipment.save(value, add)) { setMessage("ცვლილება ვერ შეინახა. გადაამოწმე შენახული მოდელების სია."); return; }
+    if (!add && id === value) { setId(""); setState(null); setDetail(false); }
+    if (add) void reportDecisionEvent("equipment_saved");
+    setMessage("ცვლილება შენახულია ამ ბრაუზერში.");
   }
   return <div className={css.equipment} data-testid="mega-equipment" data-detail={detail}>
     <div className={css.equipmentControls}>
       <header className={css.heading}><h3>რა ტექნიკა გაქვს?</h3>{task&&task.id!=="parts"&&<p>სამუშაო: {task.title}</p>}<p>მოძებნე ზუსტი მოდელი.</p></header>
       {saved.length>0 && <div className={css.fieldset}><h4 className="font-semibold">შენახული ტექნიკა</h4>
         {saved.map(value=><div className="flex items-center gap-2" key={value}><button type="button" className={css.savedButton} aria-pressed={id===value} onClick={()=>select(value)}>{options.find(p=>p.id===value)?.name ?? "მოდელი მიმდინარე სიაში აღარ ჩანს"}</button>
-          <button type="button" className={css.remove} aria-label={"ამოღება: " + (options.find(p=>p.id===value)?.name ?? "მოდელი")} onClick={()=>persist(readSaved(key).filter(v=>v!==value))}>ამოღება</button></div>)}
+          <button type="button" className={css.remove} aria-label={"ამოღება: " + (options.find(p=>p.id===value)?.name ?? "მოდელი")} onClick={()=>persist(value, false)}>ამოღება</button></div>)}
       </div>}
       <label className={css.fieldset}><span className="font-medium">ტექნიკის ტიპი</span>
         <select className={css.input} value={type} data-testid="equipment-type" onChange={e=>{setType(e.target.value);setId("");setState(null);setDetail(false);}}><option value="">ყველა ტიპი</option>{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select>
@@ -173,7 +178,7 @@ export function EquipmentView({ index, storeId, close, initialBrand, taskContext
       : current.error ? <div className={css.empty}><h3>{current.error==="missing"?"მოდელი აღარ ჩანს კატალოგში":"მონაცემები ვერ ჩაიტვირთა"}</h3><p>თავსებადობაზე დასკვნას ვერ გავაკეთებთ.</p>{current.error==="failed" && <button type="button" className={ui.secondaryAction} onClick={()=>{setState(null);setRetry(n=>n+1);}}>ხელახლა ცდა</button>}{contactAvailable&&<Link href="/info/contact" onNavigate={close} className={ui.quietAction}>დაგვიკავშირდი</Link>}</div>
       : current.result && <>
         <header className={css.heading}><p>შენი ტექნიკა</p><h3>{current.result.machine.name}</h3><Link href={current.result.machine.href} onNavigate={close} className={ui.quietAction}>მოდელის მონაცემები</Link></header>
-        {saved.includes(id) ? <p className="text-sm font-semibold text-accent">შენახულია ამ ბრაუზერში</p> : <button type="button" data-testid="save-equipment" className={ui.secondaryAction} disabled={saved.length>=10} onClick={()=>{const next=readSaved(key);if(!next.includes(id)&&next.length<10){persist([...next,id]);void reportDecisionEvent("equipment_saved");}else setMessage("მაქსიმუმ 10 მოდელის შენახვაა შესაძლებელი.");}}>ჩემი ტექნიკის შენახვა</button>}
+        {saved.includes(id) ? <p className="text-sm font-semibold text-accent">შენახულია ამ ბრაუზერში</p> : <button type="button" data-testid="save-equipment" className={ui.secondaryAction} disabled={saved.length>=10} onClick={()=>persist(id, true)}>ჩემი ტექნიკის შენახვა</button>}
         {current.result.candidates.length===0 && <div className={ui.notice}>ამ მოდელისთვის კატალოგში ნაწილის პირდაპირი კავშირი ჯერ არ არის მითითებული. ეს არ ნიშნავს, რომ შესაბამისი ნაწილი არ არსებობს.</div>}
         {headings.map(h=>{const items=current.result!.candidates.filter(c=>c.evidence===h.evidence);return items.length>0&&<section key={h.evidence} className={css.role} data-evidence={h.evidence}>
           <h4>{h.title} · {items.length}</h4><p>{h.text}</p>

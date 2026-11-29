@@ -42,7 +42,10 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     assert.equal(await equipment.getByTestId("equipment-model").locator("option").count(),1);
     await equipment.getByTestId("equipment-query").fill("");
     const model=equipment.getByTestId("equipment-model");
-    const id=await model.locator("option").nth(1).getAttribute("value");
+    const options = new Set(await model.locator("option").evaluateAll(nodes => nodes.map(n => n.value)));
+    const directPart = catalog.products.find(p => p.visible && p.product_type === "TIRE" &&
+      p.relations.some(r => r.type === "fits" && options.has(r.product_id)));
+    const id = directPart?.relations.find(r => r.type === "fits" && options.has(r.product_id))?.product_id;
     assert.ok(id);
     const response=page.waitForResponse(r=>r.url().includes("/api/storefront/equipment?")&&r.status()===200);
     await model.selectOption(id);
@@ -73,6 +76,16 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     const measure=await visible(page.getByRole("dialog")).evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
     assert.ok(measure.scroll<=measure.width+1,"mobile dialog has no horizontal overflow");
     await page.keyboard.press("Escape");
+
+    await page.goto(base + "/p/" + directPart.slug);
+    await visible(page.locator('article header [data-badge="fits"]').getByText(result.machine.name, {exact:true})).waitFor();
+    await page.goto(base);
+    await visible(page.getByTestId("home-equipment")).click();
+    await visible(page.getByRole("button", {name:"ამოღება: " + result.machine.name, exact:true})).click();
+    await page.keyboard.press("Escape");
+    await page.goto(base + "/p/" + directPart.slug);
+    await visible(page.locator("article h1")).waitFor();
+    assert.equal(await page.locator('article:visible header [data-badge="fits"]:visible').count(), 0);
 
     // Ordinary category navigation and direct links remain available.
     await page.setViewportSize({width:1440,height:900});
