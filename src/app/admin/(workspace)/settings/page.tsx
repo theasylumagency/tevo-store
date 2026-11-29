@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -61,6 +62,9 @@ async function Settings() {
         <p className="mt-1 max-w-3xl text-sm text-ink-2">{t("admin.settings.lead")}</p>
         <p className="mt-1 text-xs text-ink-2">{updatedAt ? t("admin.settings.updated", { at: dt.format(new Date(updatedAt)) }) : t("admin.settings.never")}</p>
       </div>
+      <Link href="/admin/settings/khidi" className="inline-block rounded-card border border-line bg-surface px-4 py-3 text-sm font-semibold">
+        {t("admin.khidi.title")}
+      </Link>
       <SettingsForm settings={settings} />
       <section id="telegram" className="space-y-3 rounded-card border border-line bg-surface p-4">
         <h2 className="font-semibold">{t("admin.tg.title")}</h2>

@@ -23,7 +23,7 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
   const err = state.errors ?? {};
   return (
     <form action={action} className="space-y-6" data-testid="settings-form">
-      <fieldset className="space-y-3 rounded-card border border-line bg-surface p-4">
+      <fieldset id="seller" className="space-y-3 rounded-card border border-line bg-surface p-4">
         <legend className="px-1 font-semibold">{t("admin.settings.legal")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {LEGAL.map((k) => <Field key={k} name={`legal.${k}`} value={settings.legal[k]} error={!!err[`legal.${k}`]} />)}

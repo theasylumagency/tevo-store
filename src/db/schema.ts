@@ -1,3 +1,4 @@
+import type { PairedStore, PairingApplication } from "../lib/khidi/types";
 import type { DecisionEvent } from "../lib/analytics/model";
 import type { RequestLine, RequestStatus, RequestHistory } from "../lib/requests/model";
 import type { OfferVersion } from "../lib/requests/offer-model";
@@ -351,3 +352,10 @@ export const productDebuts = pgTable("product_debuts", {
   // A null date records legacy inventory whose original publication time is unknown.
   firstPublished: timestamp("first_published", { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.storeId, t.productId] })]);
+
+/** One active connection and one current application per store. Credentials are sealed on the server. */
+export const khidiConnections = pgTable("khidi_connections", {
+  storeId: text("store_id").primaryKey(),
+  active: jsonb("active").$type<PairedStore>(),
+  application: jsonb("application").$type<PairingApplication>(),
+});
