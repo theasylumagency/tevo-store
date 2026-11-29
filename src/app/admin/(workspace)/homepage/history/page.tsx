@@ -27,7 +27,7 @@ async function History({ searchParams }: PageProps<"/admin/homepage/history">) {
     {typeof sp.error === "string" && <p role="alert" className="rounded-card border border-warn/40 bg-warn-soft p-3 text-sm text-warn">{sp.error}</p>}
     {history.length ? <ol className="space-y-3">{history.map(version => <li key={version.id} className="rounded-card border border-line bg-surface p-4" data-testid="home-history-entry">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">{kinds[version.kind] ?? "ცვლილება"} · ვერსია {version.revision}</h2>
-        <p className="mt-1 text-sm text-ink-2">{dateText(version.createdAt)} · თბილისი · {version.actor === "system" ? "სისტემა" : "ადმინისტრატორი"}</p>
+        <p className="mt-1 text-sm text-ink-2">{dateText(version.createdAt)} · თბილისი · {version.actor === "system" ? "სისტემა" : version.actor === "admin" ? "ადმინისტრატორი" : version.actor}</p>
         <p className="mt-1 text-sm">{presetNames[version.document.preset]}</p></div>
         <form action={restoreHomeAction}><input type="hidden" name="revision" value={row.revision}/><input type="hidden" name="id" value={version.id}/>
           <button className={button}>მონახაზში აღდგენა</button></form></div>

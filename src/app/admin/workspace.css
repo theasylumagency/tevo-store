@@ -78,3 +78,15 @@
   .admin-session { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0 0; }
   .desk-columns { gap: 1.5rem; }
 }
+
+.team section { margin-top: 1.25rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.team h2 { font-size: 1.12rem; font-weight: 650; margin-bottom: .6rem; }
+.team li { padding: .85rem 0; overflow-wrap: anywhere; }
+.team li + li { border-top: 1px solid var(--line); }
+.team li p, .team time { font-size: .875rem; color: var(--ink-2); }
+.team-form { margin-top: .65rem; }
+.team-form fieldset { display: flex; align-items: end; flex-wrap: wrap; gap: .7rem; min-width: 0; }
+.team-form label { display: grid; gap: .25rem; font-size: .875rem; max-width: 100%; }
+.team-form input:not([type=hidden]), .team-form select { min-width: 0; padding: .6rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface); }
+.team-form button { padding: .65rem .9rem; border-radius: .4rem; background: var(--accent); color: var(--accent-ink); }
+.team-form [role=status], .team-form [role=alert], .team-form > button { margin-top: .7rem; }

@@ -72,7 +72,7 @@ export type HomeChange = { kind: "save"; document: HomeDocument } | { kind: "pub
   { kind: "schedule"; start: string; end: string } | { kind: "cancel" } | { kind: "restore"; id: number };
 
 /** Drafts, schedule snapshots, and the base publication are independent and store-scoped. */
-export async function changeHome(revision: number, change: HomeChange, clock: () => number = Date.now) {
+export async function changeHome(revision: number, change: HomeChange, clock: () => number = Date.now, actor = "admin") {
   if (!Number.isSafeInteger(revision) || revision < 0) throw new HomeInputError("ვერსიის წაკითხვა ვერ მოხერხდა. განაახლე გვერდი.");
   const db = await getDb();
   return db.transaction(async tx => {
@@ -118,7 +118,7 @@ export async function changeHome(revision: number, change: HomeChange, clock: ()
           eq(homepageHistory.storeId, seed.storeId), eq(homepageHistory.id, change.id)));
         if (!version) throw new HomeInputError("აღსადგენი ვერსია ვერ მოიძებნა.");
         await tx.insert(homepageHistory).values({ storeId: seed.storeId, revision: row.revision,
-          kind: "before_restore", actor: "admin", document: draft,
+          kind: "before_restore", actor, document: draft,
           summary: ["აღდგენამდე არსებული მონახაზი — საჭიროებისას მისი დაბრუნებაც შეგიძლია."], createdAt: new Date(now) });
         draft = parseHome(version.document);
         snapshot = draft;
@@ -159,7 +159,7 @@ export async function changeHome(revision: number, change: HomeChange, clock: ()
       summary: ["ვადის გარეშე დაგეგმილი ვერსია ამოქმედდა და ძირითად ვერსიად დარჩა."], createdAt: new Date(now) });
     // Autosaves update the timestamp, without filling release history with every keystroke.
     if (change.kind !== "save") await tx.insert(homepageHistory).values({ storeId: seed.storeId,
-      revision: nextRevision, kind: change.kind, actor: "admin", document: snapshot,
+      revision: nextRevision, kind: change.kind, actor, document: snapshot,
       summary: summary.length ? summary : ["გვერდის შინაარსი შენარჩუნებულია."], createdAt: new Date(now) });
     const publicationChanged = JSON.stringify({ published, schedule }) !== JSON.stringify({
       published: normalizeHome(row.published), schedule: normalizedSchedule(row.schedule),

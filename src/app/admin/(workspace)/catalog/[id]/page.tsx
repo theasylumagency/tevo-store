@@ -44,7 +44,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
     {history.length > 0 && <section className="space-y-2"><h2 className="text-lg font-semibold">ვერსიების ისტორია</h2>
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">{history.map(h =>
         <li key={h.id} className="p-3"><details><summary className="cursor-pointer">
-          {h.actor === "source" ? "საწყისი ვერსია" : "გამოქვეყნებული ვერსია"} · {dateText(h.createdAt)} · {h.resolved?.name}</summary>
+          {h.actor === "source" ? "საწყისი ვერსია" : "გამოქვეყნებული ვერსია"} · {h.actor !== "source" && h.actor !== "admin" && h.actor + " · "}{dateText(h.createdAt)} · {h.resolved?.name}</summary>
           <div className="mt-3 space-y-2 text-sm"><p>{h.resolved?.subtitle}</p><p className="whitespace-pre-line">{h.resolved?.description}</p>
             <p>{h.resolved?.features.join(" · ")}</p><p>იმ დროის ფასი · {priceText(h.resolved?.price.promo ?? h.resolved?.price.base ?? null)}</p>
             <p className="text-ink-2">აღდგება მაღაზიის ცვლილებები. მემკვიდრეობით მიღებული ველები მიმდინარე წყაროს მიჰყვება.</p>

@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { AdminNav } from "@/components/admin/AdminNav";
-import { catalogRole } from "@/lib/auth/admin";
+import { currentStaff } from "@/lib/auth/admin";
 
 async function Navigation() {
-  const role = await catalogRole();
-  return role && <AdminNav role={role} />;
+  const actor = await currentStaff();
+  return actor && <AdminNav role={actor.role} name={actor.id ? actor.label : undefined} />;
 }
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {

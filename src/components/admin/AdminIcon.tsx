@@ -1,4 +1,5 @@
 const paths = {
+  team: "M4 20v-2a5 5 0 0 1 10 0v2 M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M16 5a3 3 0 0 1 0 6 M16 14a4 4 0 0 1 4 4v2",
   desk: "M3 3h18v18H3z M3 9h18 M9 9v12",
   requests: "M4 4h16v12H9l-5 4z M8 8h8 M8 12h5",
   orders: "M5 5h14v16l-3-2-4 2-4-2-3 2z M9 3h6v4H9z M9 11h6 M9 15h4",

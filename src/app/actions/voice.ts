@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
-import { requireAdmin, requireCatalogRole } from "@/lib/auth/admin";
+import { currentStaff, requireAdmin, requireCatalogRole } from "@/lib/auth/admin";
 import { approveVoice, createRun, publishApproved, reviewItem } from "@/lib/voice/service";
 import { addressForms, VoiceError, type AddressForm } from "@/lib/voice/model";
 
@@ -52,7 +52,7 @@ export async function reviewVoiceAction(_state: string | null, f: FormData): Pro
   const intent = input(f, "intent");
   try {
     if (intent !== "save" && intent !== "approve" && intent !== "reject") throw new VoiceError("ქმედება არასწორია.");
-    await reviewItem(id, Number(input(f, "item")), revision(f), intent, input(f, "description"), f.has("ack"), role);
+    await reviewItem(id, Number(input(f, "item")), revision(f), intent, input(f, "description"), f.has("ack"), role, (await currentStaff())?.label);
   } catch (e) {
     if (e instanceof VoiceError) return e.message;
     throw e;
@@ -70,7 +70,7 @@ export async function retryVoiceAction(f: FormData) {
   redirect(path);
 }
 export async function publishVoiceAction(f: FormData) {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const id = uuid(f), path = base + "/" + id;
   let result;
   try {
@@ -80,7 +80,7 @@ export async function publishVoiceAction(f: FormData) {
       const [key, version] = String(entry).split(":").map(Number);
       expected.set(key, version);
     }
-    result = await publishApproved(id, expected, f.has("catalogReview"));
+    result = await publishApproved(id, expected, f.has("catalogReview"), actor.label);
   } catch (e) { failure(e, path); }
   if (result.count) updateTag("catalog");
   revalidatePath("/admin/catalog", "layout");

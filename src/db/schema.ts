@@ -299,3 +299,25 @@ export const decisionCounts = pgTable("decision_counts", {
   event: text("event").$type<DecisionEvent>().notNull(),
   count: integer("count").notNull().default(0),
 }, t => [primaryKey({ columns: [t.storeId, t.review, t.day, t.event] })]);
+
+export const staffAccounts = pgTable("staff_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  role: text("role").$type<"admin" | "editor">().notNull(),
+  status: text("status").$type<"pending" | "active" | "disabled">().notNull(),
+  passwordHash: text("password_hash"),
+  inviteHash: text("invite_hash"),
+  expires: timestamp("invite_expires", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+}, t => [uniqueIndex("staff_store_email_idx").on(t.storeId, t.email)]);
+
+export const staffEvents = pgTable("staff_events", {
+  id: serial("id").primaryKey(),
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  actorId: uuid("actor_id").notNull().references(() => staffAccounts.id),
+  targetId: uuid("target_id").notNull().references(() => staffAccounts.id),
+  description: text("description").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("staff_events_store_idx").on(t.storeId, t.id)]);

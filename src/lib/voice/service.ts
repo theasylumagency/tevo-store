@@ -191,7 +191,7 @@ export async function readRun(id: string) {
 }
 
 export async function reviewItem(runId: string, id: number, revision: number, intent: "save" | "approve" | "reject" | "retry",
-  text: string, acknowledged: boolean, actor: "admin" | "editor") {
+  text: string, acknowledged: boolean, actor: "admin" | "editor", actorLabel: string = actor) {
   const db = await getDb();
   await db.transaction(async tx => {
     const [run] = await tx.select().from(voiceRuns).where(runKey(runId)).for("update");
@@ -221,11 +221,11 @@ export async function reviewItem(runId: string, id: number, revision: number, in
     }
     await tx.update(voiceItems).set({ proposal: intent === "reject" ? item.proposal : text.trim(),
       status: intent === "approve" ? "approved" : intent === "reject" ? "rejected" : "review",
-      reviewedBy: actor, reviewedAt: new Date(), revision: revision + 1 }).where(key);
+      reviewedBy: actorLabel, reviewedAt: new Date(), revision: revision + 1 }).where(key);
   });
 }
 
-export async function publishApproved(runId: string, expected: Map<number, number>, catalogReview = false) {
+export async function publishApproved(runId: string, expected: Map<number, number>, catalogReview = false, actor = "admin") {
   const db = await getDb();
   return db.transaction(async tx => {
     const row = await lockedCatalog(tx);
@@ -262,7 +262,7 @@ export async function publishApproved(runId: string, expected: Map<number, numbe
       const values = { live, revision: item.editRevision + 1, voiceItemId: description === machineText ? item.id : null };
       await tx.insert(catalogEdits).values({ productId: item.productId, storeId: row.storeId, ...values })
         .onConflictDoUpdate({ target: [catalogEdits.storeId, catalogEdits.productId], set: values });
-      await recordProductVersion(tx, row.storeId, old, product, edit?.live ?? {}, live, "admin");
+      await recordProductVersion(tx, row.storeId, old, product, edit?.live ?? {}, live, actor);
       await tx.update(voiceItems).set({ status: "published", publishedAt: new Date(), revision: item.revision + 1 }).where(eq(voiceItems.id, item.id));
       products.set(item.productId, product);
       count++;

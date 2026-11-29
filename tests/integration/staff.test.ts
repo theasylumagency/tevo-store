@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { firstAdmin, inviteStaff, acceptInvite, manageStaff, hasStaff, authenticateStaff, activeStaff, staffDirectory } from "../../src/lib/auth/staff";
+import { makeSession, verifySession } from "../../src/lib/auth/session";
+test("staff lifecycle preserves a working administrator and invalidates obsolete credentials", async () => {
+  Object.assign(process.env, { STORE_ID: "rodo", DATABASE_URL: "pglite:memory", SESSION_SECRET: "test-session-secret-only" });
+  const legacy = makeSession("admin").value;
+  const owner = (await verifySession(legacy))!;
+  assert.equal(await hasStaff(), false);
+  const pw = "a long test passphrase";
+  const admin = await firstAdmin(owner, "Owner", "OWNER@example.test", pw);
+  assert.equal(await verifySession(legacy), null);
+  assert.equal((await authenticateStaff("owner@example.test", pw))?.id, admin.id);
+  await assert.rejects(firstAdmin(owner, "Other", "other@example.test", pw));
+  await assert.rejects(manageStaff(admin, admin.id!, admin.version!, "disable"));
+  const token = await inviteStaff(admin, "Editor", "ed@example.test", "editor");
+  const ed = await acceptInvite(token, pw);
+  await assert.rejects(acceptInvite(token, pw));
+  await assert.rejects(inviteStaff(ed, "Extra", "extra@example.test", "admin"));
+  const old = makeSession(ed.role, ed).value;
+  await manageStaff(admin, ed.id!, ed.version!, "admin");
+  assert.equal(await verifySession(old), null);
+  const second = (await authenticateStaff("ed@example.test", pw))!;
+  assert.equal(second.role, "admin");
+  const changes = await Promise.allSettled([manageStaff(admin, second.id!, second.version!, "disable"),
+    manageStaff(second, admin.id!, admin.version!, "disable")]);
+  assert.equal(changes.filter(c => c.status === "fulfilled").length, 1);
+  const survivors = (await staffDirectory()).members.filter(m => m.status === "active");
+  assert.equal(survivors.length, 1);
+  assert.ok(await activeStaff(survivors[0].id, survivors[0].version));
+  assert.equal((await staffDirectory()).events.length, 5);
+});
