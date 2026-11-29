@@ -1,4 +1,5 @@
 import { effectivePrice, type PriceOrigin, type PriceRule } from "./publication";
+import { saleAllowed, salePrice, type SaleWindows } from "./sale-model";
 import type { Catalog, Product } from "./types";
 
 type Price = Product["price"];
@@ -7,17 +8,23 @@ export function samePrice(a: Price | undefined, b: Price | undefined) {
 }
 
 export function pricingImpact(
-  row: { source: Catalog; published: Catalog; pricing: Record<string, PriceOrigin> },
+  row: { source: Catalog; published: Catalog; pricing: Record<string, PriceOrigin>; saleWindows?: SaleWindows },
   proposed: PriceRule | null,
 ) {
-  const sources = new Map(row.source.products.map(p => [p.id, p.price]));
+  const now = Date.now();
+  const sources = new Map(row.source.products.map(p => [p.id, p]));
   return row.published.products.map(product => {
-    const source = sources.get(product.id)!;
+    const original = sources.get(product.id)!;
+    const source = original.price;
     const applied = row.pricing[product.id];
     const exception = applied.origin === "product";
-    const after = effectivePrice(source, exception ? applied.rule : proposed);
+    const revised = effectivePrice(source, exception ? applied.rule : proposed);
+    const window = row.saleWindows?.[product.id];
+    const before = salePrice(product.price, window, now);
+    const after = window && saleAllowed(window.amount, original, { ...product, price: revised })
+      ? salePrice(revised, window, now) : revised;
     return { id: product.id, name: product.name, visible: product.visible, exception,
-      promotion: source.promo !== null, source, before: product.price, after,
-      changed: !samePrice(product.price, after) };
+      promotion: before.promo !== null, source, before, after,
+      changed: !samePrice(before, after) };
   });
 }

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getStore } from "@/config/store";
 import { requireCatalogRole } from "@/lib/auth/admin";
 import { adminCatalog } from "@/lib/catalog/editorial";
+import { salePrice } from "@/lib/catalog/sale-model";
 import { importAction } from "@/app/actions/catalog";
 import { button, field } from "./styles";
 import { priceText } from "./format";
@@ -13,10 +14,12 @@ export const metadata = { title: "კატალოგის მართვა
 async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   await connection();
   const role = await requireCatalogRole();
-  const [{ row, edits }, sp] = await Promise.all([adminCatalog(), searchParams]);
+  const [{ row, edits, checkedAt }, sp] = await Promise.all([adminCatalog(), searchParams]);
   const q = typeof sp.q === "string" ? sp.q.trim().toLocaleLowerCase().slice(0, 100) : "";
   const status = typeof sp.status === "string" ? sp.status : "";
   const rows = row.published.products.filter(p => {
+    const sale = row.saleWindows[p.id];
+    if (status === "sales" && (!sale || sale.end <= checkedAt)) return false;
     const draft = edits.get(p.id)?.draft;
     if ((status === "draft" && !draft) || (status === "visible" && !p.visible) || (status === "hidden" && p.visible)) return false;
     return !q || [p.name, p.id, p.model, ...Object.values(p.codes), draft?.name].some(v => v?.toLowerCase().includes(q));
@@ -39,14 +42,14 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
       <label className="min-w-48 flex-1 text-sm">ძიება<input name="q" defaultValue={q} placeholder="სახელი, SKU ან მოდელი" className={field}/></label>
       <label className="text-sm">მდგომარეობა<select name="status" defaultValue={status} className={field}>
         <option value="">ყველა</option><option value="draft">მონახაზით</option><option value="visible">საიტზე ჩანს</option>
-        <option value="hidden">დამალულია</option></select></label><button className={button}>ძებნა</button>
+        <option value="sales">მაღაზიის მიმდინარე და დაგეგმილი აქციები</option><option value="hidden">დამალულია</option></select></label><button className={button}>ძებნა</button>
     </form>
     <div className="rounded-card border border-line bg-surface">
       <p className="border-b border-line px-4 py-2 text-sm text-ink-2">ნაპოვნია {rows.length} პროდუქტი</p>
       <ul className="divide-y divide-line">{rows.slice((page-1)*30, page*30).map(p => <li key={p.id}>
         <Link prefetch={false} href={"/admin/catalog/" + p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-bg">
           <span><span className="block font-medium">{p.name}</span><span className="text-sm text-ink-2">{p.id} · {p.model}</span></span>
-          <span className="text-sm">{priceText(p.price.promo ?? p.price.base)} · {edits.get(p.id)?.draft ? "მონახაზი" : p.visible ? "გამოქვეყნებულია" : "დამალულია"}</span>
+          <span className="text-sm">{priceText(salePrice(p.price, row.saleWindows[p.id], checkedAt).promo ?? p.price.base)} · {edits.get(p.id)?.draft ? "მონახაზი" : p.visible ? "გამოქვეყნებულია" : "დამალულია"}</span>
         </Link></li>)}</ul>
     </div>
     {pages > 1 && <nav aria-label="კატალოგის გვერდები" className="flex items-center gap-4 text-sm">

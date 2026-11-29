@@ -6,6 +6,8 @@ import { editorProduct } from "@/lib/catalog/editorial";
 import type { Product } from "@/lib/catalog/types";
 import { getStore } from "@/config/store";
 import { restoreAction } from "@/app/actions/catalog";
+import { salePrice } from "@/lib/catalog/sale-model";
+import { SalePanel } from "./SalePanel";
 import { EditForm } from "../controls";
 import { dateText, priceText, ruleText } from "../format";
 import { button } from "../styles";
@@ -20,6 +22,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
   if (!data) notFound();
   const { edit, source, published, history, token, globalRule, applied } = data;
   const sp = await searchParams;
+  const effective = salePrice(published.price, data.sale, data.checkedAt);
   return <div className="mx-auto max-w-5xl space-y-4">
     <Link href="/admin/catalog" className="text-sm text-accent underline">კატალოგში დაბრუნება</Link>
     <header><p className="text-sm text-ink-2">{getStore().name} · {source.id} · {source.model}</p>
@@ -32,7 +35,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
         <h2 className="text-base font-semibold">მაღაზიის მდგომარეობა</h2>
         <dl className="space-y-2">
           <div><dt className="text-ink-2">წყაროს ფასი</dt><dd>{priceText(source.price.promo ?? source.price.base)}</dd></div>
-          <div><dt className="text-ink-2">გამოქვეყნებული ფასი</dt><dd>{priceText(published.price.promo ?? published.price.base)}</dd></div>
+          <div><dt className="text-ink-2">გამოქვეყნებული ფასი</dt><dd>{priceText(effective.promo ?? effective.base)}</dd></div>
           <div><dt className="text-ink-2">გამოყენებული წესი</dt><dd>{{product:"პროდუქტის დანამატი",store:"მაღაზიის დანამატი",source:"წყაროს ფასი"}[applied.origin]} · {ruleText(applied.rule)}</dd></div>
           <div><dt className="text-ink-2">მაღაზიის საერთო წესი</dt><dd>{ruleText(globalRule)}</dd></div>
         </dl>
@@ -41,6 +44,9 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
         {edit?.draft && <Link className="block text-accent underline" href={"/admin/catalog/" + id + "/preview"}>შენახული მონახაზის ნახვა</Link>}
       </aside>
     </div>
+    {sp.sale && <p role="status">{sp.sale === "stop" ? "აქცია დასრულდა." : "აქცია შენახულია."}</p>}
+    {role === "admin" && <SalePanel id={id} version={data.version} sale={data.sale} now={data.checkedAt} visible={published.visible}
+      usual={published.price.promo ?? published.price.base} floor={source.price.promo ?? source.price.base}/>}
     {history.length > 0 && <section className="space-y-2"><h2 className="text-lg font-semibold">ვერსიების ისტორია</h2>
       <ul className="divide-y divide-line rounded-card border border-line bg-surface">{history.map(h =>
         <li key={h.id} className="p-3"><details><summary className="cursor-pointer">

@@ -6,5 +6,7 @@
 .current { color: var(--accent); font-size: 1.25rem; font-weight: 680; white-space: nowrap; }
 .large .current { font-size: clamp(1.75rem, 3cqi, 2.25rem); }
 .previous { color: var(--ink-2); font-size: .875rem; white-space: nowrap; }
+.saleBadge { align-self: center; border-radius: .35rem; padding: .15rem .4rem; color: var(--accent); background: var(--accent-soft); font-size: .75rem; font-weight: 650; }
+.lowest { flex-basis: 100%; color: var(--ink-2); font-size: .8rem; }
 .large .previous { font-size: 1rem; }
 .request { color: var(--ink-2); font-size: 1rem; line-height: 1.6; }

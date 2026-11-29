@@ -3,7 +3,7 @@ import Link from "next/link";
 import { tasksForType } from "@/lib/decisions/tasks";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { fromSlug, getIndex, getNavigation } from "@/lib/catalog";
+import { fromSlug, getIndex, getUnpricedIndex, getNavigation } from "@/lib/catalog";
 import { Listing, ListingSkeleton } from "@/components/Listing";
 import { Breadcrumbs } from "@/components/Header";
 import { t } from "@/i18n";
@@ -16,7 +16,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/catalog/[category]/[type]">): Promise<Metadata> {
   const { category, type } = await params;
-  return { title: (await getIndex()).types.get(fromSlug(type))?.name_plural, alternates: { canonical: `/catalog/${category}/${type}` } };
+  return { title: (await getUnpricedIndex()).types.get(fromSlug(type))?.name_plural, alternates: { canonical: `/catalog/${category}/${type}` } };
 }
 
 async function TypeContent({ params, searchParams }: PageProps<"/catalog/[category]/[type]">) {

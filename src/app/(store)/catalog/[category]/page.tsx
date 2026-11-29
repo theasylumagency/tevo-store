@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { fromSlug, getIndex, getNavigation, toSlug } from "@/lib/catalog";
+import { fromSlug, getIndex, getUnpricedIndex, getNavigation, toSlug } from "@/lib/catalog";
 import { Listing, ListingSkeleton } from "@/components/Listing";
 import { Breadcrumbs } from "@/components/Header";
 import { t } from "@/i18n";
@@ -15,7 +15,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/catalog/[category]">): Promise<Metadata> {
   const { category } = await params;
-  const c = (await getIndex()).categories.get(fromSlug(category));
+  const c = (await getUnpricedIndex()).categories.get(fromSlug(category));
   return { title: c?.name, alternates: { canonical: `/catalog/${category}` } };   // filtered/sorted variants point here
 }
 

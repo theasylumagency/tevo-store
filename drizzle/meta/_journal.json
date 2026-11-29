@@ -99,6 +99,13 @@
       "when": 1795962458120,
       "tag": "0013_staff_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795962952891,
+      "tag": "0014_store_promotions",
+      "breakpoints": true
     }
   ]
 }

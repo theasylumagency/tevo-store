@@ -1,3 +1,4 @@
+import { lockedPublication } from "@/lib/catalog/published";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -49,9 +50,9 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
 
   const db = await getDb();
   const order = await db.transaction(async (tx) => {
-    const [publication] = await tx.select({ catalog: schema.storeCatalogs.published }).from(schema.storeCatalogs)
-      .where(eq(schema.storeCatalogs.storeId, store.id)).for("share");
-    const quote = quotePublication(input.items, publication.catalog);
+    const catalog = await lockedPublication(tx, store.id);
+    if (!catalog) throw new CheckoutError("empty_cart");
+    const quote = quotePublication(input.items, catalog);
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
     const pricesChanged = input.displayedPrices && quote.lines.some(l => input.displayedPrices![l.productId] !== l.unitPrice);
