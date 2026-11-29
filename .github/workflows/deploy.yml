@@ -52,6 +52,15 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run test:catalog-ui
+        env:
+          HOMEPAGE_QA_DIR: ${{ runner.temp }}/asylum-home-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asylum-home-experiment-001
+          path: ${{ runner.temp }}/asylum-home-qa
+          if-no-files-found: warn
+          retention-days: 7
 
   image:
     needs: check
