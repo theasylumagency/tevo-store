@@ -28,7 +28,7 @@ async function Detail({ params }: PageProps<"/admin/orders/[number]">) {
 
   return (
     <div className="space-y-6">
-      <Link href="/admin" className="text-sm text-ink-2">{t("admin.back")}</Link>
+      <Link href="/admin/orders" className="text-sm text-ink-2">{t("admin.back")}</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{order.number}</h1>
         <span data-testid="admin-status"><StatusBadge status={order.status} /></span>

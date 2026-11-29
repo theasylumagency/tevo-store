@@ -13,7 +13,16 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login" || request.cookies.get("admin_session")?.value) return NextResponse.next();
     const url = new URL("/admin/login", request.url);
-    url.searchParams.set("next", pathname);
+    let next = pathname;
+    if (pathname === "/admin" || pathname === "/admin/orders") {
+      const filters = new URLSearchParams();
+      for (const key of ["status", "q"]) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value) filters.set(key, value);
+      }
+      if (filters.size) next = "/admin/orders?" + filters;
+    }
+    url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   }
 

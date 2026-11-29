@@ -165,6 +165,7 @@ try {
   check("admin rejects a wrong password", true);
   await page.fill("input[name=password]", process.env.ADMIN_PASSWORD ?? "");
   await click("button:has-text('შესვლა')");
+  await page.getByRole("navigation", {name: "ადმინისტრაციის მენიუ"}).getByRole("link", {name: "შეკვეთები", exact: true}).click();
   await page.waitForSelector("[data-testid=orders-table]");
   check("admin lists the orders", (await page.locator("[data-testid=orders-table] tbody tr").count()) >= 2);
   await shot("4-admin-list");
