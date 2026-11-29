@@ -30,6 +30,8 @@ const groups: { title: string; description: string; metrics: Metric[] }[] = [
     ] },
   { title: "არჩევა სამუშაოს მიხედვით", description: "წინასწარ განსაზღვრული სამუშაოების ხედები; არ ინახება მომხმარებლის შეკითხვა ან კონკრეტული პროდუქტის არჩევანი.",
     metrics: [
+      ["mega_categories", "მეგა პანელი — კატეგორიები"], ["mega_work", "მეგა პანელი — სამუშაო"], ["mega_equipment", "მეგა პანელი — ჩემი ტექნიკა"],
+      ["equipment_matches", "მოდელისთვის კატალოგური კავშირი ნაპოვნია"], ["equipment_no_matches", "მოდელისთვის კავშირი ვერ მოიძებნა"], ["equipment_saved", "ტექნიკის შენახვა"],
       ["task_directory_view", "სამუშაოების არჩევის გვერდი"], ["task_soil_view", "მიწის დამუშავება"],
       ["task_grass_view", "ბალახისა და სარეველების გაკრეჭა"], ["task_water_view", "წყლის გადატუმბვა"],
       ["task_spray_view", "მცენარეების შესხურება"], ["task_power_view", "ელექტროენერგიის უზრუნველყოფა"],

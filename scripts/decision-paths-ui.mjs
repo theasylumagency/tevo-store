@@ -1,42 +1,71 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-const visible = locator => locator.filter({ visible: true }).first();
-
-export async function testDecisionPaths({ browser, base, productUrl }) {
-  const catalog = JSON.parse(await readFile(new URL("../data/catalog.json", import.meta.url), "utf8"));
-  const expected = catalog.products.filter(p => p.visible && p.product_type === "MOTOBLOCK").map(p => p.id).sort();
-  assert.ok(expected.length > 0);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const page = await context.newPage();
+const visible=locator=>locator.filter({visible:true}).first();
+export async function testDecisionPaths({browser,base,productUrl}) {
+  const catalog=JSON.parse(await readFile(new URL("../data/catalog.json",import.meta.url),"utf8"));
+  const expected=catalog.products.filter(p=>p.visible&&p.product_type==="MOTOBLOCK").map(p=>p.id).sort();
+  assert.ok(expected.length);
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
   try {
     await page.goto(base);
-    const entry = visible(page.getByTestId("decision-entry"));
+    const entry=visible(page.getByTestId("decision-entry"));
     await entry.waitFor();
-    for (const href of ["/search", "/choose", "/help"]) assert.equal(await entry.locator('a[href="' + href + '"]').count(), 1);
-    await visible(entry.locator('a[href="/choose"]')).click();
-    await page.waitForURL(url => url.pathname === "/choose");
-    await visible(page.getByTestId("task-directory").locator('[data-task-id="soil"]')).click();
-    await page.waitForURL(url => url.pathname === "/choose/soil");
-    await visible(page.getByRole("heading", { name: "მიწის დამუშავება", exact: true })).waitFor();
-    const section = visible(page.getByTestId("task-products"));
+    await visible(entry.getByTestId("home-work")).click();
+    const dialog=visible(page.getByRole("dialog"));
+    await dialog.waitFor();
+    assert.equal(await dialog.getByTestId("mega-tab-work").getAttribute("aria-pressed"),"true");
+    const work=visible(dialog.getByTestId("mega-work"));
+    await visible(work.locator('[data-task-id="soil"]')).click();
+    await visible(work.getByRole("button",{name:"ტექნიკას ვეძებ",exact:true})).click();
+    const group=visible(work.locator('a[href*="/motoblock"]'));
+    await group.waitFor();
+    assert.match(await group.innerText(),new RegExp(String(expected.length)));
+    await work.getByTestId("work-budget").fill("0");
+    const filtered=visible(work.locator('a[href*="/motoblock?price_to=0"]'));
+    await filtered.waitFor();
+    const count=catalog.products.filter(p=>p.visible&&p.product_type==="MOTOBLOCK"&&(p.price.promo??p.price.base)!==null&&(p.price.promo??p.price.base)<=0).length;
+    assert.match(await filtered.innerText(),new RegExp(count+" პროდუქტი"));
+    await dialog.getByTestId("mega-tab-equipment").click();
+    const equipment=visible(dialog.getByTestId("mega-equipment"));
+    await equipment.waitFor();
+    const model=equipment.getByTestId("equipment-model");
+    const id=await model.locator("option").nth(1).getAttribute("value");
+    assert.ok(id);
+    const response=page.waitForResponse(r=>r.url().includes("/api/storefront/equipment?")&&r.status()===200);
+    await model.selectOption(id);
+    const result=await (await response).json();
+    assert.equal(result.machine.id,id);
+    await visible(equipment.getByTestId("save-equipment")).click();
+    await visible(equipment.getByText("შენახულია ამ ბრაუზერში",{exact:true})).waitFor();
+    await dialog.getByTestId("mega-tab-work").click();
+    assert.equal(await work.getByTestId("work-budget").inputValue(),"0","work context survives switching views");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
+    await page.getByTestId("home-work").evaluate(el=>{if(document.activeElement!==el)throw Error("focus not restored");});
+    await page.reload();
+    await visible(page.getByTestId("home-equipment")).click();
+    await visible(page.getByTestId("mega-equipment").getByText("შენახული ტექნიკა",{exact:true})).waitFor();
+    assert.ok(await visible(page.getByTestId("mega-equipment")).getByRole("button",{name:result.machine.name,exact:true}).count());
+    const measure=await visible(page.getByRole("dialog")).evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+    assert.ok(measure.scroll<=measure.width+1,"mobile dialog has no horizontal overflow");
+    await page.keyboard.press("Escape");
+
+    // Ordinary category navigation and direct links remain available.
+    await page.setViewportSize({width:1440,height:900});
+    await visible(page.getByTestId("catalog-trigger")).click();
+    await visible(page.getByRole("dialog")).waitFor();
+    assert.equal(await visible(page.getByTestId("mega-tab-categories")).getAttribute("aria-pressed"),"true");
+    assert.ok(await visible(page.getByRole("dialog")).locator('a[href="/search"]').count());
+    await page.keyboard.press("Escape");
+    await page.goto(base+"/choose/soil");
+    const section=visible(page.getByTestId("task-products"));
     await section.locator("[data-product-card]").first().waitFor();
-    const actual = await section.locator("[data-product-card]").evaluateAll(els => els.map(el => el.getAttribute("data-product-card")).sort());
-    assert.deepEqual(actual, expected, "work scope is a catalog-backed set, not a generated recommendation");
-    const measure = await page.locator("main").evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
-    assert.ok(measure.scroll <= measure.width + 1, "task screen fits a mobile viewport");
-    await page.goto(base + "/choose/soil?type=GENERATOR");
-    await visible(page.getByTestId("task-products").locator('a[href="/choose/soil"]')).waitFor();
-    assert.equal(await page.getByTestId("task-products").locator("[data-product-card]:visible").count(), 0);
-    await page.goto(base + "/choose/soil");
-    await visible(page.getByTestId("task-products").locator("[data-product-card]").first()).waitFor();
-    await visible(page.getByTestId("nav-help")).click();
-    await page.waitForURL(url => url.pathname === "/help");
-    await visible(page.getByTestId("decision-help")).waitFor();
-    await page.goto(base + productUrl);
+    assert.deepEqual(await section.locator("[data-product-card]").evaluateAll(els=>els.map(el=>el.getAttribute("data-product-card")).sort()),expected);
+    await page.goto(base+productUrl);
     await visible(page.getByTestId("product-decision-help").locator('a[href="/choose/soil"]')).waitFor();
-    assert.equal((await page.goto(base + "/choose/not-a-task")).status(), 404);
-    console.log("Decision paths: permanent home entries, mobile task scope, real filtering, help, product context and unknown-task 404 verified.");
-  } finally {
-    await context.close();
-  }
+    assert.equal((await page.goto(base+"/choose/not-a-task")).status(),404);
+    assert.equal((await context.request.get(base+"/api/storefront/equipment?id=missing-fixture-model")).status(),404);
+    console.log("Mega panel: mobile work/price scopes, live equipment lookup, local saving, view continuity, focus recovery and existing paths verified.");
+  } finally {await context.close();}
 }

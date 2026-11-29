@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
+import { availableTasks } from "@/lib/decisions/tasks";
+import { machineTypes } from "@/lib/decisions/mega-panel";
 import Image, { getImageProps } from "next/image";
 import { cacheLife, cacheTag } from "next/cache";
 import { getIndex, getNavigation, mainImage, toSlug, type Product } from "@/lib/catalog";
@@ -75,6 +77,10 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
     contact: store.contact.phone || store.contact.email ? { title: "დახმარება არჩევაში",
       text: [store.contact.phone, store.contact.email].filter(Boolean).join(" · "), href: "/info/contact" } : null,
   };
+  const equipmentTypes=machineTypes();
+  const brandCounts=new Map<string,number>();
+  for(const p of index.visible) if(p.brand && p.model?.trim() && equipmentTypes.has(p.product_type)) brandCounts.set(p.brand,(brandCounts.get(p.brand)??0)+1);
+  const entryBrands=[...brandCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3).map(([id])=>({id,name:index.brands.get(id)??id}));
   const primaryOffer = doc.preset === "offer" && !!offer;
   const primaryGuide = doc.preset === "guide" && sections.some(section => section.key === "guide");
   const catalogLink = <Link href="/search" className={foundation.quietAction}>სრული კატალოგი<ChevronIcon size={18}/></Link>;
@@ -93,7 +99,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
       </div>
       {introPhoto && <Photo file={introPhoto} options={doc.intro} available={available} priority={!primaryGuide} compact={primaryGuide} previewScreen={previewScreen}/>}
     </header>}
-    {!primaryOffer && <DecisionEntry />}
+    {!primaryOffer && <DecisionEntry brands={entryBrands} tasks={availableTasks(index.catalog).slice(0,3).map(({task})=>({id:task.id,title:task.title}))} />}
     {sections.map(({ key, fallback }) => {
       if (key === "catalog") return <section key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
@@ -126,7 +132,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
             </div>
           </div>
           {photo && <Photo file={photo} options={doc.offer} available={available} priority={primaryOffer} previewScreen={previewScreen}/>}
-        </section>{primaryOffer && <DecisionEntry />}</Fragment>;
+        </section>{primaryOffer && <DecisionEntry brands={entryBrands} tasks={availableTasks(index.catalog).slice(0,3).map(({task})=>({id:task.id,title:task.title}))} />}</Fragment>;
       }
       if (key === "guide") {
         const tasks = doc.guide.tasks.flatMap((task, i) => {

@@ -14,6 +14,7 @@ export const DECISION_EVENTS = [
   "product_feedback_yes", "product_feedback_partly", "product_feedback_no",
   "task_directory_view", "task_soil_view", "task_grass_view", "task_water_view", "task_spray_view", "task_power_view", "task_parts_view", "decision_help_view",
   "task_feedback_yes", "task_feedback_partly", "task_feedback_no",
+  "mega_categories", "mega_work", "mega_equipment", "equipment_matches", "equipment_no_matches", "equipment_saved",
 ] as const;
 export type DecisionEvent = typeof DECISION_EVENTS[number];
 export type FeedbackArea = "search" | "compare" | "product" | "task";
