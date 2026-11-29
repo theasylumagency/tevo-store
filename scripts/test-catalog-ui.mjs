@@ -255,6 +255,28 @@ try {
   await testVoice({ admin: page, editor: mobile, customer, base, cron });
   await testAnalytics({ browser, admin: page, editor: mobile, base, productUrl: "/p/" + confirmed.slug });
   await testDecisionPaths({ browser, base, productUrl: "/p/" + confirmed.slug });
+  await page.goto(base + "/admin/team");
+  await visible(page.getByLabel("სახელი და გვარი")).fill("Test Owner");
+  await visible(page.getByLabel("ელფოსტა")).fill("owner@example.test");
+  await visible(page.getByLabel(/პაროლი/)).fill(admin);
+  await visible(page.getByRole("button", { name: "ჩემი ანგარიშის შექმნა" })).click();
+  await visible(page.getByRole("heading", { name: "თანამშრომლის მოწვევა" })).waitFor();
+  await visible(page.getByLabel("სახელი და გვარი")).fill("Test Editor");
+  await visible(page.getByLabel("ელფოსტა")).fill("test-editor@example.test");
+  await visible(page.getByRole("button", { name: "მოწვევის ბმულის შექმნა" })).click();
+  const inviteUrl = await visible(page.getByLabel("მოწვევის ბმული", { exact: true })).inputValue();
+  await mobile.goto(inviteUrl);
+  await visible(mobile.getByLabel(/პაროლი/)).fill(editor);
+  await visible(mobile.getByRole("button", { name: "გააქტიურება და შესვლა" })).click();
+  await mobile.waitForURL(url => url.pathname === "/admin");
+  await mobile.goto(base + "/admin/team");
+  await mobile.waitForURL(url => url.pathname === "/admin");
+  await mobile.goto(base + "/admin/login");
+  await visible(mobile.getByLabel("ელფოსტა")).fill("test-editor@example.test");
+  await visible(mobile.getByLabel("პაროლი")).fill(editor);
+  await visible(mobile.getByRole("button", {name: "შესვლა", exact: true})).click();
+  await mobile.waitForURL(url => url.pathname === "/admin");
+  console.log("Verified named admin setup, staff invitation, activation, editor access and personal login.");
 } catch (error) {
   for (const context of browser?.contexts() ?? []) {
     for (const tab of context.pages()) {

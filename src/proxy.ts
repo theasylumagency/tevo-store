@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login" || request.cookies.get("admin_session")?.value) return NextResponse.next();
+    if (pathname === "/admin/login" || pathname === "/admin/join" || request.cookies.get("admin_session")?.value) return NextResponse.next();
     const url = new URL("/admin/login", request.url);
     let next = pathname;
     if (pathname === "/admin" || pathname === "/admin/orders") {

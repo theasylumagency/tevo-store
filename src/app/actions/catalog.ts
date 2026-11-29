@@ -39,10 +39,10 @@ export async function saveDraftAction(_state: string | null, form: FormData): Pr
 }
 
 export async function publishAction(form: FormData) {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const { id, token } = key(form);
   try {
-    await changeProduct(id, token, { type: "publish" }, "admin");
+    await changeProduct(id, token, { type: "publish" }, actor.label);
   } catch (e) {
     if (e instanceof CatalogInputError) redirect("/admin/catalog/" + id + "?error=" + encodeURIComponent(e.message));
     throw e;
@@ -66,9 +66,9 @@ export async function restoreAction(form: FormData) {
 }
 
 export async function globalPriceAction(form: FormData) {
-  await requireAdmin();
+  const actor = await requireAdmin();
   try {
-    await setGlobalRule(ruleFromForm(form), input(form, "publicationVersion"), "admin");
+    await setGlobalRule(ruleFromForm(form), input(form, "publicationVersion"), actor.label);
   } catch (e) {
     if (e instanceof CatalogInputError) redirect("/admin/pricing?error=" + encodeURIComponent(e.message));
     throw e;

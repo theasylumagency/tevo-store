@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { hasStaff } from "@/lib/auth/staff";
+import { connection } from "next/server";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "შესვლა", robots: { index: false, follow: false } };
@@ -7,7 +9,8 @@ export const metadata: Metadata = { title: "შესვლა", robots: { index
 async function WithNext({ searchParams }: PageProps<"/admin/login">) {
   const sp = await searchParams;
   const next = Array.isArray(sp.next) ? sp.next[0] : sp.next;
-  return <LoginForm next={next && next.startsWith("/admin") ? next : "/admin"} />;
+  await connection();
+  return <LoginForm named={await hasStaff()} next={next && next.startsWith("/admin") ? next : "/admin"} />;
 }
 
 export default function LoginPage(props: PageProps<"/admin/login">) {

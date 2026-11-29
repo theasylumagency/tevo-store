@@ -22,11 +22,12 @@ const groups: { label: string; sections: Section[] }[] = [
   ] },
   { label: "მართვა", sections: [
     { href: "/admin/analytics", title: "ანალიტიკა", icon: "analytics" },
+    { href: "/admin/team", title: "თანამშრომლები", icon: "team" },
     { href: "/admin/settings", title: "პარამეტრები", icon: "settings" },
   ] },
 ];
 
-export function AdminNav({ role }: { role: CatalogRole }) {
+export function AdminNav({ role, name }: { role: CatalogRole; name?: string }) {
   const path = usePathname();
   const [openAt, setOpenAt] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -47,7 +48,7 @@ export function AdminNav({ role }: { role: CatalogRole }) {
           })}
         </div>;
       })}
-      <div className="admin-session"><p>{role === "admin" ? "ადმინისტრატორი" : "რედაქტორი"}</p>
+      <div className="admin-session">{name && <p>{name}</p>}<p>{role === "admin" ? "ადმინისტრატორი" : "რედაქტორი"}</p>
         <form action={logoutAction}><button><AdminIcon name="exit"/>გასვლა</button></form>
       </div>
     </div>

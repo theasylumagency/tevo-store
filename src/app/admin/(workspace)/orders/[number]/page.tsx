@@ -60,7 +60,7 @@ async function Detail({ params }: PageProps<"/admin/orders/[number]">) {
           <ol className="space-y-2 text-sm">
             {events.map((e) => (
               <li key={e.id} className="border-l-2 border-line pl-3">
-                <span className="text-xs text-ink-2">{dt.format(e.createdAt)} · {t(`admin.actor.${e.actor}` as MessageKey)}</span>
+                <span className="text-xs text-ink-2">{dt.format(e.createdAt)} · {["customer","admin","payment","system"].includes(e.actor) ? t(`admin.actor.${e.actor}` as MessageKey) : e.actor}</span>
                 <span className="block">
                   {e.toStatus ? <>{e.fromStatus ? `${t(`status.${e.fromStatus}` as MessageKey)} → ` : ""}{t(`status.${e.toStatus}` as MessageKey)}</> : null}
                   {e.note ? <span className="block text-ink-2">{e.note}</span> : null}

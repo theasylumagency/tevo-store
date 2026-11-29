@@ -95,7 +95,7 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
       </nav>}
     </section>}
     {prices.length > 0 && <details><summary>საერთო წესის ბოლო ცვლილებები</summary><ul className="mt-2 text-sm">
-      {prices.map(h => <li key={h.id}>{dateText(h.createdAt)} · {ruleText(h.edits.rule)}</li>)}
+      {prices.map(h => <li key={h.id}>{dateText(h.createdAt)} · {ruleText(h.edits.rule)} · {h.actor === "admin" ? "ადმინისტრატორი" : h.actor}</li>)}
     </ul></details>}
   </div>;
 }
