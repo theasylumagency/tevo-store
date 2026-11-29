@@ -33,7 +33,7 @@ function sources(): Parameters<typeof buildHomePresentation>[2] {
     },
     nav, media: ["originals/fixture-mobile.webp"], sales: [offer.id], review: false,
     store: { ...getStore(), contact: { phone: null, email: null, hours: null, pickupAddress: null, serviceAddress: null } },
-    badges: { byId: new Map(), dayProduct: undefined, boundary: null, seasonOpen: false },
+    badges: { byId: new Map(), dayProduct: undefined, seasonOpen: false },
   };
 }
 
