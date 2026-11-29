@@ -35,6 +35,24 @@ jobs:
         env: { STORE_ID: rodo, DATABASE_URL: "pglite:memory", NEXT_TELEMETRY_DISABLED: "1" }
       - run: npm run test:catalog-ui
 
+  # Verify the experimental presentation with the same disposable DB and browser scenarios.
+  # PR-only, separate from the production image and deployment.
+  check-lab:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      STORE_ID: rodo
+      STOREFRONT_PRESENTATION: asylum-lab
+      DATABASE_URL: "pglite:memory"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:catalog-ui
+
   image:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
