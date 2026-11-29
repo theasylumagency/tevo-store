@@ -16,7 +16,7 @@ interface HomePresentationSources {
   media: string[];
   sales: string[];
   store: StoreConfig;
-  badges: Awaited<ReturnType<typeof badgeView>>;
+  badges: Pick<Awaited<ReturnType<typeof badgeView>>, "byId" | "dayProduct" | "seasonOpen">;
   review: boolean;
 }
 
