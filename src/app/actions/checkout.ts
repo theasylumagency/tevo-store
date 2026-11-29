@@ -87,7 +87,7 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
     return { ok: true, redirectUrl };
   } catch (e) {
     if (e instanceof CheckoutError) {
-      const quote = e.code === "cart_changed" || e.code === "stock_unconfirmed" ? await quoteCart(cart.data, true) : undefined;
+      const quote = e.code === "cart_changed" || e.code === "stock_unconfirmed" ? await quoteCart(cart.data) : undefined;
       return { formError: `checkout.error.${e.code}` as MessageKey, quote, values };
     }
     console.error("checkout failed", e);
@@ -105,7 +105,7 @@ export async function retryPaymentAction(form: FormData) {
     redirect(data ? orderUrl(data.order) : "/");
   }
   if (data.order.deliveryMethod === "delivery" && data.order.deliveryFee === null) redirect(orderUrl(data.order));
-  const current = await quoteCart(data.items.map(i => ({ productId: i.productId, qty: i.quantity })), true);
+  const current = await quoteCart(data.items.map(i => ({ productId: i.productId, qty: i.quantity })));
   if (current.problems.some(p => p.kind === "stock_unconfirmed" || p.kind === "unavailable")) {
     redirect(orderUrl(data.order) + "&payment_blocked=stock");
   }

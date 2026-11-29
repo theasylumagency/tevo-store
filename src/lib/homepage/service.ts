@@ -1,3 +1,5 @@
+import { publicColumns } from "@/lib/catalog/published";
+import { resolveSales } from "@/lib/catalog/sale-model";
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { getStore } from "@/config/store";
@@ -49,9 +51,9 @@ export async function activatePermanentHome(clock: () => number = Date.now): Pro
     const publication = { published: normalizeHome(row.published), schedule: normalizedSchedule(row.schedule) };
     const schedule = publication.schedule, now = clock();
     if (!schedule || schedule.end || localTime(schedule.start) > now) return publication;
-    const [catalogRow] = await tx.select({ catalog: storeCatalogs.published }).from(storeCatalogs)
+    const [catalogRow] = await tx.select(publicColumns).from(storeCatalogs)
       .where(eq(storeCatalogs.storeId, storeId)).for("share");
-    if (!catalogRow || assessHome(schedule.document, catalogRow.catalog, { now }).errors.length) return publication;
+    if (!catalogRow || assessHome(schedule.document, resolveSales(catalogRow, now), { now }).errors.length) return publication;
     const revision = row.revision + 1;
     await tx.update(storeHomepages).set({ published: schedule.document, schedule: null, revision,
       publishedAt: new Date(now) }).where(match);
@@ -85,10 +87,10 @@ export async function changeHome(revision: number, change: HomeChange, clock: ()
     let draft = normalizeHome(row.draft), published = normalizeHome(row.published);
     let schedule = normalizedSchedule(row.schedule), publishedAt = row.publishedAt;
     let activated: HomeDocument | null = null;
-    const [catalogRow] = await tx.select({ catalog: storeCatalogs.published }).from(storeCatalogs)
+    const [catalogRow] = await tx.select(publicColumns).from(storeCatalogs)
       .where(eq(storeCatalogs.storeId, seed.storeId)).for("share");
     if (!catalogRow) throw new HomeInputError("კატალოგის წაკითხვა ვერ მოხერხდა. ძირითადი გვერდი შენარჩუნებულია.");
-    const issues = (document: HomeDocument, at: number) => assessHome(document, catalogRow.catalog, { now: at }).errors;
+    const issues = (document: HomeDocument, at: number) => assessHome(document, resolveSales(catalogRow, at), { now: at }).errors;
     const validateRelease = (document: HomeDocument, at: number) => {
       const errors = issues(document, at);
       if (errors.length) throw new HomeInputError(errors.map(issue => issue.message).join(" "));

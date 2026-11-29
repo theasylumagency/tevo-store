@@ -47,6 +47,7 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
   return <div className="mx-auto max-w-6xl space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">ფასები</h1>
+      <Link href="/admin/catalog?status=sales" className="text-sm text-accent underline">მაღაზიის აქციები</Link>
       <Link href="/admin/pricing/history" className="text-sm text-accent underline">ფასების ისტორია</Link>
     </header>
     {error && <p role="alert" className="rounded-card bg-warn-soft p-3 text-warn">{error}</p>}

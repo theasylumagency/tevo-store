@@ -1,3 +1,4 @@
+import { lockedPublication } from "@/lib/catalog/published";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -39,10 +40,9 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
       .where(and(eq(requests.id, id), eq(requests.storeId, store.id))).for("update");
     if (!request || request.revision !== revision) return "conflict";
     if (request.status === "closed" || request.convertedOrderId || request.offers.length >= 30) return "invalid";
-    const [publication] = await tx.select({ catalog: schema.storeCatalogs.published }).from(schema.storeCatalogs)
-      .where(eq(schema.storeCatalogs.storeId, store.id)).for("share");
+    const publication = await lockedPublication(tx, store.id);
     if (!publication) return "unavailable";
-    const lines = offerLines(publication.catalog, request.lines, v.prices, store.maxQuantityPerLine);
+    const lines = offerLines(publication, request.lines, v.prices, store.maxQuantityPerLine);
     if (!lines) return "unavailable";
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
     const total = subtotal + v.deliveryFee;
@@ -56,7 +56,7 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
       region: v.deliveryMethod === "delivery" ? v.region : null, city: v.deliveryMethod === "delivery" ? v.city : null,
       address: v.address, fulfilment: v.fulfilment, paymentMethod: "cash",
       issuedAt: stamp, expiresAt: new Date(now.getTime() + v.expiresHours * 3600000).toISOString(),
-      catalogVersion: publication.catalog.generated_at, termsVersion: store.termsVersion, stockEvidence: v.stockEvidence,
+      catalogVersion: publication.generated_at, termsVersion: store.termsVersion, stockEvidence: v.stockEvidence,
     };
     await tx.update(requests).set({ offers: [...previous, offer], status: "answered", revision: revision + 1,
       updatedAt: now, history: [...request.history, { status: "answered", response: request.response, at: stamp }] })
@@ -120,15 +120,14 @@ export async function decideOffer(input: CustomerOfferInput): Promise<{ result: 
     }
     if (input.termsVersion !== offer.termsVersion || store.termsVersion !== offer.termsVersion) return { result: "terms_changed" as const };
     if (!store.paymentMethods.includes("cash") || !store.deliveryMethods.includes(offer.deliveryMethod)) return { result: "unavailable" as const };
-    const [publication] = await tx.select({ catalog: schema.storeCatalogs.published }).from(schema.storeCatalogs)
-      .where(eq(schema.storeCatalogs.storeId, store.id)).for("share");
-    if (!publication || !offerStockStillValid(offer, publication.catalog, store.maxQuantityPerLine)) return { result: "unavailable" as const };
+    const publication = await lockedPublication(tx, store.id);
+    if (!publication || !offerStockStillValid(offer, publication, store.maxQuantityPerLine)) return { result: "unavailable" as const };
     if (!activeOffer(offer)) return { result: "expired" as const };
     const order = await insertValidatedOrder(tx, store, {
       name: request.customerName, phone: request.customerPhone, paymentMethod: "cash", deliveryMethod: offer.deliveryMethod,
       region: offer.region, city: offer.city, address: offer.address, termsVersion: offer.termsVersion,
       comment: "შეთავაზება #" + version + " · " + id + "\n" + (offer.deliveryMethod === "pickup" ? "გატანის მისამართი: " + offer.address + "\n" : "") + offer.fulfilment,
-    }, { lines: offer.lines.map(l => ({ ...l, image: null })), subtotal: offer.subtotal, catalogVersion: publication.catalog.generated_at },
+    }, { lines: offer.lines.map(l => ({ ...l, image: null })), subtotal: offer.subtotal, catalogVersion: publication.generated_at },
     offer.deliveryFee, "მიღებული შეთავაზება #" + version + " · " + id);
     const accepted: OfferVersion = { ...offer, state: "accepted", decidedAt: new Date().toISOString() };
     await tx.update(requests).set({ offers: [...request.offers.slice(0, -1), accepted], convertedOrderId: order.id, status: "closed",

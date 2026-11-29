@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getIndex, getProductBySlug } from "@/lib/catalog";
+import { getUnpricedIndex, getProductBySlug } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { ProductView } from "@/components/ProductView";
 import { StorefrontLoading } from "@/components/storefront/StorefrontLoading";
 
 export async function generateStaticParams() {
-  return (await getIndex()).visible.map((p) => ({ slug: p.slug }));
+  return (await getUnpricedIndex()).visible.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
-  const p = await getProductBySlug((await params).slug);
-  if (!p) return {};
+  const p = (await getUnpricedIndex()).bySlug.get((await params).slug);
+  if (!p?.visible) return {};
   const media = new Set(await getAvailableMedia());
   const img = p.media.find((m) => media.has(m.file));
   return {

@@ -1,29 +1,19 @@
 import "server-only";
 import { and, desc, eq, isNull, lt } from "drizzle-orm";
-import { getDb, type StoreDatabase } from "@/db";
+import { getDb } from "@/db";
 import { catalogEdits, catalogHistory, priceHistory, storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
 import { samePrice } from "./pricing";
 import type { Product } from "./types";
+import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
+import { reconcileSales } from "./sales";
 
-type Tx = Parameters<Parameters<StoreDatabase["transaction"]>[0]>[0];
-type StoreRow = typeof storeCatalogs.$inferSelect;
-const forStore = () => eq(storeCatalogs.storeId, getStore().id);
+export { lockedCatalog, nextCatalogVersion } from "./lock";
 const editKey = (id: string) => and(eq(catalogEdits.storeId, getStore().id), eq(catalogEdits.productId, id));
 const historyKey = (id: string | null) => and(eq(catalogHistory.storeId, getStore().id),
   id === null ? isNull(catalogHistory.productId) : eq(catalogHistory.productId, id));
-
-export async function lockedCatalog(tx: Tx) {
-  const [row] = await tx.select().from(storeCatalogs).where(forStore()).for("update");
-  if (!row) throw new Error("Missing store catalog");
-  return row;
-}
-
-export function nextCatalogVersion(row: StoreRow) {
-  return new Date(Math.max(Date.now(), Date.parse(row.published.generated_at) + 1)).toISOString();
-}
 
 async function rebuild(tx: Tx, row: StoreRow, source = row.source, globalRule = row.globalRule) {
   const overrides = await tx.select({ id: catalogEdits.productId, live: catalogEdits.live }).from(catalogEdits)
@@ -58,7 +48,7 @@ export async function importCatalog() {
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);
     await recordPrices(tx, row.storeId, row.published.products, publication.published.products, "import");
-    await tx.update(storeCatalogs).set({ ...input, ...publication, policyVersion: row.policyVersion + 1 }).where(forStore());
+    await tx.update(storeCatalogs).set({ ...input, ...publication, saleWindows: await reconcileSales(tx, row, input.source, publication.published, "იმპორტი"), policyVersion: row.policyVersion + 1 }).where(forStore());
     return true;
   });
 }
@@ -75,7 +65,7 @@ export async function setGlobalRule(rule: PriceRule | null, expected: string, ac
     if (rule?.kind === row.globalRule?.kind && rule?.amount === row.globalRule?.amount) return;
     const publication = await rebuild(tx, row, row.source, rule);
     await recordPrices(tx, row.storeId, row.published.products, publication.published.products, "global");
-    await tx.update(storeCatalogs).set({ ...publication, globalRule: rule, policyVersion: row.policyVersion + 1 }).where(forStore());
+    await tx.update(storeCatalogs).set({ ...publication, saleWindows: await reconcileSales(tx, row, row.source, publication.published, actor), globalRule: rule, policyVersion: row.policyVersion + 1 }).where(forStore());
     await tx.insert(catalogHistory).values({ storeId: row.storeId, edits: rule ? { rule } : {}, actor });
   });
 }
@@ -84,7 +74,7 @@ export async function adminCatalog() {
   const db = await getDb();
   const [row] = await db.select().from(storeCatalogs).where(forStore());
   const edits = await db.select().from(catalogEdits).where(eq(catalogEdits.storeId, row.storeId));
-  return { row, edits: new Map(edits.map(e => [e.productId, e])) };
+  return { row, checkedAt: Date.now(), edits: new Map(edits.map(e => [e.productId, e])) };
 }
 
 export async function adminPricing() {
@@ -111,7 +101,7 @@ export async function editorProduct(id: string) {
     if (!source || !published) return null;
     const [edit] = await tx.select().from(catalogEdits).where(editKey(id));
     const history = await tx.select().from(catalogHistory).where(historyKey(id)).orderBy(desc(catalogHistory.id));
-    return { source, published, applied: row.pricing[id], globalRule: row.globalRule, edit, history,
+    return { source, published, sale: row.saleWindows[id], checkedAt: Date.now(), version: row.published.generated_at, applied: row.pricing[id], globalRule: row.globalRule, edit, history,
       token: row.policyVersion + "/" + (edit?.revision ?? 0) };
   });
 }
@@ -156,7 +146,7 @@ export async function changeProduct(id: string, expected: string, change: Change
       const published = { ...row.published, generated_at: nextCatalogVersion(row),
         products: row.published.products.map(p => p.id === id ? product : p) };
       await recordPrices(tx, row.storeId, [oldPublic], [product], "product");
-      await tx.update(storeCatalogs).set({ published, pricing: { ...row.pricing, [id]: applied } }).where(forStore());
+      await tx.update(storeCatalogs).set({ published, saleWindows: await reconcileSales(tx, row, row.source, published, actor), pricing: { ...row.pricing, [id]: applied } }).where(forStore());
       await recordProductVersion(tx, row.storeId, oldPublic, product, live, draft, actor);
       if (live.description !== draft.description) voiceItemId = null;
       live = draft;

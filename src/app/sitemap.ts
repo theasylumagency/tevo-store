@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getIndex, getNavigation } from "@/lib/catalog";
+import { getUnpricedIndex, getNavigation } from "@/lib/catalog";
 import { LEGAL_SLUGS } from "@/content/legal";
 import { getStore } from "@/config/store";
 import { absUrl } from "@/lib/site";
@@ -7,7 +7,7 @@ import { availableTasks } from "@/lib/decisions/tasks";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (getStore().showReview) return [];   // review/staging builds are not indexed
-  const [{ visible, catalog }, nav] = await Promise.all([getIndex(), getNavigation()]);
+  const [{ visible, catalog }, nav] = await Promise.all([getUnpricedIndex(), getNavigation()]);
   const lastModified = new Date(catalog.generated_at);
   return [
     { url: absUrl("/"), lastModified, changeFrequency: "daily", priority: 1 },

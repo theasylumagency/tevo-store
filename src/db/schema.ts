@@ -3,6 +3,7 @@ import type { RequestLine, RequestStatus, RequestHistory } from "../lib/requests
 import type { OfferVersion } from "../lib/requests/offer-model";
 import type { Evidence, Paragraph, Scope, VoiceProfile, VoiceStatus } from "../lib/voice/model";
 import type { HomeDocument, HomeSchedule } from "../lib/homepage/model";
+import type { SaleWindows } from "../lib/catalog/sale-model";
 import type { Catalog, Product } from "../lib/catalog/types";
 import type { PriceOrigin, PriceRule, ProductEdits } from "../lib/catalog/publication";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
@@ -157,6 +158,7 @@ export const storeCatalogs = pgTable("store_catalogs", {
   source: jsonb("source").$type<Catalog>().notNull(),
   published: jsonb("published").$type<Catalog>().notNull(),
   pricing: jsonb("pricing").$type<Record<string, PriceOrigin>>().notNull(),
+  saleWindows: jsonb("sale_windows").$type<SaleWindows>().notNull().default({}),
   globalRule: jsonb("global_rule").$type<PriceRule>(),
   policyVersion: integer("policy_version").notNull().default(1),
 });
@@ -321,3 +323,15 @@ export const staffEvents = pgTable("staff_events", {
   description: text("description").notNull(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("staff_events_store_idx").on(t.storeId, t.id)]);
+
+export const storeSales = pgTable("store_sales", {
+  id: serial("id").primaryKey(),
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  productId: text("product_id").notNull(),
+  amount: integer("amount").notNull(),
+  starts: timestamp("starts", { withTimezone: true }).notNull(),
+  ends: timestamp("ends", { withTimezone: true }).notNull(),
+  actor: text("actor").notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: text("closed_by"),
+}, t => [index("store_sales_product_idx").on(t.storeId, t.productId, t.ends)]);

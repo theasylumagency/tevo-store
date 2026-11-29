@@ -1,6 +1,9 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { readPublication } from "./published";
+import { cache } from "react";
+import { connection } from "next/server";
+import { resolveSales } from "./sale-model";
+import { readSaleSnapshot } from "./published";
 import type { Catalog, Category, Product, ProductType, RelationType } from "./types";
 
 export * from "./types";
@@ -9,12 +12,26 @@ export const toSlug = (id: string) => id.toLowerCase().replace(/_/g, "-");
 export const fromSlug = (slug: string) => slug.toUpperCase().replace(/-/g, "_");
 
 /** Whole catalog, cached. Everything else derives from it. */
-export async function getCatalog(): Promise<Catalog> {
+export async function cachedSaleSnapshot() {
   "use cache";
   cacheLife("hours");
   cacheTag("catalog");   // POST /api/revalidate refreshes it without a rebuild
-  return readPublication();
+  const snapshot = await readSaleSnapshot();
+  const now = Date.now();
+  const expired = Object.entries(snapshot.windows).filter(([, sale]) => sale.end <= now);
+  if (!expired.length) return snapshot;
+  const windows = { ...snapshot.windows };
+  let version = Date.parse(snapshot.catalog.generated_at);
+  for (const [id, sale] of expired) { delete windows[id]; version = Math.max(version, sale.end); }
+  return { catalog: { ...snapshot.catalog, generated_at: new Date(version).toISOString() }, windows };
 }
+
+export const getCatalog = cache(async (): Promise<Catalog> => {
+  const snapshot = await cachedSaleSnapshot();
+  if (!Object.keys(snapshot.windows).length) return snapshot.catalog;
+  await connection();
+  return resolveSales(snapshot, Date.now());
+});
 
 export interface CatalogIndex {
   catalog: Catalog;
@@ -26,8 +43,8 @@ export interface CatalogIndex {
   visible: Product[];
 }
 
-// The catalog is a few hundred products: index it once per process.
-let memo: { key: string; index: CatalogIndex } | null = null;
+// Reuse each resolved snapshot without aliasing a timed price to a different snapshot.
+const indexes = new WeakMap<Catalog, CatalogIndex>();
 
 export async function getIndex(): Promise<CatalogIndex> {
   const catalog = await getCatalog();
@@ -35,8 +52,8 @@ export async function getIndex(): Promise<CatalogIndex> {
 }
 
 export function indexCatalog(catalog: Catalog): CatalogIndex {
-  const key = catalog.generated_at + catalog.products.length;
-  if (memo?.key === key) return memo.index;
+  const existing = indexes.get(catalog);
+  if (existing) return existing;
   const index: CatalogIndex = {
     catalog,
     byId: new Map(catalog.products.map((p) => [p.id, p])),
@@ -46,12 +63,16 @@ export function indexCatalog(catalog: Catalog): CatalogIndex {
     brands: new Map(catalog.brands.map((b) => [b.id, b.name])),
     visible: catalog.products.filter((p) => p.visible),
   };
-  memo = { key, index };
+  indexes.set(catalog, index);
   return index;
 }
 
+// Navigation, metadata and static paths use only identity and taxonomy.
+export async function getUnpricedIndex() {
+  return indexCatalog((await cachedSaleSnapshot()).catalog);
+}
 export async function getNavigation() {
-  const { catalog, visible, types } = await getIndex();
+  const { catalog, visible, types } = await getUnpricedIndex();
   return catalog.categories
     .map((c) => ({
       ...c,

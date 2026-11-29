@@ -54,7 +54,7 @@ export interface Product {
   brand: string | null;
   model: string | null;
   variant_group: string | null;
-  price: { currency: "GEL"; base: number | null; promo: number | null };
+  price: { currency: "GEL"; base: number | null; promo: number | null; lowest30?: number };
   availability: { status: "in_stock" | "low_stock" | "out_of_stock" | "confirm_with_store"; source?: string };
   visible: boolean;
   attributes: Record<string, string | boolean>;
