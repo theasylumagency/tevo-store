@@ -11,8 +11,12 @@ async function capture(page, filename) {
 }
 async function assertHomeGuardrails(home, context) {
   await home.waitFor({ state: "visible" });
-  assert.equal(await home.getAttribute("data-home-presentation"), process.env.STOREFRONT_PRESENTATION ?? "standard",
-    `${context}: renderer matches the build selection`);
+  const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
+  assert.equal(await home.getAttribute("data-home-presentation"), presentation,
+    `${context}: presentation matches the build selection`);
+  assert.equal(await home.getAttribute("data-home-renderer"), presentation, `${context}: independent renderer selected`);
+  assert.equal(await home.getByTestId("lab-masthead").count(), presentation === "asylum-lab" ? 1 : 0,
+    `${context}: experimental masthead only in Lab`);
   assert.equal(await home.locator("h1").count(), 1, `${context}: exactly one page heading`);
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
@@ -48,6 +52,15 @@ export async function testHomepage({ page, customer, editor, base }) {
   await customer.goto(base);
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
+  await capture(customer, "homepage-public-desktop.png");
+  const initialViewport = customer.viewportSize();
+  try {
+    await customer.setViewportSize({ width: 390, height: 844 });
+    await assertHomeGuardrails(home, "published catalog at 390px");
+    await capture(customer, "homepage-public-mobile.png");
+  } finally {
+    await customer.setViewportSize(initialViewport ?? { width: 1280, height: 720 });
+  }
 
   await editor.goto(base + adminPath);
   await editor.waitForURL(url => url.pathname === "/admin/catalog");
