@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { StoreConfig } from "@/config/store";
 import type { Block } from "@/content/legal";
-import { t } from "@/i18n";
+
 
 function lookup(store: StoreConfig, key: string): string | null {
   if (key === "site") return (process.env.PUBLIC_BASE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "") || null;
@@ -10,7 +10,7 @@ function lookup(store: StoreConfig, key: string): string | null {
   return v ?? null;
 }
 
-/** Renders "{{legal.name}}"-style placeholders; a missing value shows up as a highlighted "შესავსებია". */
+/** Renders "{{legal.name}}"-style placeholders; missing public values are disclosed without internal field names. */
 function Fill({ text, store }: { text: string; store: StoreConfig }) {
   const parts = text.split(/(\{\{[a-zA-Z.]+\}\})/g);
   return (
@@ -20,7 +20,7 @@ function Fill({ text, store }: { text: string; store: StoreConfig }) {
         if (!m) return <Fragment key={i}>{part}</Fragment>;
         const v = lookup(store, m[1]);
         return v ? <Fragment key={i}>{v}</Fragment>
-          : <mark key={i} className="rounded bg-warn-soft px-1 text-warn">[{t("legal.placeholder")}: {m[1]}]</mark>;
+          : <mark key={i} className="rounded bg-warn-soft px-1 text-warn">მონაცემი ჯერ გამოქვეყნებული არ არის</mark>;
       })}
     </>
   );

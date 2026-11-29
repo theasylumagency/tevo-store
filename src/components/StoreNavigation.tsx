@@ -12,6 +12,7 @@ import { CategoryIcon, ChevronIcon, CloseIcon, GridIcon } from "./StoreIcons";
 import { useCatalogPanel } from "./decisions/CatalogPanelProvider";
 import { WorkView, EquipmentView } from "./decisions/MegaPanelViews";
 import type { PanelView } from "@/lib/decisions/mega-panel";
+import type { ContactPresentation } from "@/lib/contact-presentation";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import mega from "./decisions/mega-panel.module.css";
 
@@ -34,7 +35,9 @@ function BrandLinks({ index, category, close }: { index: CatalogSearchIndex; cat
   return <details className="my-4 rounded-xl border border-line p-3"><summary className="cursor-pointer font-semibold text-sm">ბრენდები ამ კატეგორიაში</summary><div className="mt-2 flex flex-wrap gap-2">{brands.map(b=><Link key={b.id} onNavigate={close} href={categoryHref(category)+"?"+new URLSearchParams({brand:b.id})} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">{b.name}<span className="text-ink-2">{counts.get(b.id)}</span></Link>)}</div></details>;
 }
 
-export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
+export function StoreNavigation({ storeId, storeName, nav, searchIndex, contact, maxQuantity }: {
+  contact: ContactPresentation;
+  maxQuantity:number;
   storeId: string;
   storeName: string;
   nav: NavigationCategory[];
@@ -48,6 +51,7 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
   const [mobileCategory, setMobileCategory] = useState<string | null>(null);
   const lastMobileCategory = useRef<string | null>(null);
   const dialogId = useId();
+  const anchorRef=useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     return () => {
@@ -72,8 +76,8 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
   });
 
   function close() { panel?.closePanel(); setMobileCategory(null); lastMobileCategory.current = null; }
-  function changeView(next: PanelView) {
-    panel?.openPanel(next, panel.selection?.task, panel.selection?.brand);
+  function changeView(next: PanelView, task?:string) {
+    panel?.openPanel(next, task ?? panel.selection?.task, panel.selection?.brand);
     void reportDecisionEvent(next === "categories" ? "mega_categories" : next === "work" ? "mega_work" : "mega_equipment");
   }
   function openCatalog(event: MouseEvent<HTMLButtonElement>) {
@@ -87,7 +91,7 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
   }
 
   return (
-    <div className="relative z-40 bg-surface">
+    <div ref={anchorRef} className="relative z-40 bg-surface">
       <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 lg:grid-cols-[auto_auto_minmax(280px,1fr)_auto] lg:gap-x-6 lg:py-5">
         <Link href="/" aria-label={`${storeName} — მთავარი`} className="col-start-2 row-start-1 max-w-full truncate justify-self-center text-2xl font-bold tracking-tight lg:col-start-1 lg:justify-self-start lg:pr-2 lg:text-[28px]">{storeName}</Link>
         <button type="button" onClick={openCatalog} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
@@ -104,11 +108,11 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
             {quickLinks.map((item, i) => <Link key={item.id} href={item.href} className={`${i > 2 ? "hidden xl:flex" : "flex"} min-h-11 items-center whitespace-nowrap text-sm text-ink-2 transition-colors hover:text-accent`}>{item.label}</Link>)}
           </nav>
           <ChoiceLinks />
-          <Link href="/info/contact" className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 underline decoration-line underline-offset-4 hover:text-accent lg:flex">{text.contact}</Link>
+          {contact.phone?<a href={contact.phone.href} className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 hover:text-accent lg:flex">{contact.phone.label}</a>:contact.email?<a href={contact.email.href} className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 hover:text-accent lg:flex">ელფოსტა</a>:null}
         </div>
       </div>
 
-      <OverlayDialog id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className="inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-8 lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[calc(100dvh-64px)] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl">
+      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className="inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl">
         <div className="flex h-full min-h-0 flex-col lg:max-h-[calc(100dvh-64px)]">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 lg:px-6 lg:py-5">
             <div>
@@ -171,15 +175,15 @@ export function StoreNavigation({ storeId, storeName, nav, searchIndex }: {
 
           </>}
           {open && <div hidden={view!=="work"} className={view==="work"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
-            <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} openEquipment={()=>changeView("equipment")}/>
+            <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
           </div>}
           {open && <div hidden={view!=="equipment"} className={view==="equipment"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
-            <EquipmentView index={searchIndex} storeId={storeId} initialBrand={panel?.selection?.brand} close={close}/>
+            <EquipmentView key={panel?.selection?.task??"no-task"} index={searchIndex} storeId={storeId} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
           </div>}
           <nav aria-label="მომხმარებლის დახმარება" className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-line bg-bg/60 px-5 py-3 lg:px-6">
             <Link href="/search" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</Link>
             <Link href="/info/delivery" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.delivery}</Link>
-            <Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>
+            {(contact.phone||contact.email)&&<Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>}
           </nav>
         </div>
       </OverlayDialog>

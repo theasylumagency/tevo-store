@@ -45,7 +45,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const purchaseBlocked = unavailable || stockPending || noPrice;
   const highlights = productHighlights(p, 2);
   const compatibility = productCompatibility(p, catalog);
-  const tasks = tasksForType(p.product_type);
+  const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
   const Title = preview ? "h2" : "h1";
 
   return (

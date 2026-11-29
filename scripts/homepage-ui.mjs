@@ -15,7 +15,9 @@ async function assertHomeGuardrails(home, context) {
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
   assert.equal(await entry.locator('form[action="/search"]').count(),1,`${context}: direct search`);
-  assert.equal(await entry.locator('a[href="/info/contact"]').count(),1,`${context}: contact`);
+  assert.equal(await home.locator('[data-home-block="guide"]').count(),0,`${context}: no duplicated work block`);
+  const contact=entry.getByTestId("home-contact");
+  if(await contact.count())assert.ok(await contact.locator('a[href^="tel:"],a[href^="mailto:"]').count(),`${context}: contact is actionable`);
   assert.ok(await entry.getByRole("heading",{name:"სამუშაო მაქვს"}).count(),`${context}: task entry`);
   assert.ok(await entry.getByRole("heading",{name:"ტექნიკა მაქვს"}).count(),`${context}: equipment entry`);
   assert.ok(await home.locator('a[href="/search"]').filter({ visible: true }).count(), `${context}: visible full-catalog escape`);

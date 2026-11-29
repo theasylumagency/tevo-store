@@ -27,7 +27,7 @@ async function TypeContent({ params, searchParams }: PageProps<"/catalog/[catego
   if (!ty || !cat || ty.category !== cat.id) notFound();
   const base = visible.filter((p) => p.product_type === ty.id);
   if (!base.length) notFound();
-  const tasks = tasksForType(ty.id);
+  const tasks = tasksForType(ty.id).filter(task=>task.id!=="parts");
 
   return (
     <>

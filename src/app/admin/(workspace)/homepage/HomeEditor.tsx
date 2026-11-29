@@ -27,7 +27,7 @@ const descriptions: Record<Block | "intro", string> = {
   offer: "ერთი შეთავაზება მაღაზიაში მოქმედი აქციის ფასით.",
   picks: "შეარჩიე პროდუქტები ხელით ან გასაგები წესით.",
   seasonal: "ცალკე შერჩევა სეზონისა თუ კონკრეტული სამუშაოსთვის.",
-  guide: "დაეხმარე ვიზიტორს გასაკეთებელი საქმის მიხედვით დაიწყოს არჩევა.",
+  guide: "აქ განსაზღვრული სამუშაოები მთავარის მუდმივ ბარათში პრიორიტეტულ მოკლე გზებად გამოჩნდება; ცალკე დუბლირებული სექცია აღარ იქმნება.",
   popular: "ბოლო 30 დღის რეალურ გაყიდვებზე დაფუძნებული შერჩევა.",
   advice: "მოკლე რჩევა და პირდაპირი გზა შესაბამის პროდუქტებამდე.",
   service: "მაღაზიის საერთო პირობები და საკონტაქტო ინფორმაცია.",
@@ -366,7 +366,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
               <button type="button" disabled={index === layout.length - 1} aria-label={blockNames[key] + " ქვემოთ"} className="h-11 w-10 disabled:opacity-30" onClick={() => arrange(move(layout, index, 1))}>↓</button></div>}
           </div>{index < 0 && <p className="ml-6 text-xs text-ink-2">შენახულია · ამ კომპოზიციაში არ ჩანს</p>}</li>;
         })}</ul>
-        <p className="text-xs text-ink-2">პირველი ბლოკი კომპოზიციით განისაზღვრება. კატეგორიები და „რა გჭირდება?“ — ძიება, სამუშაო, ჩემი ტექნიკა და დაკავშირება — სამივე კომპოზიციაში ჩანს. ეს მუდმივი შესასვლელი ერთიანი კატალოგის ნაწილია.</p>
+        <p className="text-xs text-ink-2">პირველი ბლოკი კომპოზიციით განისაზღვრება. კატეგორიები და „რა გჭირდება?“ — ძიება, სამუშაო და ჩემი ტექნიკა — სამივე კომპოზიციაში ჩანს. დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში გამოჩნდება. ეს მუდმივი შესასვლელი ერთიანი კატალოგის ნაწილია.</p>
       </section>
       <section className={panel} aria-label="ბლოკის შინაარსი"><header><h2 className="font-semibold">{section === "intro" ? "შესავალი" : blockNames[section]}</h2>
         <p className="mt-1 text-sm text-ink-2">{descriptions[section]}</p></header>
@@ -411,13 +411,13 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
           <p className="text-sm text-ink-2">ფასი მოდის მაღაზიის მოქმედი აქციიდან. ამ ვადების შეცვლა პროდუქტის ფასდაკლების ვადას არ ცვლის.</p>
         </>}
         {section === "guide" && <>
-          <TextField label="სექციის სათაური" value={doc.guide.title} onChange={title => patch("guide", { title })}/>
+          <p className="text-sm text-ink-2">სამუშაოების ტიპი და რიგი განსაზღვრავს მთავარის სწრაფ არჩევანს. ძველი სათაური და განმარტებები ისტორიაში რჩება.</p>
           {doc.guide.tasks.map((task, index) => {
             const change = (value: Partial<typeof task>) => edit(prev => ({ ...prev, guide: { ...prev.guide,
               tasks: prev.guide.tasks.map((item, i) => i === index ? { ...item, ...value } : item) } }));
             return <fieldset key={index} className="space-y-3 rounded-card border border-line p-3"><legend className="px-1 text-sm font-medium">ამოცანა {index + 1}</legend>
               <TextField label="ამოცანის სახელწოდება" value={task.title} onChange={title => change({ title })}/>
-              <TextField long label="განმარტება" value={task.text} onChange={text => change({ text })}/>
+
               <Choice label="შესაბამისი პროდუქტები" value={task.type} options={types} empty="აირჩიე ტიპი" onChange={type => change({ type })}/>
               <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={!index} onClick={() => patch("guide", { tasks: move(doc.guide.tasks, index, -1) })}>↑ ზემოთ</button>
                 <button type="button" className={button} disabled={index === doc.guide.tasks.length - 1} onClick={() => patch("guide", { tasks: move(doc.guide.tasks, index, 1) })}>↓ ქვემოთ</button>

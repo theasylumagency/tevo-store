@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
-import { availableTasks } from "@/lib/decisions/tasks";
+import { availableTasks, tasksForType } from "@/lib/decisions/tasks";
+import { contactPresentation } from "@/lib/contact-presentation";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import Image, { getImageProps } from "next/image";
 import { cacheLife, cacheTag } from "next/cache";
@@ -10,7 +11,7 @@ import { getAvailableMedia } from "@/lib/media";
 import { getStore } from "@/config/store";
 import { getStoreProfile } from "@/lib/settings";
 import { getTopSellers } from "@/lib/homepage/cache";
-import { featuredCategories, homeEligible, homeSelection, resolveHomeTarget } from "@/lib/homepage/selection";
+import { featuredCategories, homeSelection, resolveHomeTarget } from "@/lib/homepage/selection";
 import { blockNames, initialHome, normalizeHome, type HomeDocument, type HomePhoto, type ServiceItem } from "@/lib/homepage/model";
 import { ProductCard } from "@/components/ProductCard";
 import { Price } from "@/components/Price";
@@ -52,7 +53,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
   else cacheLife("hours");
   cacheTag("catalog", "media", "homepage", "settings");
   const [index, nav, media, sales, store] = await Promise.all([getIndex(), getNavigation(), getAvailableMedia(),
-    active.includes("popular") ? getTopSellers() : [], active.includes("service") ? getStoreProfile() : Promise.resolve(getStore())]);
+    active.includes("popular") ? getTopSellers() : [], getStoreProfile()]);
   const { offer, picks, seasonal, popular, sections } = homeSelection(doc, index.visible, sales, offerOpen);
   const available = new Set(media);
   const review = getStore().showReview;
@@ -68,21 +69,27 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
         brand={p.brand ? index.brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
     </ul></div>;
   }
+  const contact=contactPresentation(store.contact);
   const services: Record<ServiceItem, { title: string; text: string; href: string } | null> = {
     delivery: store.deliveryMethods.length ? { title: "მიწოდება და მიღება",
       text: store.deliveryMethods.includes("delivery") ? (store.deliveryFee === null ? "მიწოდების ღირებულება და ვადა შეკვეთისთვის დაზუსტდება." :
         `მიწოდების ღირებულება ${formatPrice(store.deliveryFee / 100)}.`) : "გაეცანი თვითგატანის პირობებს.", href: "/info/delivery" } : null,
     warranty: { title: "საგარანტიო პირობები", text: "შეამოწმე პროდუქტის გარანტიისა და სერვისის პირობები.", href: "/info/warranty" },
     payment: { title: "გადახდის პირობები", text: "ხელმისაწვდომი გადახდის გზები ჩანს შეკვეთის გაფორმებისას.", href: "/info/delivery" },
-    contact: store.contact.phone || store.contact.email ? { title: "დახმარება არჩევაში",
-      text: [store.contact.phone, store.contact.email].filter(Boolean).join(" · "), href: "/info/contact" } : null,
+    contact: contact.phone || contact.email ? { title: "დახმარება არჩევაში",
+      text: [contact.phone?.label, contact.email?.label].filter(Boolean).join(" · "), href: contact.phone?.href ?? contact.email!.href } : null,
   };
   const equipmentTypes=machineTypes();
   const brandCounts=new Map<string,number>();
   for(const p of index.visible) if(p.brand && p.model?.trim() && equipmentTypes.has(p.product_type)) brandCounts.set(p.brand,(brandCounts.get(p.brand)??0)+1);
   const entryBrands=[...brandCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3).map(([id])=>({id,name:index.brands.get(id)??id}));
+  const availableWork=availableTasks(index.catalog).filter(({task})=>task.id!=="parts");
+  // Existing editorial task order is retained as entry shortcuts, never as a second block.
+  const editorial=active.includes("guide")?doc.guide.tasks.flatMap(item=>tasksForType(item.type).filter(task=>availableWork.some(a=>a.task.id===task.id)).map(task=>({id:task.id,title:item.title.trim()||task.title}))) : [];
+  const shortcuts=[...editorial,...availableWork.map(({task})=>({id:task.id,title:task.title}))];
+  const entryTasks=shortcuts.filter((task,i)=>shortcuts.findIndex(t=>t.id===task.id)===i).slice(0,3);
   const primaryOffer = doc.preset === "offer" && !!offer;
-  const primaryGuide = doc.preset === "guide" && sections.some(section => section.key === "guide");
+  const primaryGuide = doc.preset === "guide";
   const catalogLink = <Link href="/search" className={foundation.quietAction}>სრული კატალოგი<ChevronIcon size={18}/></Link>;
   return <div className={css.home} data-home-preset={doc.preset}><div className={css.stack}>
     {!primaryOffer && <header className={css.hero} data-photo={!!introPhoto} data-compact={primaryGuide}>
@@ -99,7 +106,7 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
       </div>
       {introPhoto && <Photo file={introPhoto} options={doc.intro} available={available} priority={!primaryGuide} compact={primaryGuide} previewScreen={previewScreen}/>}
     </header>}
-    {!primaryOffer && <DecisionEntry brands={entryBrands} tasks={availableTasks(index.catalog).slice(0,3).map(({task})=>({id:task.id,title:task.title}))} />}
+    {!primaryOffer && <DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />}
     {sections.map(({ key, fallback }) => {
       if (key === "catalog") return <section key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
@@ -132,22 +139,9 @@ export async function HomeContent({ doc: input, offerOpen, previewScreen }: {
             </div>
           </div>
           {photo && <Photo file={photo} options={doc.offer} available={available} priority={primaryOffer} previewScreen={previewScreen}/>}
-        </section>{primaryOffer && <DecisionEntry brands={entryBrands} tasks={availableTasks(index.catalog).slice(0,3).map(({task})=>({id:task.id,title:task.title}))} />}</Fragment>;
+        </section>{primaryOffer && <DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />}</Fragment>;
       }
-      if (key === "guide") {
-        const tasks = doc.guide.tasks.flatMap((task, i) => {
-          const p = index.visible.find(p => homeEligible(p) && p.product_type === task.type);
-          return p && task.title.trim() ? [<Link key={i} href={"/catalog/" + toSlug(p.category) + "/" + toSlug(task.type)} className={css.task}>
-            <h3>{task.title}</h3>
-            {task.text && <p>{task.text}</p>}
-            <span className={css.cardFoot}><span>პროდუქტების ნახვა</span><ChevronIcon size={18}/></span>
-          </Link>] : [];
-        });
-        return tasks.length > 0 && <section key={key} aria-labelledby="home-guide-title" data-home-block={key} className={css.section}>
-          <div className={css.sectionHead}><h2 id="home-guide-title" className={foundation.sectionTitle}>{doc.guide.title.trim() || blockNames.guide}</h2></div>
-          <div className={css.tasks}>{tasks}</div>
-        </section>;
-      }
+      if (key === "guide") return null; // folded into the permanent entry shortcuts
       if (key === "picks" || key === "seasonal" || key === "popular") {
         const collection = key === "popular" ? null : doc[key];
         const products = key === "picks" ? picks : key === "seasonal" ? seasonal : popular;

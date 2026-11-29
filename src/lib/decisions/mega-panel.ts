@@ -33,13 +33,23 @@ export function workGroups(task: DecisionTask, index: CatalogSearchIndex, need: 
       const taxon = index.types.find(t => t.id === id);
       if (!taxon) return [];
       const all = index.products.filter(p => p.typeId === id);
-      const count = all.filter(p => budget === null || (p.price !== null && p.price <= budget)).length;
+      const limit = need === "machine" && r.role === "machine" ? budget : null;
+      const matching = all.filter(p => limit === null || (p.price !== null && p.price <= limit));
       const unknown = all.filter(p => p.price === null).length;
-      const href = taxon.href + (budget === null ? "" : "?" + new URLSearchParams({ price_to: String(budget) }));
-      return [{ id, label: taxon.label, count, unknown, href }];
+      const href = taxon.href + (limit === null ? "" : "?" + new URLSearchParams({ price_to: String(limit) }));
+      // A transparent catalog-order sample, not ranking by margin or suitability.
+      return [{ id, label: taxon.label, count: matching.length, unknown, href, previews: matching.slice(0,3) }];
     });
     return groups.length ? [{ role: r.role, label: ROLE_LABELS[r.role], groups }] : [];
   });
+}
+/** Price thresholds derived from actual visible machinery prices, rounded upwards. */
+export function budgetThresholds(task: DecisionTask, index: CatalogSearchIndex): number[] {
+  const prices=index.products.filter(p=>task.types.includes(p.typeId)&&p.price!==null&&Number.isFinite(p.price)&&p.price>0)
+    .map(p=>p.price!).sort((a,b)=>a-b);
+  if(!prices.length)return [];
+  const step=(n:number)=>n<100?10:n<1000?100:n<10000?500:1000;
+  return [...new Set([.25,.5,.75].map(q=>prices[Math.floor((prices.length-1)*q)]).map(n=>Math.ceil(n/step(n))*step(n)))].sort((a,b)=>a-b);
 }
 export function readBudget(raw: string): number | null | undefined {
   const value = raw.trim().replace(",", ".");
@@ -53,10 +63,15 @@ export type EquipmentEvidence = "fits" | "same_size" | "related";
 export interface EquipmentCandidate {
   id: string; name: string; href: string; type: string;
   evidence: EquipmentEvidence; relation: RelationType; reason: string | null;
+  slug: string; price: number | null; image: string | null; availability: Product["availability"]["status"];
 }
 export interface EquipmentResult {
   machine: { id: string; name: string; model: string; brand: string; href: string };
   candidates: EquipmentCandidate[];
+}
+export function canAddEquipment(candidate: Pick<EquipmentCandidate,"evidence"|"price"|"availability">) {
+  return candidate.evidence==="fits" && candidate.price!==null && Number.isFinite(candidate.price) && candidate.price>0 &&
+    (candidate.availability==="in_stock"||candidate.availability==="low_stock");
 }
 const COMPONENTS = new Set(["TRAILER", "AGRI_ATTACHMENT", "IRRIGATION_ACCESSORY", "TIRE", "TUBE", "WHEEL_RIM", "ENGINE", "SPARE_PART", "ACCESSORY", "CONSUMABLE"]);
 const RELATED: readonly RelationType[] = ["spare_part", "accessory", "consumable"];
@@ -64,7 +79,7 @@ const cleanReason = (reason?: string) => reason?.trim() || null;
 /** Only explicit published relations. An accessory's fits -> exact machine ID
  * is direct catalog evidence; a machine's accessory/spare_part/consumable is
  * related but not proof of fit. same_size is never fit. No brand/type inference. */
-export function equipmentResult(catalog: Catalog, id: string): EquipmentResult | null {
+export function equipmentResult(catalog: Catalog, id: string, availableMedia: ReadonlySet<string> = new Set()): EquipmentResult | null {
   const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes().has(p.product_type));
   if (!machine || !machine.model || !machine.brand) return null;
   const candidates = new Map<string, EquipmentCandidate>();
@@ -75,7 +90,10 @@ export function equipmentResult(catalog: Catalog, id: string): EquipmentResult |
     const current = candidates.get(p.id);
     if (current && rank[current.evidence] >= rank[evidence]) return;
     candidates.set(p.id, { id: p.id, name: p.name, href: "/p/" + p.slug, type: types.get(p.product_type) ?? p.product_type,
-      evidence, relation, reason: cleanReason(reason) });
+      evidence, relation, reason: cleanReason(reason), slug:p.slug,
+      price:p.price.base !== null ? p.price.promo ?? p.price.base : null,
+      image:(()=>{const m=p.media.find(m=>m.role==="main"&&availableMedia.has(m.file))??p.media.find(m=>availableMedia.has(m.file));return m?"/media/"+m.file:null;})(),
+      availability:p.availability.status });
   };
   for (const p of catalog.products) {
     if (!p.visible || !COMPONENTS.has(p.product_type)) continue;

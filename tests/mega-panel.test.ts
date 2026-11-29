@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import type { Catalog, Product } from "../src/lib/catalog/types";
 import { createSearchIndex } from "../src/lib/catalog/search";
-import { equipmentOptions, equipmentResult, readBudget, workGroups } from "../src/lib/decisions/mega-panel";
+import { budgetThresholds, canAddEquipment, equipmentOptions, equipmentResult, readBudget, workGroups } from "../src/lib/decisions/mega-panel";
 import { getDecisionTask } from "../src/lib/decisions/tasks";
 const catalog=JSON.parse(readFileSync(new URL("../data/catalog.json",import.meta.url),"utf8")) as Catalog;
 const base=catalog.products[0];
@@ -26,6 +26,9 @@ test("work browsing uses real counts, price filters and ownership responses",()=
   assert.equal(groups[0].groups[0].unknown,1);
   assert.match(groups[0].groups[0].href,/price_to=100$/);
   assert.equal(workGroups(soil,index,"machine",null)[0].groups[0].count,3);
+  assert.equal(groups[0].groups[0].previews[0].id,"low");
+  assert.equal(workGroups(soil,index,"all",0)[0].groups[0].count,3,"budget is machinery-only");
+  assert.ok(budgetThresholds(soil,index).every(n=>n>0));
   assert.ok(workGroups(soil,index,"existing",null).every(r=>r.role!=="machine"));
   assert.equal(readBudget(""),null);assert.equal(readBudget("100,50"),100.5);assert.equal(readBudget("0"),0);assert.equal(readBudget("-1"),undefined);assert.equal(readBudget("1.234"),undefined);
 });
@@ -55,4 +58,22 @@ test("equipment resolves only exact public model relations, never a brand or sam
   assert.equal(equipmentResult(data,"unknown"),null);
   assert.deepEqual(equipmentOptions(createSearchIndex(data)).map(p=>p.id).sort(),["machine","other-machine"]);
   assert.equal(equipmentResult({...data,products:[{...machine,relations:[]}]},"machine")?.candidates.length,0);
+});
+
+test("quick add requires explicit model fit, positive known price and available stock",()=>{
+  const fit={evidence:"fits" as const,price:120,availability:"in_stock" as const};
+  assert.ok(canAddEquipment(fit));
+  assert.ok(canAddEquipment({...fit,availability:"low_stock"}));
+  for(const evidence of ["related","same_size"] as const)assert.ok(!canAddEquipment({...fit,evidence}));
+  for(const availability of ["confirm_with_store","out_of_stock"] as const)assert.ok(!canAddEquipment({...fit,availability}));
+  for(const price of [null,0,-1,Infinity])assert.ok(!canAddEquipment({...fit,price}));
+});
+test("equipment result preserves published price and stock, no invented photo",()=>{
+  const machine=item("model",{product_type:"MOTOBLOCK"});
+  const part=item("part",{product_type:"SPARE_PART",price:{currency:"GEL",base:100,promo:90},availability:{status:"low_stock"},relations:[{type:"fits",product_id:"model"}]});
+  const result=equipmentResult({...catalog,products:[machine,part]},"model")!;
+  assert.equal(result.candidates[0].price,90);
+  assert.equal(result.candidates[0].availability,"low_stock");
+  assert.equal(result.candidates[0].image,null);
+  assert.ok(canAddEquipment(result.candidates[0]));
 });
