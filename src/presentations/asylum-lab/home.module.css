@@ -1,0 +1,59 @@
+/* Experiment 001. All overrides are inside the Lab homepage, including private admin preview. */
+.lab[data-home-presentation="asylum-lab"] {
+  --bg: #efeee8;
+  --surface: #fff;
+  --ink: #181b16;
+  --ink-2: #4c5146;
+  --line: #c8cbc0;
+  --accent: #344b16;
+  --accent-ink: #fff;
+  --accent-soft: #e5ebd6;
+  --radius: 4px;
+  --store-radius: 4px;
+  --store-radius-lg: 6px;
+  --store-title-size: clamp(2.1rem, 5.5cqi, 4.75rem);
+  --store-heading-size: clamp(1.4rem, 3cqi, 2.25rem);
+  --store-section-gap: clamp(2rem, 5cqi, 4rem);
+}
+.lab .opening { min-width: 0; background: #151812; color: #f5f6ef; }
+.lab .masthead {
+  min-width: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: .65rem 1.5rem; padding: 1rem clamp(1rem, 3cqi, 2rem); border-bottom: 1px solid #44483c;
+}
+.wordmark { display: flex; align-items: center; gap: .65rem; font-size: .8rem; font-weight: 750; letter-spacing: .04em; overflow-wrap: anywhere; }
+.symbol { display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.9rem; color: #151812; background: #d5f84b; font-size: 1.4rem; line-height: 1; }
+.separator { color: #d5f84b; }
+.edition { color: #c3c7b9; font: 600 .68rem/1.4 ui-monospace, monospace; letter-spacing: .08em; }
+.lab .hero {
+  --ink: #f5f6ef; --ink-2: #c3c7b9; --surface: #22261b; --line: #69705c;
+  --accent: #d5f84b; --accent-ink: #151812; --accent-soft: #2d3421;
+  display: grid; align-items: center; gap: clamp(1.5rem, 4cqi, 3rem);
+  padding: clamp(1.25rem, 5cqi, 4rem); min-width: 0;
+}
+.heroCopy { display: grid; justify-items: start; gap: 1rem; min-width: 0; }
+.heroCopy h1 { max-width: 19ch; font-weight: 760; line-height: 1.2; overflow-wrap: anywhere; }
+.kicker { color: #d5f84b; font-size: .85rem; font-weight: 700; overflow-wrap: anywhere; }
+.photoFrame { min-width: 0; width: 100%; }
+.diagram { display: none; position: relative; min-width: 0; aspect-ratio: 1 / 1; overflow: hidden; isolation: isolate; background: #21271a; border: 1px solid #454e34; }
+.diagramGrid { position: absolute; inset: 0; background-image: linear-gradient(#d5f84b14 1px, transparent 1px), linear-gradient(90deg,#d5f84b14 1px,transparent 1px); background-size: 12.5% 12.5%; }
+.orbit { position: absolute; inset: 12%; border: 1px solid #8a9d53; border-radius: 50%; }
+.orbit::after { content: ""; position: absolute; inset: 17%; border: 1px solid #657441; border-radius: 50%; }
+.diagramMark { position: absolute; display: grid; place-items: center; inset: 18%; color: #d5f84b; font: 700 clamp(4rem, 15cqi, 11rem)/1 system-ui, sans-serif; }
+.diagramIndex { position: absolute; inset: auto 1rem 1rem auto; color: #d5f84b; font: 600 .75rem/1.4 ui-monospace,monospace; }
+.decisionBand { display: grid; gap: 1.5rem; min-width: 0; border-top: 2px solid var(--ink); padding-top: 1rem; }
+.lab [data-home-block] { min-width: 0; }
+.lab [data-home-block="catalog"], .lab [data-home-block="picks"], .lab [data-home-block="popular"], .lab [data-home-block="seasonal"], .lab [data-home-block="service"] {
+  border-top: 2px solid var(--ink); padding-top: 1rem;
+}
+.lab [data-home-block="offer"] { border-top: 6px solid #344b16; }
+.lab [data-home-block="catalog"] h3 { font-weight: 750; }
+.lab [data-testid="decision-entry"] { min-width: 0; }
+@container (min-width: 48rem) {
+  .lab .hero { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .lab .hero[data-photo=false][data-compact=false] .diagram { display: block; }
+  .lab .hero[data-photo=false][data-compact=true] { grid-template-columns: minmax(0, 1fr); }
+  .lab .hero[data-compact=true][data-photo=true] { grid-template-columns: minmax(0, 1fr) minmax(0, .42fr); }
+}
+@container (max-width: 48rem) {
+  .lab .hero[data-compact=true] h1 { font-size: clamp(1.8rem, 5cqi, 3rem); }
+}
