@@ -25,7 +25,9 @@ export async function loginAction(_prev: { error?: boolean; locked?: boolean }, 
   const s = makeSession(role);
   (await cookies()).set(ADMIN_COOKIE, s.value, { httpOnly: true, sameSite: "lax", path: "/",
     secure: process.env.NODE_ENV === "production", maxAge: s.maxAge });
-  redirect(role === "editor" ? "/admin/catalog" : next.startsWith("/admin") ? next : "/admin");
+  const target = /^\/admin(?:[/?]|$)/.test(next) && !next.includes("\\") ? next : "/admin";
+  if (role === "editor" && !/^\/admin(?:$|\?|\/(?:catalog|voice)(?:[/?]|$))/.test(target)) redirect("/admin");
+  redirect(target);
 }
 
 export async function logoutAction() {

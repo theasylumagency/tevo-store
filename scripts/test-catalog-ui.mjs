@@ -39,15 +39,15 @@ let browser;
 // Next keeps hidden copies of streamed routes in the DOM. Interact with the current view.
 const visible = locator => locator.filter({ visible: true }).first();
 const shopControls = '[role="search"], [data-testid="catalog-trigger"], a[href="/cart"], footer';
-async function login(page, password) {
-  await page.goto(base + "/admin/login?next=/admin/catalog");
+async function login(page, password, landing = "/admin/catalog") {
+  await page.goto(base + "/admin/login?next=" + landing);
   await page.locator("#admin-content:visible").first().waitFor();
   assert.equal(await page.locator(shopControls).filter({ visible: true }).count(), 0);
   await visible(page.getByLabel("პაროლი")).fill(password);
   await visible(page.getByRole("button", { name: "შესვლა", exact: true })).click();
-  // The login URL also ends in /admin/catalog inside its next query parameter.
-  await page.waitForURL(url => url.pathname === "/admin/catalog");
-  await visible(page.getByRole("heading", { name: "პროდუქტების მართვა" })).waitFor();
+  // Match the pathname so a next query parameter cannot satisfy the redirect check.
+  await page.waitForURL(url => url.pathname === landing);
+  await visible(page.getByRole("heading", { name: landing === "/admin" ? "სამუშაო სივრცე" : "პროდუქტების მართვა" })).waitFor();
 }
 try {
   let ready = false;
@@ -82,7 +82,18 @@ try {
   assert.ok(!loginHtml.includes("searchIndex"), "admin RSC payload excludes the storefront search index");
   const initial = await publicName();
   assert.ok(await customer.locator('[role="search"]:visible').count());
-  await login(mobile, editor);
+  await login(mobile, editor, "/admin");
+  await visible(mobile.getByText("ამჟამად გადასახედი დავალებები არ არის.")).waitFor();
+  const menu = visible(mobile.getByRole("button", { name: "მენიუ", exact: true }));
+  await menu.click();
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  assert.equal(await mobile.locator('.admin-nav a[href="/admin/orders"]').count(), 0);
+  await mobile.keyboard.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  await menu.click();
+  await visible(mobile.getByRole("link", { name: "კატალოგი", exact: true })).click();
+  await mobile.waitForURL(url => url.pathname === "/admin/catalog");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
   assert.equal(await mobile.locator(shopControls).filter({ visible: true }).count(), 0);
   await mobile.goto(base + "/admin/pricing");
   await mobile.waitForURL(url => url.pathname === "/admin/catalog");
@@ -102,11 +113,11 @@ try {
   await mobile.waitForURL(url => url.pathname === "/admin/login");
 
   console.log("Mobile draft saved, preview private, editor restricted.");
-  await login(page, admin);
-  // Follow the reviewer handoff through the catalog, including the persisted draft filter.
+  await login(page, admin, "/admin");
+  await visible(page.locator('main a[href="/admin/catalog?status=draft"]')).click();
+  // Follow the handoff directly into the catalog's existing draft filter.
   await visible(page.getByRole("heading", { name: "პროდუქტების მართვა" })).waitFor();
-  await visible(page.locator('select[name="status"]')).selectOption("draft");
-  await visible(page.getByRole("button", { name: "ძებნა", exact: true })).click();
+  assert.equal(await visible(page.locator('select[name="status"]')).inputValue(), "draft");
   await visible(page.locator('a[href="' + path + '"]')).click();
   await visible(page.getByRole("link", { name: "შენახული მონახაზის ნახვა" })).click();
   await page.waitForURL("**/preview");
@@ -144,7 +155,8 @@ try {
   await blockedProduct.goto(invalidReceipt.toString());
   await visible(blockedProduct.getByRole("heading", { name: "მოთხოვნა ვერ მოიძებნა" })).waitFor();
   const requestAdmin = await adminContext.newPage();
-  await requestAdmin.goto(base + "/admin/requests");
+  await requestAdmin.goto(base + "/admin");
+  await visible(requestAdmin.locator('main a[href="/admin/requests?status=new"]')).click();
   await visible(requestAdmin.getByTestId("purchase-requests-table")).waitFor();
   await visible(requestAdmin.locator('a[href="/admin/requests/' + requestId + '"]')).click();
   await requestAdmin.waitForURL(url => url.pathname === "/admin/requests/" + requestId);
@@ -186,6 +198,12 @@ try {
   assert.match(await visible(blockedProduct.getByTestId("order-total")).innerText(), /1235/);
   await blockedProduct.goto(receiptUrl);
   assert.equal(await visible(blockedProduct.getByRole("link", { name: "შეკვეთის ნახვა", exact: true })).getAttribute("href"), new URL(offerOrderUrl).pathname + new URL(offerOrderUrl).search);
+  await requestAdmin.goto(base + "/admin");
+  await visible(requestAdmin.locator('main a[href="/admin/orders?status=new"]')).click();
+  await visible(requestAdmin.getByTestId("orders-table")).waitFor();
+  assert.equal(requestAdmin.url(), base + "/admin/orders?status=new");
+  await requestAdmin.goto(base + "/admin?status=new&q=fixture");
+  await requestAdmin.waitForURL(url => url.pathname === "/admin/orders" && url.searchParams.get("q") === "fixture" && url.searchParams.get("status") === "new");
   await requestAdmin.close();
   await blockedProduct.close();
   // A delivery enquiry taken from the cart preserves its existing contents.

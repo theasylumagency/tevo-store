@@ -127,3 +127,14 @@ export type VoiceStatus = keyof typeof statuses;
 export interface Evidence { label: string; value: string }
 export interface Paragraph { text: string; sources: number[] }
 export class VoiceError extends Error {}
+
+export function voiceRunPermissions(run: {
+  scope: Scope; policy: string | null; profileVersion: number; basisId: string | null;
+  approvedAt: Date | null; completedAt: Date | null;
+}, profile: { revision: number; activeRunId: string | null }) {
+  const canApprove = !run.approvedAt && run.scope === "audition" && run.policy === policyVersion &&
+    run.profileVersion === profile.revision && run.basisId === profile.activeRunId;
+  const canPublish = run.scope !== "audition" && (run.scope !== "catalog" || !!run.completedAt) &&
+    (!profile.activeRunId || profile.activeRunId === run.basisId);
+  return { canApprove, canPublish };
+}

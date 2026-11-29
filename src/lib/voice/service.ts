@@ -8,7 +8,7 @@ import { lockedCatalog, nextCatalogVersion, recordProductVersion } from "@/lib/c
 import { borrowedFeatures, repeatedAdvice } from "./audit";
 import { factsFor, fingerprint, warnings } from "./facts";
 import { configuredModel, voiceEnabled } from "./provider";
-import { familyLimit, policyVersion, presets, VoiceError, type NewScope, type VoiceProfile } from "./model";
+import { voiceRunPermissions, familyLimit, policyVersion, presets, VoiceError, type NewScope, type VoiceProfile } from "./model";
 
 type Tx = Parameters<Parameters<StoreDatabase["transaction"]>[0]>[0];
 type CatalogRow = typeof storeCatalogs.$inferSelect;
@@ -186,10 +186,7 @@ export async function readRun(id: string) {
   const advice = repeatedAdvice(items);
   const borrowed = borrowedFeatures(items);
   const current = await currentProfile(db);
-  const canApprove = !run.approvedAt && run.scope === "audition" && run.policy === policyVersion &&
-    run.profileVersion === current.revision && run.basisId === current.activeRunId;
-  const canPublish = run.scope !== "audition" && (run.scope !== "catalog" || !!run.completedAt) &&
-    (!current.activeRunId || current.activeRunId === run.basisId);
+  const { canApprove, canPublish } = voiceRunPermissions(run, current);
   return { run, items, previous, advice, borrowed, canApprove, canPublish };
 }
 

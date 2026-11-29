@@ -1,72 +1,82 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import type { Metadata } from "next";
-import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { isAdmin } from "@/lib/auth/admin";
-import { listOrders } from "@/lib/orders/service";
-import { ORDER_STATUSES } from "@/lib/orders/status";
-import { PayBadge, StatusBadge } from "@/components/OrderSummary";
-import { formatTetri } from "@/lib/money";
-import { formatPhone } from "@/lib/phone";
-import { t, type MessageKey } from "@/i18n";
+import { catalogRole } from "@/lib/auth/admin";
+import { readWorkdesk } from "@/lib/admin/workdesk";
+import { requestTime } from "@/lib/homepage/cache";
+import { scopes } from "@/lib/voice/model";
+import { AdminIcon, type AdminSymbol } from "@/components/admin/AdminIcon";
+import { dateText } from "./catalog/format";
 
-export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
+export const metadata = { title: "სამუშაო სივრცე" };
+type Task = { label: string; detail: string; href: string; icon: AdminSymbol; count: number };
+const today = new Intl.DateTimeFormat("ka-GE", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Tbilisi" });
 
-const dt = new Intl.DateTimeFormat("ka-GE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tbilisi" });
+function TaskList({ title, tasks }: { title: string; tasks: Task[] }) {
+  if (!tasks.length) return null;
+  return <section className="desk-panel"><h2>{title}</h2><ul>
+    {tasks.map(task => <li key={task.href}><Link href={task.href} prefetch={false} className="desk-row">
+      <span className="desk-symbol"><AdminIcon name={task.icon}/></span>
+      <span className="desk-label"><strong>{task.label}</strong><small>{task.detail}</small></span>
+      <span className="desk-count">{task.count}</span>
+    </Link></li>)}
+  </ul></section>;
+}
 
-async function Orders({ searchParams }: PageProps<"/admin">) {
-  await connection();
-  if (!(await isAdmin())) redirect("/admin/login");
+async function Desk({ searchParams }: PageProps<"/admin">) {
+  const role = await catalogRole();
+  if (!role) redirect("/admin/login?next=/admin");
   const sp = await searchParams;
-  const status = typeof sp.status === "string" && (ORDER_STATUSES as readonly string[]).includes(sp.status) ? sp.status : undefined;
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : undefined;
-  const { rows, counts } = await listOrders({ status, q });
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const tab = (s: string | undefined, label: string, n: number) => (
-    <Link key={s ?? "all"} href={s ? `/admin?status=${s}` : "/admin"}
-          className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm ${status === s ? "border-accent bg-accent-soft" : "border-line bg-surface"}`}>
-      {label} <span className="text-ink-2">{n}</span>
-    </Link>
+  // Existing order bookmarks used /admin?q=… or /admin?status=….
+  if (role === "admin" && (sp.q !== undefined || sp.status !== undefined)) {
+    const filters = new URLSearchParams();
+    for (const key of ["q", "status"]) if (typeof sp[key] === "string") filters.set(key, sp[key]);
+    redirect("/admin/orders?" + filters);
+  }
+  const now = await requestTime();
+  const { commercial, drafts, voice } = await readWorkdesk(role, now);
+  const buyerTasks: Task[] = commercial ? [
+    { label: "ახალი მოთხოვნები", detail: "გადაამოწმე მყიდველის შეკითხვა და პირობები.", count: commercial.newRequests,
+      href: "/admin/requests?status=new", icon: "requests" },
+    { label: "პასუხის მოსამზადებელი მოთხოვნები", detail: "გააგრძელე განხილვა და უპასუხე მყიდველს.", count: commercial.underReview,
+      href: "/admin/requests?status=in_review", icon: "requests" },
+    { label: "ახალი შეკვეთები", detail: "გადაამოწმე შეკვეთის დეტალები და დაადასტურე მიღება.", count: commercial.newOrders,
+      href: "/admin/orders?status=new", icon: "orders" },
+  ] : [];
+  const editorial: Task[] = voice.map(group => ({
+    label: group.status === "failed" ? "აღწერები ვერ მომზადდა" : group.scope === "audition" ? "ხმის ნიმუშები დასამტკიცებლად" :
+      group.status === "approved" ? "აღწერები გამოსაქვეყნებლად" : "აღწერები გადასახედად",
+    detail: scopes[group.scope] + " · " + dateText(group.createdAt),
+    href: "/admin/voice/" + group.id + "?filter=" + group.status, icon: "voice", count: group.total,
+  }));
+  if (drafts) editorial.push({ label: "პროდუქტის მონახაზები", detail: "შეამოწმე კატალოგში შენახული ცვლილებები.",
+    count: drafts, href: "/admin/catalog?status=draft", icon: "catalog" });
+  const buyers = buyerTasks.filter(task => task.count > 0);
+  const alert = commercial?.campaignErrors[0];
+  const shortcuts: { href: string; label: string; icon: AdminSymbol }[] = [
+    { href: "/admin/catalog", label: "პროდუქტის მოძებნა", icon: "catalog" },
+    { href: "/admin/voice", label: "აღწერებზე მუშაობა", icon: "voice" },
+  ];
+  if (role === "admin") shortcuts.push(
+    { href: "/admin/homepage", label: "მთავარი გვერდის რედაქტირება", icon: "homepage" },
+    { href: "/admin/pricing/history", label: "ფასების ისტორიის ნახვა", icon: "history" },
   );
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{t("admin.title")}</h1>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {tab(undefined, t("admin.all"), total)}
-        {ORDER_STATUSES.map((s) => tab(s, t(`status.${s}` as MessageKey), counts[s] ?? 0))}
-      </div>
-      <form className="flex max-w-md gap-2">
-        {status && <input type="hidden" name="status" value={status} />}
-        <input name="q" defaultValue={q} placeholder={t("admin.search")} className="flex-1 rounded-card border border-line px-3 py-2 text-sm" />
-        <button className="rounded-card border border-line px-3 text-sm">{t("search.button")}</button>
-      </form>
-      {rows.length === 0 ? <p className="text-ink-2">{t("admin.empty")}</p> : (
-        <div className="overflow-x-auto rounded-card border border-line bg-surface">
-          <table className="w-full text-sm" data-testid="orders-table">
-            <thead className="border-b border-line text-left text-xs text-ink-2">
-              <tr>{(["number", "date", "customer", "total", "status", "payment"] as const).map((c) =>
-                <th key={c} className="px-3 py-2 font-medium">{t(`admin.col.${c}`)}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((o) => (
-                <tr key={o.id} className="hover:bg-bg">
-                  <td className="px-3 py-2 font-mono"><Link href={`/admin/orders/${o.number}`} className="text-accent underline">{o.number}</Link></td>
-                  <td className="whitespace-nowrap px-3 py-2">{dt.format(o.createdAt)}</td>
-                  <td className="px-3 py-2">{o.customerName}<span className="block text-xs text-ink-2">{formatPhone(o.customerPhone)}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2">{formatTetri(o.total)}</td>
-                  <td className="px-3 py-2"><StatusBadge status={o.status} /></td>
-                  <td className="px-3 py-2"><PayBadge status={o.paymentStatus} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="desk">
+    <header className="desk-heading"><h1>სამუშაო სივრცე</h1>
+      <div className="desk-tools"><time dateTime={new Date(now).toISOString()}><AdminIcon name="calendar"/>{today.format(now)}</time>
+        <form action="/admin" method="get"><button className="desk-refresh">განახლება</button></form>
+      </div></header>
+    <div className="desk-columns"><div className="desk-queue">
+      <h2 className="desk-section-title">რას სჭირდება ყურადღება</h2>
+      {alert && <section className="desk-alert"><AdminIcon name="alert"/><div><h3>კამპანიის ნაცვლად ძირითადი გვერდი ჩანს</h3>
+        <p>{alert}</p><Link href="/admin/homepage">კამპანიის შემოწმება</Link></div></section>}
+      <TaskList title="მყიდველები და შეკვეთები" tasks={buyers}/>
+      <TaskList title="სარედაქციო სამუშაო" tasks={editorial}/>
+      {!alert && !buyers.length && !editorial.length && <div className="desk-empty"><span className="desk-symbol"><AdminIcon name="check"/></span>
+        <p>ამჟამად გადასახედი დავალებები არ არის.</p></div>}
+    </div><section className="desk-shortcuts"><h2 className="desk-section-title">ხშირი მოქმედებები</h2><ul>
+      {shortcuts.map(s => <li key={s.href}><Link href={s.href} prefetch={false}><AdminIcon name={s.icon}/>{s.label}</Link></li>)}
+    </ul></section></div>
+  </div>;
 }
-
-export default function AdminPage(props: PageProps<"/admin">) {
-  return <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-line/40" />}><Orders {...props} /></Suspense>;
-}
+export default function Page(props: PageProps<"/admin">) { return <Suspense fallback={<p role="status">იტვირთება…</p>}><Desk {...props}/></Suspense>; }

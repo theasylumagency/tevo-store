@@ -16,7 +16,9 @@ export async function testVoice({ admin, editor, customer, base, cron }) {
   const trial = admin.url();
   assert.equal((await fetch(base + "/api/cron/voice", { method: "POST" })).status, 401);
   assert.equal((await (await tick()).json()).processed, 3);
-  await admin.reload();
+  await admin.goto(base + "/admin");
+  await visible(admin.getByRole("link", { name: /ხმის ნიმუშები დასამტკიცებლად/ })).click();
+  await admin.waitForURL(url => url.pathname === new URL(trial).pathname && url.searchParams.get("filter") === "review");
   await visible(admin.getByRole("heading", { name: "სამი ნიმუში ერთად" })).waitFor();
   await visible(admin.getByText(/რომელი ფაქტი ეხმარება მყიდველს/)).waitFor();
   assert.equal(await admin.getByRole("button", { name: "აღწერის დამტკიცება" }).count(), 0);
