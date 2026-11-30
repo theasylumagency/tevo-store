@@ -42,5 +42,15 @@ export async function testSearchPilot({ browser, base }) {
     await input.fill("როგორ ამოვიღო სითხე ჭიდან"); await input.press("Enter");
     await page.waitForURL(u=>u.searchParams.get("meaning")==="water");
     await visible(page.getByText("წყლის გადატუმბვა",{exact:true})).waitFor();
+    const uncertain = "მოტობლოკი მჭირდება, მე მგონი ჰიროკო ქვია.";
+    const aiCalls = [];
+    page.on("request", req => { if (req.url().endsWith("/search-intent")) aiCalls.push(req.url()); });
+    await input.fill(uncertain); await input.press("Enter");
+    await page.waitForURL(u => u.searchParams.get("q") === uncertain);
+    await visible(page.locator("main [data-search-product]")).waitFor();
+    const suggestion = visible(page.locator("main").getByRole("link", {name:"შესაძლოა Hiromiki იგულისხმე?"}));
+    await suggestion.click();
+    await page.waitForURL(u => u.pathname.endsWith("/motoblock") && u.searchParams.get("brand") === "hiromiki");
+    assert.equal(aiCalls.length, 0);
   } finally { await page.close(); }
 }

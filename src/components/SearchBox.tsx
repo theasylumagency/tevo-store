@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { reportDecisionEvent } from "@/lib/analytics/client";
+import { isModelMiss, type ModelMiss } from "@/lib/analytics/search-sample";
 import { VoiceSearch } from "./VoiceSearch";
 import { beginSearch, recordResults, screenProducts, searchOutcome } from "@/lib/analytics/search-client";
 import { canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
@@ -77,8 +78,10 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
         return type ? [{ key: `type:${type.id}`, href: type.href, label: type.label, kind: "category" as const, count: type.count }] : [];
       });
     }
-    const taxonomy = result.intent ? [] : [...result.types, ...result.categories].slice(0, 3);
+    const taxonomy = result.intent || result.namedType ? [] : [...result.types, ...result.categories].slice(0, 3);
     return [
+      ...(result.namedType?.brand ? [{ key: "possible-brand", href: result.namedType.brand.href,
+        label: "შესაძლოა " + result.namedType.brand.label + " იგულისხმე?", kind: "category" as const }] : []),
       ...taxonomy.map((item) => ({ key: `category:${item.href}`, href: item.href, label: item.label, kind: "category" as const, count: item.count })),
       ...result.products.map(({ item }) => ({ key: item.id, href: `/p/${item.slug}`, label: item.name, kind: "product" as const, item })),
       { key: "all", href: searchHref(query, exact), label: result.total ? text.allResults : "მოძებნე კატალოგში", kind: "all" as const, count: result.total },
@@ -114,19 +117,25 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     const params = new URLSearchParams({ q: query });
     if (exact) params.set("exact", "1");
     let meaning = result.intent;
+    let modelMiss: ModelMiss | undefined;
     if (!exact && !meaning && !result.total && canAskModel(query)) {
+      modelMiss = "empty/unavailable";
       const controller = new AbortController();
       resolvingRequest.current = controller; setResolving(true);
       try {
         const response = await fetch("/api/storefront/search-intent", { method: "POST", body: query,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]), credentials: "omit", referrerPolicy: "no-referrer" });
-        if (response.ok) { const reply = await response.json(); if (isIntent(reply.meaning)) { meaning = reply.meaning; params.set("meaning", reply.meaning); } }
+        if (response.ok) {
+          const reply = await response.json();
+          if (isIntent(reply.meaning)) { meaning = reply.meaning; params.set("meaning", reply.meaning); modelMiss = undefined; }
+          else if (isModelMiss(reply.reason)) modelMiss = reply.reason;
+        }
       } catch { /* Local results remain available. */ }
       if (controller.signal.aborted) return;
       resolvingRequest.current = null; setResolving(false);
     }
     if (meaning === "compare" && context.length) params.set("scope", context.join(","));
-    beginSearch(query, dictated.current, context, started);
+    beginSearch(query, dictated.current, context, started, true, modelMiss);
     const href = "/search?" + params;
     if (location.pathname + location.search === href) window.dispatchEvent(new Event("repeat-search"));
     else router.push(href);

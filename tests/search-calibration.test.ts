@@ -35,3 +35,21 @@ test("budget and corrected dictation retain useful context while contact details
   const cleaned = scrubPhrase("მინდა 170F test@example.com +995 555 11 22 33");
   assert.ok(cleaned.includes("170F")); assert.doesNotMatch(cleaned, /@|555/);
 });
+
+test("an uncertain spoken brand keeps the named product type and offers a scoped catalog brand", () => {
+  const q = "მოტობლოკი მჭირდება, მე მგონი ჰიროკო ქვია.";
+  const result = searchCatalog(index, q);
+  assert.deepEqual(ids(result), machines.map(p => p.id).sort());
+  assert.equal(result.correction, null);
+  assert.equal(result.namedType?.brand?.label, "Hiromiki");
+  assert.equal(result.namedType?.brand?.href, "/catalog/agri-machinery/motoblock?brand=hiromiki");
+  assert.equal(searchCatalog(index, q, {limit: 5}).namedType?.brand?.href, result.namedType?.brand?.href);
+  assert.equal(searchCatalog(index, q, {exact:true}).total, 0);
+  assert.equal(searchCatalog(index, "მგონი ჰიროკო ჰქვია, მოტობლოკს ვეძებ").namedType?.brand?.label, "Hiromiki");
+  assert.equal(searchCatalog(index, "მოტობლოკი მინდა, მგონი აბგდევზ ქვია").namedType?.brand, undefined);
+  assert.equal(searchCatalog(index, "მოტობლოკი 171F მგონი ჰიროკო ქვია").namedType, undefined);
+  assert.equal(searchCatalog(index, "მოტობლოკი არ მინდა, მგონი ჰიროკო ქვია").namedType, undefined);
+  const ambiguous = { ...index, brands:[...index.brands, {id:"hiroki",name:"Hiromiko"}],
+    products:[...index.products, {...machines[0], id:"at-000",brandId:"hiroki"}] };
+  assert.equal(searchCatalog(ambiguous, q).namedType?.brand, undefined);
+});

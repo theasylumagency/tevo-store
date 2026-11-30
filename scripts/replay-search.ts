@@ -13,7 +13,7 @@ let evaluated = 0, failed = 0;
 for (const row of cases) {
   if (row.expected === null || (split && row.split !== split)) continue;
   const r = searchCatalog(index,row.phrase,{scope:row.scope});
-  const actual = r.intent ?? (r.correction ? "corrected" : r.total ? "direct" : "empty");
+  const actual = r.namedType ? "named-type" : r.intent ?? (r.correction ? "corrected" : r.total ? "direct" : "empty");
   evaluated++;
   if (actual !== row.expected) {
     failed++; console.log(JSON.stringify({phrase:row.phrase, expected:row.expected, actual}));

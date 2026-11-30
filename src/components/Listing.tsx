@@ -54,8 +54,14 @@ export async function Listing({ base, types, pathname, searchParams }: {
       {isSearch ? <DecisionSignals key={viewKey} events={searchSignals(search.total, products.length, Boolean(corrections))} />
         : filtered && !products.length ? <DecisionSignals key={viewKey} events={["catalog_filtered_empty"]} /> : null}
       {isSearch && query.q && <SearchObservation query={query.q}
-        method={search.intent ? (query.meaning ? "model/" : "") + search.intent : corrections ? "corrected" : search.total ? "direct" : "empty"}
+        method={search.namedType ? "named-type" : search.intent ? (query.meaning ? "model/" : "") + search.intent : corrections ? "corrected" : search.total ? "direct" : "empty"}
         count={products.length} shown={products.slice(0, 12).map(p => p.id)} />}
+      {isSearch && search.namedType && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3 text-sm">
+        <span>ნაპოვნია კატეგორია · <strong>{search.namedType.type.label}</strong></span>
+        {search.namedType.brand && <Link className={ui.secondaryAction} href={search.namedType.brand.href}>
+          შესაძლოა {search.namedType.brand.label} იგულისხმე?</Link>}
+        <Link className="text-accent underline" href={listingHref(pathname, { ...query, exact: true })}>მხოლოდ ჩემი სიტყვებით ძებნა</Link>
+      </div>}
       {isSearch && search.intent && <div className="mb-4 rounded-xl border border-line p-3 text-sm">
         <p className="font-semibold">{intentLabel(search.intent)}</p>
         {search.intent === "compare" && <p>{products.length
