@@ -24,12 +24,11 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const { visible } = await getUnpricedIndex();
   const Shell = presentation === "asylum-lab" ? LabShell : StandardShell;
   return <>
-    <a href="#main-content" className="skip-link">{t("nav.skip")}</a>
     <CartProvider storeId={store.id}>
       <ChoiceProvider storeId={store.id} products={visible.map((p) => ({ id: p.id, productType: p.product_type }))}>
       <EquipmentSelection storeId={store.id}><CatalogPanelProvider>
       <Suspense><ScheduledRefresh/></Suspense>
-      <Shell header={<Suspense><Header /></Suspense>} footer={<Footer />}>{children}</Shell>
+      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<Suspense><Header /></Suspense>} footer={<Footer />}>{children}</Shell>
       </CatalogPanelProvider></EquipmentSelection>
       </ChoiceProvider>
     </CartProvider>
