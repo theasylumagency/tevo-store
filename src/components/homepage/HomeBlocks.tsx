@@ -52,18 +52,22 @@ export function HomeIntroActions({ model }: Props) {
 }
 
 /** Shared choice entry and editorial daily pick; a renderer decides where they appear. */
-export function HomeDecisions({ model }: Props) {
-  const { badges, primaryOffer, offer, entryBrands, entryTasks, contact } = model;
-  const dailyPick = badges.dayProduct && !(primaryOffer && offer?.id === badges.dayProduct.id) && <section className={css.advice} aria-label="დღის პროდუქტი">
+export function HomeDailyPick({ model }: Props) {
+  const { badges, primaryOffer, offer } = model;
+  return badges.dayProduct && !(primaryOffer && offer?.id === badges.dayProduct.id) && <section className={css.advice} aria-label="დღის პროდუქტი">
       <div><p className={foundation.eyebrow}>დღის პროდუქტი</p><h2 className={foundation.sectionTitle}><Link href={"/p/" + badges.dayProduct.slug}>{badges.dayProduct.name}</Link></h2>
         <p className={css.adviceCopy}>{badges.byId.get(badges.dayProduct.id)?.badge?.detail}</p>
         <Link className={foundation.secondaryAction} href={"/p/" + badges.dayProduct.slug}>პროდუქტის ნახვა</Link></div>
     </section>;
-  return <><DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} />{dailyPick}</>;
+}
+
+export function HomeDecisions({ model }: Props) {
+  const { entryBrands, entryTasks, contact } = model;
+  return <><DecisionEntry brands={entryBrands} tasks={entryTasks} contact={contact} /><HomeDailyPick model={model}/></>;
 }
 
 /** The existing editorial block order, conditions and actions remain shared until a real experiment requires a new composition. */
-export function HomeSections({ model, afterPrimaryOffer }: Props & { afterPrimaryOffer: ReactNode }) {
+export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = model.primaryOffer }: Props & { afterPrimaryOffer: ReactNode; offerIsPageHeading?: boolean }) {
   const { doc, offer, picks, seasonal, popular, sections, available, review, categories, badges,
     brands, primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
   function productCards(products: Product[]) {
@@ -90,10 +94,10 @@ export function HomeSections({ model, afterPrimaryOffer }: Props & { afterPrimar
       </section>;
       if (key === "offer" && offer) {
         const photo = offerPhoto;
-        const Heading = primaryOffer ? "h1" : "h2";
+        const Heading = offerIsPageHeading ? "h1" : "h2";
         return <Fragment key={key}><section aria-labelledby="home-offer-title" className={css.offer} data-home-block={key} data-photo={!!photo}>
           <div className={css.heroCopy}><p className={foundation.eyebrow}>{doc.offer.title.trim() || blockNames.offer}</p>
-            <Heading id="home-offer-title" className={primaryOffer ? foundation.pageTitle : foundation.sectionTitle}>{offer.name}</Heading>
+            <Heading id="home-offer-title" className={offerIsPageHeading ? foundation.pageTitle : foundation.sectionTitle}>{offer.name}</Heading>
             {badges.byId.has(offer.id) && <ProductBadge data={badges.byId.get(offer.id)!} detailed/>}
             {doc.offer.text && <p className={foundation.lead}>{doc.offer.text}</p>}
             <div className={css.offerPrice}><Price price={offer.price} size="lg"/></div>
