@@ -5,6 +5,7 @@ import { ChevronIcon } from "@/components/StoreIcons";
 import ui from "@/components/storefront/foundation.module.css";
 import standard from "@/components/storefront/catalog.module.css";
 import lab from "@/presentations/asylum-lab/catalog.module.css";
+import theme from "@/presentations/asylum-lab/theme.module.css";
 
 export type CatalogIntroProps = CatalogIntroModel & { presentation: StorefrontPresentation };
 
@@ -22,8 +23,8 @@ export function CatalogIntro({ presentation, kind, title, lead, count, links }: 
   </>;
 
   return <div className={lab.intro} data-catalog-presentation="asylum-lab" data-catalog-kind={kind}>
-    <header className={lab.hero}>
-      <p className={lab.eyebrow}>ASYLUM / CATALOG</p>
+    <header className={`${lab.hero} ${theme.dark}`}>
+      <p className={lab.eyebrow}>CATALOG / INDEX</p>
       <h1>{title}</h1>
       <p className={ui.lead}>{lead}</p>
       <p className={lab.count}><strong>{count}</strong> პროდუქტი კატალოგში</p>

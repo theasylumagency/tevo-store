@@ -45,17 +45,19 @@ export function AsylumHome({ model, searchIndex }: { model: HomePresentationMode
     (editorialTitle && editorialTitle !== defaults.title) ||
     (editorialText && editorialText !== defaults.text));
 
+  // Presets express operational priority, not permission to replace the brand's
+  // opening. Keep the chosen first content block immediately after dialogue.
+  const priorityKey = model.primaryOffer ? "offer" : doc.preset === "catalog" ? "catalog" : null;
+  const priority = model.sections.filter(section => section.key === priorityKey);
+  const remaining = model.sections.filter(section => section.key !== priorityKey);
+
   return <div className={`${shared.home} ${theme.theme} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="asylum-lab" data-home-renderer="asylum-lab">
-    <div className={shared.stack}>
-      <div className={css.opening}>
-        <div className={css.masthead} data-testid="lab-masthead">
-          <div className={css.wordmark}>ASYLUM<span className={css.separator}>.</span><span className={css.labLabel}>COMMERCE LAB</span></div>
-          <span className={css.edition}>003 / HUMAN AUTHORITY</span>
-        </div>
-        <div className={css.stripes} aria-hidden="true"/>
+    <div className={`${shared.stack} ${css.stack}`}>
+      <div className={`${css.opening} ${theme.dark}`}>
+        <div className={css.stripeFrame}><div className={css.stripes} aria-hidden="true"/></div>
         <header className={css.hero} data-testid="lab-hero">
           <div className={css.heroCopy}>
-            <p className={css.kicker}>HUMAN / MACHINE</p>
+            <p className={css.kicker}>FIG. 004 / HUMAN AUTHORITY</p>
             <h1 className={css.headline}><span>შენი საქმე.</span>{" "}<span>მეტი შესაძლებლობა.</span></h1>
             <p className={css.lead}>მოძებნე სასურველი ტექნიკა ან მოგვიყევი, რისი გაკეთება გინდა.</p>
             <div id="lab-search" className={css.searchFrame} data-testid="lab-dialogue" inert={!!previewScreen}>
@@ -68,6 +70,7 @@ export function AsylumHome({ model, searchIndex }: { model: HomePresentationMode
         </header>
         <div className={css.signal}><span className={css.signalMark} aria-hidden="true">+</span><span>შეძენა სავალდებულო არ არის.</span><span className={css.signalCode} aria-hidden="true">SYSTEM / OPTIONAL PURCHASE</span></div>
       </div>
+      {priority.length > 0 && <HomeSections model={{ ...model, sections: priority }} offerIsPageHeading={false} afterPrimaryOffer={null}/>}
       <div className={css.paths}>
         <DecisionEntry appearance="lab" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
@@ -79,7 +82,7 @@ export function AsylumHome({ model, searchIndex }: { model: HomePresentationMode
         </div>
         {introPhoto && <HomeImage file={introPhoto} options={doc.intro} available={available} priority={false} previewScreen={previewScreen}/>}
       </section>}
-      <HomeSections model={model} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      <HomeSections model={{ ...model, sections: remaining }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <HomeDailyPick model={model}/>
     </div>
   </div>;

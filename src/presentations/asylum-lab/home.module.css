@@ -1,55 +1,44 @@
 /* Experiment 003: industrial precision, with deliberate visual interruptions.
    All modifications stay inside the Lab homepage. */
 .lab[data-home-presentation="asylum-lab"] {
-  --bg: #e9e6dc;
-  --surface: #f7f5ee;
-  --ink: #202121;
-  --ink-2: #555852;
-  --line: #bfc0b7;
-  --accent: #994005;
-  --accent-ink: #fff;
-  --accent-soft: #f2dccb;
   --store-title-size: clamp(2rem, 5cqi, 4rem);
   --store-heading-size: clamp(1.3rem, 3cqi, 2.1rem);
   --store-section-gap: clamp(2rem, 5cqi, 4rem);
+  min-width: 0;
+  background: var(--bg);
 }
-.lab .opening {
-  --bg: #1d1f1f;
-  --surface: #2b2d2d;
-  --ink: #f0eee6;
-  --ink-2: #c8c9c0;
-  --line: #666963;
-  --accent: #ff7830;
-  --accent-ink: #161818;
-  --accent-soft: #44413a;
+.stack > :not(.opening) { width: 100%; min-width: 0; }
+.opening {
   min-width: 0; background: var(--bg); color: var(--ink);
+  position: relative; isolation: isolate; z-index: 1;
+  margin-block-start: calc(-1 * var(--lab-opening-offset, 0px));
 }
-.masthead {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: .6rem 1rem; padding: 1rem clamp(1rem, 4cqi, 2.5rem); border-bottom: 1px solid #565955;
+/* Paint only: the dark surface joins the header without widening the content,
+   adding a second main landmark, or branching on a client pathname. */
+.opening::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
 }
-.wordmark { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem; min-width: 0; font-size: clamp(1.25rem,3cqi,1.8rem); font-weight: 820; letter-spacing: -.04em; }
-.separator { color: #ff7830; }
-.labLabel { margin-inline-start: .65rem; color: #c8c9c0; font: 600 .68rem/1.6 ui-monospace,monospace; letter-spacing: .05em; }
-.edition { color: #c8c9c0; font: 600 .7rem/1.4 ui-monospace,monospace; letter-spacing: .045em; overflow-wrap: anywhere; }
-.stripes { height: 8px; background: repeating-linear-gradient(130deg, #ff7830 0 7px, #1d1f1f 7px 14px); width: min(34%, 13rem); }
-.hero { display: grid; align-items: center; gap: clamp(1.5rem,4cqi,3rem); padding: clamp(1rem,5cqi,3.5rem); min-width: 0; }
+.stripeFrame { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
+.stripes { height: 8px; background: repeating-linear-gradient(130deg, var(--lab-orange) 0 7px, var(--lab-carbon) 7px 14px); width: min(34%, 13rem); }
+.hero { display: grid; align-items: center; gap: clamp(1.5rem,4cqi,3rem); padding: clamp(1rem,5cqi,3.5rem); min-width: 0; width: 100%; max-width: 80rem; margin-inline: auto; }
 .heroCopy { display: grid; align-content: start; gap: .95rem; min-width: 0; }
-.kicker { color: #c8c9c0; font: 650 .75rem/1.5 ui-monospace,monospace; letter-spacing: .08em; }
+.kicker { color: var(--ink-2); font: 650 .75rem/1.5 ui-monospace,monospace; letter-spacing: .08em; }
 .headline { max-width: 21ch; color: var(--ink); font-size: clamp(2rem, 5.5cqi, 4.65rem); font-weight: 790; line-height: 1.18; overflow-wrap: anywhere; text-wrap: balance; }
 .headline span { display: block; }
-.headline span:last-child { color: #ff7830; }
+.headline span:last-child { color: var(--lab-orange); }
 .lead { color: var(--ink-2); font-size: clamp(.95rem,2cqi,1.15rem); line-height: 1.7; max-width: 56ch; }
 .searchFrame { min-width: 0; margin-top: .35rem; position: relative; z-index: 2; scroll-margin-top: 1rem; }
 .example { color: var(--ink-2); font-size: .8rem; line-height: 1.6; overflow-wrap: anywhere; }
-.catalogLink { display: inline-flex; align-items: center; justify-self: start; gap: .65rem; min-height: 44px; color: #ff7830; font-weight: 650; text-underline-offset: .25em; text-decoration: underline; }
+.catalogLink { display: inline-flex; align-items: center; justify-self: start; gap: .65rem; min-height: 44px; color: var(--lab-orange); font-weight: 650; text-underline-offset: .25em; text-decoration: underline; }
 .catalogLink svg { flex: none; }
 .diagram { display: none; position: relative; min-width: 0; padding: 0 0 1rem; align-self: center; }
 .blueprint { display: block; width: 100%; height: auto; background: #242727; border: 1px solid #5f635e; }
-.diagramTag { position: absolute; bottom: 0; right: 0; transform: rotate(-5deg); background: #d1ff00; color: #161818; padding: .6rem .75rem; font: 800 .72rem/1.35 ui-monospace,monospace; box-shadow: 3px 4px #171919; }
-.signal { display: flex; gap: .65rem; flex-wrap: wrap; align-items: center; min-width: 0; border-top: 1px solid #565955; padding: .85rem clamp(1rem,4cqi,2.5rem); color: var(--ink); font-size: .85rem; overflow-wrap: anywhere; }
-.signalMark { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; color: #181a19; background: #d1ff00; font-weight: 800; }
-.signalCode { color: #c8c9c0; font: 600 .65rem/1.4 ui-monospace,monospace; margin-inline-start: auto; }
+.diagramTag { position: absolute; bottom: 0; right: 0; transform: rotate(-5deg); background: var(--lab-mutation); color: #161818; padding: .6rem .75rem; font: 800 .72rem/1.35 ui-monospace,monospace; box-shadow: 3px 4px #171919; }
+.signal { display: flex; max-width: 80rem; margin-inline: auto; gap: .65rem; flex-wrap: wrap; align-items: center; min-width: 0; border-top: 1px solid #565955; padding: .85rem clamp(1rem,4cqi,2.5rem); color: var(--ink); font-size: .85rem; overflow-wrap: anywhere; }
+.signalMark { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; color: #181a19; background: var(--lab-mutation); font-weight: 800; }
+.signalCode { color: var(--ink-2); font: 600 .65rem/1.4 ui-monospace,monospace; margin-inline-start: auto; }
 .paths { border-top: 3px solid var(--ink); padding-top: 1rem; min-width: 0; }
 .lab [data-home-paths="lab"] [data-lab-path-grid] { grid-template-columns: minmax(0,1fr); gap: 1px; padding: 1px; background: var(--line); }
 .lab [data-lab-path-grid] > div { border: 0; border-radius: 0; }

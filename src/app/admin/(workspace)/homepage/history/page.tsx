@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { catalogRole } from "@/lib/auth/admin";
 import { readEditor, readHomeHistory } from "@/lib/homepage/service";
-import { presetNames } from "@/lib/homepage/model";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
 import { restoreHomeAction } from "@/app/actions/homepage";
 import { dateText } from "../../catalog/format";
 import { button } from "../../catalog/styles";
@@ -19,6 +20,7 @@ async function History({ searchParams }: PageProps<"/admin/homepage/history">) {
   if (!role) redirect("/admin/login?next=/admin/homepage/history");
   if (role !== "admin") redirect("/admin/catalog");
   const [history, row, sp] = await Promise.all([readHomeHistory(50), readEditor(), searchParams]);
+  const { names: presetNames } = homePriorityCopy(getStorefrontPresentation());
   return <div className="mx-auto max-w-5xl space-y-5">
     <Link href="/admin/homepage" className="text-sm text-accent underline">მთავარი გვერდის მართვაზე დაბრუნება</Link>
     <header><h1 className="text-2xl font-bold">მთავარი გვერდის ისტორია</h1>

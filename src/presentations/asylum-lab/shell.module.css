@@ -1,0 +1,39 @@
+/* The Lab owns its canvas and navigation, not an inner panel of the reference store. */
+.shell { display: flex; flex: 1; flex-direction: column; min-width: 0; width: 100%; background: var(--bg); color: var(--ink); }
+.main, .previewCanvas { --lab-opening-offset: 1.5rem; padding: var(--lab-opening-offset) 1rem 1.5rem; }
+.main { flex: 1; width: 100%; max-width: 80rem; min-width: 0; margin-inline: auto; outline: none; }
+.header { position: relative; z-index: 30; min-width: 0; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); }
+.navigation { min-width: 0; }
+.bar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .65rem; max-width: 80rem; padding: .8rem 1rem; margin-inline: auto; }
+.wordmark { display: inline-flex; align-items: center; justify-self: start; min-width: 0; min-height: 44px; font-size: clamp(1.18rem,3.2vw,2.3rem); font-weight: 850; letter-spacing: -.06em; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.wordmark span { color: var(--lab-orange); }
+.catalog { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .7rem; border: 1px solid var(--line); color: var(--ink); background: var(--surface); font-size: .85rem; font-weight: 650; }
+.catalog svg { flex: none; }
+.catalog:hover, .cart a:hover { border-color: var(--accent); color: var(--accent); }
+.cart { grid-column: 3; justify-self: end; }
+.cart a { border-radius: 2px; color: var(--ink); }
+.search { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+.tools { border-top: 1px solid var(--line); }
+.toolsInner { max-width: 80rem; padding-inline: 1rem; display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; margin-inline: auto; }
+.index { font: 650 .72rem/1.5 ui-monospace,monospace; color: var(--ink-2); letter-spacing: .06em; }
+.toolsInner > .index { display: none; }
+.contact { display: none; align-items: center; min-height: 44px; font-size: .85rem; color: var(--ink-2); }
+.contact:hover { color: var(--accent); }
+.footer { margin-top: 3rem; background: var(--bg); color: var(--ink); border-top: 5px solid var(--lab-orange); }
+.footerInner { display: grid; gap: 2rem; max-width: 80rem; margin-inline: auto; padding: 2.25rem 1rem; min-width: 0; }
+.footerStatement { display: grid; gap: .75rem; min-width: 0; }
+.footerStatement > p:nth-child(2) { font-size: clamp(1.35rem, 2.7vw, 2.1rem); font-weight: 750; line-height: 1.35; }
+.footerStatement > p:nth-child(2) span { color: var(--lab-orange); }
+.storeIdentity { font-size: .8rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.footerLinks, .footerDetails { min-width: 0; font-size: .875rem; line-height: 1.75; overflow-wrap: anywhere; }
+.footerLinks a { display: inline-flex; align-items: center; min-height: 34px; }
+.footerDetails { display: grid; align-content: start; gap: .7rem; color: var(--ink-2); }
+.footerEnd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 0; max-width: 80rem; margin-inline: auto; padding: 1rem; border-top: 1px solid var(--line); font: 700 .7rem/1.4 ui-monospace,monospace; color: var(--lab-mutation); }
+@media (max-width: 360px) { .bar { gap: .4rem; padding-inline: .75rem; } .catalog { padding-inline: .45rem; } .wordmark { font-size: 1.05rem; } }
+@media (min-width: 640px) { .footerInner { grid-template-columns: repeat(2,minmax(0,1fr)); } .toolsInner > .index { display: block; } .contact { display: inline-flex; } }
+@media (min-width: 1024px) {
+  .bar { grid-template-columns: auto auto minmax(0,1fr) auto; gap: 1.25rem; padding-block: 1rem; }
+  .search { grid-column: 3; grid-row: 1; }
+  .cart { grid-column: 4; grid-row: 1; }
+  .footerInner { grid-template-columns: minmax(0,1.25fr) minmax(0,.75fr) minmax(0,1fr); }
+}

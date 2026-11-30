@@ -1,22 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { StorefrontPresentation } from "@/config/presentation";
-import { Suspense, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
 import { navigationText as text } from "@/i18n/navigation";
-import { CartLink } from "./cart/CartLink";
-import { ChoiceLinks } from "./choices/ChoiceLinks";
 import { OverlayDialog } from "./OverlayDialog";
-import { SearchBox } from "./SearchBox";
-import { CategoryIcon, ChevronIcon, CloseIcon, GridIcon } from "./StoreIcons";
+import { CategoryIcon, ChevronIcon, CloseIcon } from "./StoreIcons";
 import { useCatalogPanel } from "./decisions/CatalogPanelProvider";
 import { WorkView, EquipmentView } from "./decisions/MegaPanelViews";
 import type { PanelView } from "@/lib/decisions/mega-panel";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import mega from "./decisions/mega-panel.module.css";
+import { StandardNavigation } from "@/presentations/standard/Navigation";
+import { LabNavigation } from "@/presentations/asylum-lab/Navigation";
+import labTheme from "@/presentations/asylum-lab/theme.module.css";
 
 export interface NavigationCategory {
   id: string;
@@ -35,15 +34,6 @@ function BrandLinks({ index, category, close }: { index: CatalogSearchIndex; cat
   const brands=index.brands.filter(b=>counts.has(b.id)).sort((a,b)=>(counts.get(b.id)??0)-(counts.get(a.id)??0)||a.name.localeCompare(b.name));
   if(!brands.length)return null;
   return <details className="my-4 rounded-xl border border-line p-3"><summary className="cursor-pointer font-semibold text-sm">ბრენდები ამ კატეგორიაში</summary><div className="mt-2 flex flex-wrap gap-2">{brands.map(b=><Link key={b.id} onNavigate={close} href={categoryHref(category)+"?"+new URLSearchParams({brand:b.id})} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">{b.name}<span className="text-ink-2">{counts.get(b.id)}</span></Link>)}</div></details>;
-}
-
-function NavigationSearch({ index }: { index: CatalogSearchIndex }) {
-  return <div className="col-span-3 row-start-2 min-w-0 lg:col-span-1 lg:col-start-3 lg:row-start-1"><SearchBox index={index}/></div>;
-}
-
-function LabNavigationSearch({ index }: { index: CatalogSearchIndex }) {
-  const pathname = usePathname();
-  return pathname === "/" ? null : <NavigationSearch index={index}/>;
 }
 
 export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuantity, presentation = "standard" }: {
@@ -102,28 +92,13 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   }
 
   return (
-    <div ref={anchorRef} className="relative z-40 bg-surface">
-      <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 lg:grid-cols-[auto_auto_minmax(280px,1fr)_auto] lg:gap-x-6 lg:py-5">
-        <Link href="/" data-store-wordmark="" aria-label={`${storeName} — მთავარი`} className="col-start-2 row-start-1 max-w-full truncate justify-self-center text-2xl font-bold tracking-tight lg:col-start-1 lg:justify-self-start lg:pr-2 lg:text-[28px]">{storeName}</Link>
-        <button type="button" onClick={openCatalog} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
-          className="col-start-1 row-start-1 flex min-h-12 items-center justify-self-start gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold transition-colors hover:bg-bg lg:col-start-2 lg:gap-2.5 lg:border-ink lg:bg-ink lg:px-4 lg:text-white lg:hover:bg-ink/90"
-          data-testid="catalog-trigger">
-          <GridIcon size={19} /><span>{text.catalog}</span><ChevronIcon size={15} className="hidden rotate-90 lg:block" />
-        </button>
-        {presentation === "asylum-lab" ? <Suspense><LabNavigationSearch index={searchIndex}/></Suspense> : <NavigationSearch index={searchIndex}/>}
-        <div className="col-start-3 row-start-1 justify-self-end lg:col-start-4 [&_a]:min-h-12 [&_a]:min-w-12 [&_a]:justify-center [&_a]:rounded-xl"><CartLink /></div>
-      </div>
-      <div className="border-t border-line/70">
-        <div className="mx-auto flex min-h-12 max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-0 px-4">
-          <nav aria-label="სწრაფი გადასვლა" className="hidden min-w-0 items-center gap-4 lg:flex">
-            {quickLinks.map((item, i) => <Link key={item.id} href={item.href} className={`${i > 2 ? "hidden xl:flex" : "flex"} min-h-11 items-center whitespace-nowrap text-sm text-ink-2 transition-colors hover:text-accent`}>{item.label}</Link>)}
-          </nav>
-          <ChoiceLinks />
-          {contact.phone?<a href={contact.phone.href} className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 hover:text-accent lg:flex">{contact.phone.label}</a>:contact.email?<a href={contact.email.href} className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-ink-2 hover:text-accent lg:flex">ელფოსტა</a>:null}
-        </div>
-      </div>
+    <div ref={anchorRef} className={presentation === "asylum-lab" ? "relative z-40 bg-bg" : "relative z-40 bg-surface"}>
+      {presentation === "asylum-lab"
+        ? <LabNavigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>
+        : <StandardNavigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>}
 
-      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className="inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl">
+
+      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className={"inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl" + (presentation === "asylum-lab" ? " " + labTheme.theme : "")}>
         <div className="flex h-full min-h-0 flex-col lg:max-h-[calc(100dvh-64px)]">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 lg:px-6 lg:py-5">
             <div>

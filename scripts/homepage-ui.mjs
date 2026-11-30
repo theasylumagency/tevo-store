@@ -15,8 +15,8 @@ async function assertHomeGuardrails(home, context) {
   assert.equal(await home.getAttribute("data-home-presentation"), presentation,
     `${context}: presentation matches the build selection`);
   assert.equal(await home.getAttribute("data-home-renderer"), presentation, `${context}: independent renderer selected`);
-  assert.equal(await home.getByTestId("lab-masthead").count(), presentation === "asylum-lab" ? 1 : 0,
-    `${context}: experimental masthead only in Lab`);
+  assert.equal(await home.locator("[data-store-wordmark], [data-testid=lab-masthead]").count(), 0,
+    `${context}: homepage is content, not a nested store identity`);
   assert.equal(await home.locator("h1").count(), 1, `${context}: exactly one page heading`);
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
@@ -28,6 +28,20 @@ async function assertHomeGuardrails(home, context) {
     assert.match(await home.locator("h1").innerText(), /შენი საქმე\.\s*მეტი შესაძლებლობა\./);
     assert.equal(await entry.locator('form[action="/search"]').count(), 0, `${context}: no second model-search form`);
     assert.ok(await entry.locator('a[href="/choose"]').count(), `${context}: optional exploration path`);
+    const order = await home.evaluate(el => {
+      const hero = el.querySelector('[data-testid="lab-hero"]');
+      const entry = el.querySelector('[data-testid="decision-entry"]');
+      const catalog = el.querySelector('[data-home-block="catalog"]');
+      const offer = el.querySelector('[data-home-block="offer"]');
+      const precedes = (a,b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+      return { heroBeforeEntry: precedes(hero,entry), heroBeforeCatalog: precedes(hero,catalog),
+        entryBeforeCatalog: precedes(entry,catalog), hasOffer: !!offer, heroBeforeOffer: precedes(hero,offer), offerBeforeEntry: precedes(offer,entry) };
+    });
+    assert.ok(order.heroBeforeEntry && order.heroBeforeCatalog, `${context}: dialogue remains first`);
+    const preset = await home.getAttribute("data-home-preset");
+    if (preset === "catalog") assert.equal(order.entryBeforeCatalog, false, `${context}: catalog priority is honored`);
+    if (preset === "guide") assert.ok(order.entryBeforeCatalog, `${context}: work priority is honored`);
+    if (preset === "offer" && order.hasOffer) assert.ok(order.heroBeforeOffer && order.offerBeforeEntry, `${context}: offer priority is honored without replacing dialogue`);
   } else {
     assert.equal(await entry.locator('form[action="/search"]').count(),1,`${context}: direct search`);
   }
@@ -40,6 +54,52 @@ async function assertHomeGuardrails(home, context) {
   const width = await home.evaluate(element => ({ client: element.clientWidth, scroll: element.scrollWidth }));
   assert.ok(width.scroll <= width.client + 1, `${context}: no horizontal content overflow (${width.scroll}/${width.client})`);
 }
+async function assertShell(page, canvas) {
+  const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
+  const header = visible(page.locator("[data-storefront-header]"));
+  const footer = visible(page.locator("[data-storefront-footer]"));
+  const wordmark = visible(header.locator("[data-store-wordmark]"));
+  await wordmark.waitFor();
+  await footer.waitFor();
+  assert.equal(await header.getAttribute("data-storefront-header"), presentation);
+  assert.equal(await footer.getAttribute("data-storefront-footer"), presentation);
+  assert.equal(await page.locator("[data-store-wordmark]:visible").count(), 1, "one visible storefront identity");
+  if (presentation === "asylum-lab") {
+    const shell = visible(page.locator('[data-storefront-shell="asylum-lab"]'));
+    const main = visible(shell.locator('#main-content[data-storefront-presentation="asylum-lab"]'));
+    await main.waitFor();
+    const hero = main.getByTestId("lab-hero").filter({ visible: true });
+    await hero.first().waitFor({ state: canvas === "home" ? "visible" : "hidden" });
+    assert.equal(await wordmark.textContent(), "ASYLUM.");
+    assert.equal(await shell.locator('[data-navigation-renderer="asylum-lab"]').count(), 1);
+    assert.ok(await footer.getByText(/^მაღაზია:/).count(), "operational store name remains disclosed");
+    const palette = await shell.evaluate(el => {
+      const header = el.querySelector("[data-storefront-header]");
+      const footer = el.querySelector("[data-storefront-footer]");
+      const opening = [...el.querySelectorAll('[data-testid="lab-hero"]')].find(hero => hero.getClientRects().length)?.parentElement;
+      const bg = e => e ? getComputedStyle(e).backgroundColor : null;
+      const accent = e => getComputedStyle(e).getPropertyValue("--lab-orange").trim();
+      return { header: bg(header), footer: bg(footer), opening: bg(opening), accent: accent(header), canvas: bg(el) };
+    });
+    assert.equal(palette.header, palette.footer, "header and footer share the same dark surface");
+    assert.equal(palette.accent, "#ff7830", "one industrial accent system");
+    if (canvas === "home") {
+      assert.equal(palette.opening, palette.header, "home opens on the same uninterrupted surface as header");
+      const distance = await hero.first().evaluate(el => {
+        const opening = el.parentElement;
+        const header = document.querySelector("[data-storefront-header]");
+        return Math.abs(opening.getBoundingClientRect().top - header.getBoundingClientRect().bottom);
+      });
+      assert.ok(distance <= 1, "opening is visually connected to the header");
+    }
+    assert.equal(await shell.locator("#main-content").count(), 1, "one main landmark, not a duplicate fallback");
+  } else {
+    assert.equal(await page.locator("[data-storefront-shell]").count(), 0, "no Lab shell in reference presentation");
+  }
+  const pageWidth = await page.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+  assert.ok(pageWidth.scroll <= pageWidth.client + 1, `shell has no horizontal overflow (${pageWidth.scroll}/${pageWidth.client})`);
+}
+
 async function homePresentationMetrics(home) {
   const metrics = await home.evaluate(async element => {
     await document.fonts.ready;
@@ -64,7 +124,11 @@ async function testPublicCatalogDesign({ customer, base }) {
   const context = await browser.newContext();
   try {
     const shopper = await context.newPage();
-    await shopper.goto(base + "/search");
+    await shopper.goto(base);
+    await assertShell(shopper, "home");
+    await visible(shopper.locator("main a[href=\"/search\"]")).click();
+    await shopper.waitForURL(url => url.pathname === "/search");
+    await assertShell(shopper, "inner");
     const categoryLink = visible(shopper.locator('section[aria-labelledby="search-directory-title"] a[href^="/catalog/"]'));
     await categoryLink.waitFor();
     const category = await categoryLink.getAttribute("href");
@@ -79,6 +143,7 @@ async function testPublicCatalogDesign({ customer, base }) {
     assert.equal(await visible(shopper.locator("[data-storefront-footer]")).getAttribute("data-storefront-footer"), presentation);
     assert.equal(await visible(shopper.locator("#main-content")).getAttribute("data-storefront-presentation"), presentation);
     await visible(shopper.locator("[data-product-card]")).waitFor();
+    await assertShell(shopper, "inner");
     await capture(shopper, "catalog-public-desktop.png");
     const typeLink = visible(shopper.getByRole("navigation", { name: "პროდუქტის ტიპები" }).getByRole("link"));
     const type = await typeLink.getAttribute("href");
@@ -90,7 +155,11 @@ async function testPublicCatalogDesign({ customer, base }) {
     await visible(shopper.locator("[data-product-card]")).waitFor();
     const pageWidth = await shopper.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
     assert.ok(pageWidth.scroll <= pageWidth.client + 1, "public type page does not overflow");
+    await assertShell(shopper, "inner");
     await capture(shopper, "catalog-type-public-mobile.png");
+    await visible(shopper.locator("[data-store-wordmark]")).click();
+    await shopper.waitForURL(url => url.pathname === "/");
+    await assertShell(shopper, "home");
     console.log("Public category/type presentation, navigation and mobile width verified.");
   } finally {
     await context.close();
@@ -99,16 +168,20 @@ async function testPublicCatalogDesign({ customer, base }) {
 
 export async function testHomepage({ page, customer, editor, base }) {
   const adminPath = "/admin/homepage";
+  const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
+  const introTitleLabel = lab ? "სარედაქციო სათაური" : "მთავარი სათაური";
   const home = customer.locator("[data-home-preset]:visible").first();
   await customer.goto(base);
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
+  await assertShell(customer, "home");
   await testPublicCatalogDesign({ customer, base });
   await capture(customer, "homepage-public-desktop.png");
   const initialViewport = customer.viewportSize();
   try {
     await customer.setViewportSize({ width: 390, height: 844 });
     await assertHomeGuardrails(home, "published catalog at 390px");
+    await assertShell(customer, "home");
     await capture(customer, "homepage-public-mobile.png");
   } finally {
     await customer.setViewportSize(initialViewport ?? { width: 1280, height: 720 });
@@ -121,7 +194,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await visible(page.getByRole("link", { name: "მთავარი გვერდი", exact: true })).click();
   await page.waitForURL(url => url.pathname === adminPath);
   const recoveryTitle = "უკან დაბრუნებისას შენარჩუნებული მონახაზი";
-  await visible(page.getByLabel("მთავარი სათაური")).fill(recoveryTitle);
+  await visible(page.getByLabel(introTitleLabel)).fill(recoveryTitle);
   await page.goBack();
   await page.waitForURL(url => url.pathname === "/admin/catalog");
   await page.reload();
@@ -130,16 +203,16 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.ok((await visible(page.getByTestId("home-recovery")).innerText()).includes(recoveryTitle));
   await visible(page.getByRole("button", { name: "ადგილობრივი მონახაზის აღდგენა", exact: true })).click();
   await visible(page.getByTestId("home-save-state").filter({ hasText: "მონახაზი შენახულია" })).waitFor();
-  assert.equal(await visible(page.getByLabel("მთავარი სათაური")).inputValue(), recoveryTitle);
+  assert.equal(await visible(page.getByLabel(introTitleLabel)).inputValue(), recoveryTitle);
 
   await visible(page.getByRole("radio", { name: /არჩევანში დახმარება/ })).check();
   // The allowed maximum, without spaces, exercises wrapping as well as draft persistence.
   const title = "სატესტომთავარიგვერდი".repeat(6).slice(0, 100);
   assert.equal(title.length, 100);
-  await visible(page.getByLabel("მთავარი სათაური")).fill(title);
+  await visible(page.getByLabel(introTitleLabel)).fill(title);
   await visible(page.getByTestId("home-save-state").filter({ hasText: "მონახაზი შენახულია" })).waitFor();
   await page.reload();
-  assert.equal(await visible(page.getByLabel("მთავარი სათაური")).inputValue(), title, "autosave survives reload");
+  assert.equal(await visible(page.getByLabel(introTitleLabel)).inputValue(), title, "autosave survives reload");
   await capture(page, "homepage-editor-desktop.png");
   if (process.env.HOMEPAGE_QA_DIR) {
     const editorViewport = page.viewportSize();
@@ -170,7 +243,6 @@ export async function testHomepage({ page, customer, editor, base }) {
   await page.unroute("**/admin/homepage**", holdUpload);
   const preview = visible(page.getByTestId("homepage-preview"));
   const previewHome = visible(preview.locator("[data-home-preset]"));
-  const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
   const savedTitle = root => lab ? visible(root.getByTestId("lab-editorial-title")) : visible(root.getByRole("heading", { level: 1 }));
   const savedOfferTitle = root => lab ? visible(root.locator("#home-offer-title")) : visible(root.getByRole("heading", { level: 1 }));
   assert.equal(await savedTitle(preview).innerText(), title);
@@ -192,6 +264,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await home.getAttribute("data-home-preset"), "guide");
   assert.equal(await savedTitle(home).innerText(), title);
   await assertHomeGuardrails(home, "published guide");
+  await assertShell(customer, "home");
   const customerViewport = customer.viewportSize();
   try {
     await customer.setViewportSize({ width: 390, height: 844 });
@@ -202,7 +275,7 @@ export async function testHomepage({ page, customer, editor, base }) {
     await customer.setViewportSize(customerViewport ?? { width: 1280, height: 720 });
   }
 
-  await visible(page.getByRole("radio", { name: /შეთავაზება პირველ რიგში/ })).check();
+  await visible(page.getByRole("radio", { name: lab ? /შეთავაზებაზე აქცენტი/ : /შეთავაზება პირველ რიგში/ })).check();
   await visible(page.getByRole("button", { name: "შენახვა და წინასწარი ნახვა" })).click();
   await page.waitForURL(url => url.pathname === adminPath + "/preview");
   const offerTitle = await savedOfferTitle(preview).innerText();
@@ -224,28 +297,29 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await home.getAttribute("data-home-preset"), "offer");
   assert.equal(await savedOfferTitle(home).innerText(), offerTitle);
   await assertHomeGuardrails(home, "published offer");
+  await assertShell(customer, "home");
 
   // Two administrators retain their own visible text; a stale save never overwrites the current draft.
   const stale = await page.context().newPage();
   await stale.goto(base + adminPath);
-  await visible(stale.getByLabel("მთავარი სათაური")).waitFor();
+  await visible(stale.getByLabel(introTitleLabel)).waitFor();
   const latestTitle = "მონახაზის უახლესი ცვლილება";
   const staleTitle = "სხვა ფანჯრის შეუნახავი ტექსტი";
-  await visible(page.getByLabel("მთავარი სათაური")).fill(latestTitle);
+  await visible(page.getByLabel(introTitleLabel)).fill(latestTitle);
   await visible(page.getByTestId("home-save-state").filter({ hasText: "მონახაზი შენახულია" })).waitFor();
-  await visible(stale.getByLabel("მთავარი სათაური")).fill(staleTitle);
+  await visible(stale.getByLabel(introTitleLabel)).fill(staleTitle);
   await visible(stale.getByTestId("home-save-state").filter({ hasText: "ვერსიები ერთმანეთს არ ემთხვევა" })).waitFor();
-  assert.equal(await visible(stale.getByLabel("მთავარი სათაური")).inputValue(), staleTitle, "conflict retains local text");
+  assert.equal(await visible(stale.getByLabel(introTitleLabel)).inputValue(), staleTitle, "conflict retains local text");
   stale.once("dialog", dialog => dialog.accept());
   await stale.reload();
   await visible(stale.getByTestId("home-recovery-newer")).waitFor();
-  assert.equal(await visible(stale.getByLabel("მთავარი სათაური")).inputValue(), latestTitle, "newer server draft is not replaced by recovery");
+  assert.equal(await visible(stale.getByLabel(introTitleLabel)).inputValue(), latestTitle, "newer server draft is not replaced by recovery");
   assert.ok((await visible(stale.getByTestId("home-recovery")).innerText()).includes(staleTitle), "stale text survives reload for explicit review");
-  assert.ok(await visible(stale.getByLabel("მთავარი სათაური")).isDisabled(), "recovery choice precedes editing");
+  assert.ok(await visible(stale.getByLabel(introTitleLabel)).isDisabled(), "recovery choice precedes editing");
   await visible(stale.getByRole("button", { name: "სერვერზე შენახულით გაგრძელება", exact: true })).click();
   await stale.close();
   await page.reload();
-  assert.equal(await visible(page.getByLabel("მთავარი სათაური")).inputValue(), latestTitle);
+  assert.equal(await visible(page.getByLabel(introTitleLabel)).inputValue(), latestTitle);
 
   // Searchable manual collection shows its actual eligible selection and stays private until publish.
   await visible(page.getByRole("button", { name: "სეზონური შერჩევა", exact: true })).click();
@@ -279,7 +353,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   const initialVersion = visible(page.getByTestId("home-history-entry").filter({ hasText: "საწყისი ვერსია" }));
   await initialVersion.getByRole("button", { name: "მონახაზში აღდგენა" }).click();
   await page.waitForURL(url => url.searchParams.get("done") === "restore");
-  assert.ok(await visible(page.getByRole("radio", { name: /კატალოგი პირველ რიგში/ })).isChecked());
+  assert.ok(await visible(page.getByRole("radio", { name: lab ? /კატალოგზე აქცენტი/ : /კატალოგი პირველ რიგში/ })).isChecked());
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "offer", "history restore stays private");
   await visible(page.getByRole("link", { name: "ცვლილებების ისტორია" })).click();
