@@ -10,6 +10,7 @@ import { inWindow, localTime } from "@/lib/homepage/model";
 import { getStorefrontPresentation } from "@/config/presentation";
 import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
 import theme from "@/presentations/asylum-lab/theme.module.css";
+import labShell from "@/presentations/asylum-lab/shell.module.css";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { HomeContent } from "@/components/homepage/HomeContent";
 import { releaseHomeAction } from "@/app/actions/homepage";
@@ -75,7 +76,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
     </form></div>
     <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
-      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme : "p-4")}
+      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme + " " + labShell.previewCanvas : "p-4")}
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
         <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>
