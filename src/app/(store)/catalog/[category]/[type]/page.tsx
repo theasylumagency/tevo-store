@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { tasksForType } from "@/lib/decisions/tasks";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -7,8 +6,8 @@ import { fromSlug, getIndex, getUnpricedIndex, getNavigation } from "@/lib/catal
 import { Listing, ListingSkeleton } from "@/components/Listing";
 import { Breadcrumbs } from "@/components/Header";
 import { t } from "@/i18n";
-import ui from "@/components/storefront/foundation.module.css";
-import css from "@/components/storefront/catalog.module.css";
+import { CatalogIntro } from "@/components/storefront/CatalogIntro";
+import { getStorefrontPresentation } from "@/config/presentation";
 
 export async function generateStaticParams() {
   return (await getNavigation()).flatMap((c) => c.types.map((ty) => ({ category: c.slug, type: ty.slug })));
@@ -33,11 +32,9 @@ async function TypeContent({ params, searchParams }: PageProps<"/catalog/[catego
     <>
       <Breadcrumbs items={[{ href: "/", label: t("nav.home") }, { href: `/catalog/${category}`, label: cat.name },
                            { label: ty.name_plural }]} />
-      <header className={css.pageHead}>
-        <h1 className={ui.pageTitle}>{ty.name_plural}</h1>
-        <p className={ui.lead}>შეადარე ფასი და ძირითადი მახასიათებლები. დეტალებისთვის გახსენი პროდუქტი.</p>
-        {tasks.length > 0 && <div className={ui.actions}>{tasks.map(task => <Link key={task.id} href={"/choose/" + task.id} className={ui.quietAction}>{task.title} — არჩევამდე რა გავარკვიო?</Link>)}</div>}
-      </header>
+      <CatalogIntro presentation={getStorefrontPresentation()} kind="type" title={ty.name_plural}
+        lead="შეადარე ფასი და ძირითადი მახასიათებლები. დეტალებისთვის გახსენი პროდუქტი." count={base.length}
+        links={tasks.map(task => ({ id: task.id, href: "/choose/" + task.id, label: task.title + " — არჩევამდე რა გავარკვიო?" }))}/>
       <Suspense fallback={<ListingSkeleton />}>
         <Listing base={base} types={[ty]} pathname={`/catalog/${category}/${type}`} searchParams={searchParams} />
       </Suspense>
