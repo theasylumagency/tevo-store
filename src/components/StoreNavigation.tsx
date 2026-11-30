@@ -92,7 +92,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   return (
     <div ref={anchorRef} className="relative z-40 bg-surface">
       <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 lg:grid-cols-[auto_auto_minmax(280px,1fr)_auto] lg:gap-x-6 lg:py-5">
-        <Link href="/" aria-label={`${storeName} — მთავარი`} className="col-start-2 row-start-1 max-w-full truncate justify-self-center text-2xl font-bold tracking-tight lg:col-start-1 lg:justify-self-start lg:pr-2 lg:text-[28px]">{storeName}</Link>
+        <Link href="/" data-store-wordmark="" aria-label={`${storeName} — მთავარი`} className="col-start-2 row-start-1 max-w-full truncate justify-self-center text-2xl font-bold tracking-tight lg:col-start-1 lg:justify-self-start lg:pr-2 lg:text-[28px]">{storeName}</Link>
         <button type="button" onClick={openCatalog} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
           className="col-start-1 row-start-1 flex min-h-12 items-center justify-self-start gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold transition-colors hover:bg-bg lg:col-start-2 lg:gap-2.5 lg:border-ink lg:bg-ink lg:px-4 lg:text-white lg:hover:bg-ink/90"
           data-testid="catalog-trigger">
