@@ -22,6 +22,15 @@ export async function testSearchPilot({ browser, base }) {
     await page.goto(base);
     const mic = visible(page.getByTestId("voice-search"));
     const input = visible(page.getByTestId("header-search"));
+    await input.waitFor();
+    await mic.waitFor();
+    if (process.env.STOREFRONT_PRESENTATION === "asylum-lab") {
+      const dialogue = page.getByTestId("lab-dialogue");
+      assert.equal(await dialogue.getByTestId("header-search").filter({ visible: true }).count(), 1);
+      assert.equal(await dialogue.getByTestId("voice-search").filter({ visible: true }).count(), 1);
+      assert.equal(await page.getByTestId("header-search").filter({ visible: true }).count(), 1, "no duplicate header search on Lab home");
+      assert.equal(await page.getByTestId("voice-search").filter({ visible: true }).count(), 1, "one voice control on Lab home");
+    }
     const requests = [];
     page.on("request", r => { if (r.url().endsWith("/transcribe")) requests.push(r); });
     const setLevel = value => page.evaluate(level => window.testMicLevel(level), value);
@@ -59,7 +68,9 @@ export async function testSearchPilot({ browser, base }) {
     assert.equal(logged.postDataJSON().method, "soil");
     assert.ok(logged.postDataJSON().count > 0 && logged.postDataJSON().elapsed >= 3000);
     assert.equal((await logged.response()).status(), 204);
+    await input.waitFor();
     assert.equal(await input.inputValue(), phrase);
+    assert.equal(await page.locator("[data-storefront-header]").getByTestId("header-search").filter({ visible: true }).count(), 1, "search returns to navigation on results");
     await visible(page.locator("main [data-search-product]")).waitFor();
 
     // Another recording can finish manually in noise and repeat the same search.
