@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { tasksForType } from "@/lib/decisions/tasks";
+import { typeIntroModel } from "@/lib/catalog/intro";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { fromSlug, getIndex, getUnpricedIndex, getNavigation } from "@/lib/catalog";
@@ -26,15 +26,12 @@ async function TypeContent({ params, searchParams }: PageProps<"/catalog/[catego
   if (!ty || !cat || ty.category !== cat.id) notFound();
   const base = visible.filter((p) => p.product_type === ty.id);
   if (!base.length) notFound();
-  const tasks = tasksForType(ty.id).filter(task=>task.id!=="parts");
 
   return (
     <>
       <Breadcrumbs items={[{ href: "/", label: t("nav.home") }, { href: `/catalog/${category}`, label: cat.name },
                            { label: ty.name_plural }]} />
-      <CatalogIntro presentation={getStorefrontPresentation()} kind="type" title={ty.name_plural}
-        lead="შეადარე ფასი და ძირითადი მახასიათებლები. დეტალებისთვის გახსენი პროდუქტი." count={base.length}
-        links={tasks.map(task => ({ id: task.id, href: "/choose/" + task.id, label: task.title + " — არჩევამდე რა გავარკვიო?" }))}/>
+      <CatalogIntro presentation={getStorefrontPresentation()} {...typeIntroModel(ty, base.length)}/>
       <Suspense fallback={<ListingSkeleton />}>
         <Listing base={base} types={[ty]} pathname={`/catalog/${category}/${type}`} searchParams={searchParams} />
       </Suspense>
