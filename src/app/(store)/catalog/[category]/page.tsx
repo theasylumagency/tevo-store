@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { fromSlug, getIndex, getUnpricedIndex, getNavigation, toSlug } from "@/lib/catalog";
+import { fromSlug, getIndex, getUnpricedIndex, getNavigation } from "@/lib/catalog";
 import { Listing, ListingSkeleton } from "@/components/Listing";
 import { Breadcrumbs } from "@/components/Header";
 import { t } from "@/i18n";
 import { CatalogIntro } from "@/components/storefront/CatalogIntro";
+import { categoryIntroModel } from "@/lib/catalog/intro";
 import { getStorefrontPresentation } from "@/config/presentation";
 
 export async function generateStaticParams() {
@@ -30,9 +31,7 @@ async function CategoryContent({ params, searchParams }: PageProps<"/catalog/[ca
   return (
     <>
       <Breadcrumbs items={[{ href: "/", label: t("nav.home") }, { label: cat.name }]} />
-      <CatalogIntro presentation={getStorefrontPresentation()} kind="category" title={cat.name}
-        lead="აირჩიე პროდუქტის ტიპი ან შეადარე პროდუქტები ფასითა და მახასიათებლებით." count={base.length}
-        links={cat.types.map(ty => ({ id: ty.id, href: `/catalog/${cat.slug}/${toSlug(ty.id)}`, label: ty.name, count: ty.count }))}/>
+      <CatalogIntro presentation={getStorefrontPresentation()} {...categoryIntroModel(cat, base.length)}/>
       <Suspense fallback={<ListingSkeleton />}>
         <Listing base={base} types={catTypes} pathname={`/catalog/${cat.slug}`} searchParams={searchParams} />
       </Suspense>
