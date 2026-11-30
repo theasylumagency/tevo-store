@@ -15,5 +15,6 @@ export interface NavigationChromeProps {
 export interface ShellProps {
   header: ReactNode;
   footer: ReactNode;
+  skipLink: ReactNode;
   children: ReactNode;
 }
