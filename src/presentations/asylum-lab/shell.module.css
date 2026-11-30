@@ -1,11 +1,11 @@
 /* The Lab owns its canvas and navigation, not an inner panel of the reference store. */
 .shell { display: flex; flex: 1; flex-direction: column; min-width: 0; width: 100%; background: var(--bg); color: var(--ink); }
 .main { flex: 1; width: 100%; max-width: 80rem; min-width: 0; margin-inline: auto; padding: 1.5rem 1rem; outline: none; }
-.main:has(> [data-home-presentation="asylum-lab"]) { max-width: none; padding: 0 0 1.5rem; }
+.homeMain { max-width: none; padding: 0 0 1.5rem; }
 .header { position: relative; z-index: 30; min-width: 0; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); }
 .navigation { min-width: 0; }
 .bar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .65rem; max-width: 80rem; padding: .8rem 1rem; margin-inline: auto; }
-.wordmark { display: inline-flex; align-items: baseline; justify-self: start; min-width: 0; min-height: 44px; font-size: clamp(1.18rem,3.2vw,2.3rem); font-weight: 850; letter-spacing: -.06em; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.wordmark { display: inline-flex; align-items: center; justify-self: start; min-width: 0; min-height: 44px; font-size: clamp(1.18rem,3.2vw,2.3rem); font-weight: 850; letter-spacing: -.06em; line-height: 1.2; color: var(--ink); white-space: nowrap; }
 .wordmark span { color: var(--lab-orange); }
 .catalog { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .7rem; border: 1px solid var(--line); color: var(--ink); background: var(--surface); font-size: .85rem; font-weight: 650; }
 .catalog svg { flex: none; }
