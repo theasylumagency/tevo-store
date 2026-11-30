@@ -7,8 +7,19 @@
   min-width: 0;
   background: var(--bg);
 }
-.stack > :not(.opening) { width: min(calc(100% - 2rem), 78rem); min-width: 0; margin-inline: auto; }
-.opening { min-width: 0; background: var(--bg); color: var(--ink); }
+.stack > :not(.opening) { width: 100%; min-width: 0; }
+.opening {
+  min-width: 0; background: var(--bg); color: var(--ink);
+  position: relative; isolation: isolate; z-index: 1;
+  margin-block-start: calc(-1 * var(--lab-opening-offset, 0px));
+}
+/* Paint only: the dark surface joins the header without widening the content,
+   adding a second main landmark, or branching on a client pathname. */
+.opening::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
+}
 .stripeFrame { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
 .stripes { height: 8px; background: repeating-linear-gradient(130deg, var(--lab-orange) 0 7px, var(--lab-carbon) 7px 14px); width: min(34%, 13rem); }
 .hero { display: grid; align-items: center; gap: clamp(1.5rem,4cqi,3rem); padding: clamp(1rem,5cqi,3.5rem); min-width: 0; width: 100%; max-width: 80rem; margin-inline: auto; }
