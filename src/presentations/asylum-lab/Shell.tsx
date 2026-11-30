@@ -1,16 +1,14 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ShellProps } from "@/presentations/contracts";
 import theme from "./theme.module.css";
 import css from "./shell.module.css";
-import { LabMain } from "./Main";
 
 export function LabShell({ header, footer, skipLink, children }: ShellProps) {
   return <div data-storefront-shell="asylum-lab" className={`${theme.theme} ${css.shell}`}>
     {skipLink}
     {header}
-    <Suspense fallback={<main id="main-content" tabIndex={-1} data-storefront-presentation="asylum-lab" className={css.main}>{children}</main>}>
-      <LabMain>{children}</LabMain>
-    </Suspense>
+    {/* Route content must be mounted once. Never duplicate interactive children in a fallback. */}
+    <main id="main-content" tabIndex={-1} data-storefront-presentation="asylum-lab" className={css.main}>{children}</main>
     {footer}
   </div>;
 }
