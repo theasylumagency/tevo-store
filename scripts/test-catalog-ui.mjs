@@ -71,6 +71,7 @@ try {
   const adminContext = await browser.newContext();
   const page = await adminContext.newPage();
   const customer = await browser.newPage();
+  customer.on("pageerror", error => console.error("Customer browser error:", error.message));
   // Use an explicit context so the editor's authenticated session can open another tab.
   const editorContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mobile = await editorContext.newPage();
@@ -143,8 +144,10 @@ try {
   await visible(page.getByLabel("აქციის ფასი (₾)")).fill("555");
   await visible(page.getByLabel("დასასრული · თბილისის დრო")).fill(new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 16));
   await visible(page.getByRole("button", { name: "აქციის გამოქვეყნება" })).click();
+  await page.waitForURL(url => url.pathname === path && url.searchParams.get("sale") === "start");
   await visible(page.getByRole("button", { name: "აქციის დასრულება" })).waitFor();
   const saleShopper = await browser.newPage();
+  saleShopper.on("pageerror", error => console.error("Sale shopper browser error:", error.message));
   await saleShopper.goto(productUrl);
   await visible(saleShopper.getByText(/წინა 30 დღის მინიმუმი/)).waitFor();
   assert.equal(JSON.parse(await saleShopper.locator('article:visible script[type="application/ld+json"]').first().textContent()).offers.price, "555.00");
@@ -155,6 +158,7 @@ try {
   await saleShopper.goto(base + "/cart");
   assert.match(await visible(saleShopper.getByTestId("cart-total")).innerText(), /555/);
   await visible(page.getByRole("button", { name: "აქციის დასრულება" })).click();
+  await page.waitForURL(url => url.pathname === path && url.searchParams.get("sale") === "stop");
   await visible(page.getByRole("button", { name: "აქციის გამოქვეყნება" })).waitFor();
   await saleShopper.goto(productUrl);
   assert.equal(JSON.parse(await saleShopper.locator('article:visible script[type="application/ld+json"]').first().textContent()).offers.price, "564.25");
