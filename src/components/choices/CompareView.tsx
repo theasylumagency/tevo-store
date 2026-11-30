@@ -166,7 +166,7 @@ export function CompareView({ sharedIds, initial, trimmed = false }: {
             {!sameType ? <section className={css.notice} aria-labelledby={`${regionId}-mixed`}>
               <h2 id={`${regionId}-mixed`} className={ui.sectionTitle}>აირჩიე ერთი ტიპის პროდუქტები</h2>
               <p className={ui.lead}>ამ შერჩევაში სხვადასხვა ტიპის პროდუქტებია. ამოიღე განსხვავებული ტიპი, რათა მახასიათებლები აზრიანად შეადარო.</p>
-              <ul className={css.mixedList}>{products.map((product) => <li className={css.mixedItem} key={product.id}>
+              <ul className={css.mixedList}>{products.map((product) => <li className={css.mixedItem} key={product.id} data-search-product={product.id}>
                 <div><Link href={`/p/${product.slug}`}>{product.name}</Link><p>{product.productTypeLabel}</p></div>
                 <button type="button" className={css.remove} aria-label={`შედარებიდან ამოღება: ${product.name}`} onClick={() => changeIds(ids.filter((id) => id !== product.id))}>ამოღება</button>
               </li>)}</ul>
@@ -182,7 +182,7 @@ export function CompareView({ sharedIds, initial, trimmed = false }: {
                     <caption className="sr-only">{products.length} პროდუქტის ფასი, ხელმისაწვდომობა და ტექნიკური მახასიათებლები</caption>
                     <colgroup><col className={css.labelColumn} />{products.map((p) => <col key={p.id} />)}</colgroup>
                     <thead><tr><th scope="col" className={css.corner}>მახასიათებელი</th>{products.map((product) => <th scope="col" key={product.id}>
-                      <div className={css.columnTitle}>
+                      <div className={css.columnTitle} data-search-product={product.id}>
                         <Link href={`/p/${product.slug}`}>{product.name}</Link>
                         {product.model && <span className={css.columnModel}>{product.model}</span>}
                         <button type="button" className={css.remove} aria-label={`შედარებიდან ამოღება: ${product.name}`} onClick={() => changeIds(ids.filter((id) => id !== product.id))}>ამოღება</button>

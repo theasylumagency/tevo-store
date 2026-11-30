@@ -1,3 +1,4 @@
+import { purgeSearchSamples } from "@/lib/analytics/search-report";
 import { dispatch } from "@/lib/messaging/outbox";
 import { hasBearer } from "@/lib/auth/bearer";
 
@@ -7,5 +8,6 @@ import { hasBearer } from "@/lib/auth/bearer";
  */
 export async function POST(req: Request) {
   if (!hasBearer(req, "CRON_TOKEN")) return Response.json({ error: "unauthorized" }, { status: 401 });
-  return Response.json(await dispatch(undefined, 100));
+  const [result] = await Promise.all([dispatch(undefined, 100), purgeSearchSamples().catch(() => console.error("search retention unavailable"))]);
+  return Response.json(result);
 }

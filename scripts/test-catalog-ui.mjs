@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { testHomepage } from "./homepage-ui.mjs";
 import { testVoice } from "./voice-ui.mjs";
 import { testChoices } from "./choice-ui.mjs";
+import { testSearchPilot } from "./search-pilot-ui.mjs";
 import { testAnalytics } from "./analytics-ui.mjs";
 import { testDecisionPaths } from "./decision-paths-ui.mjs";
 import { chromium } from "playwright-core";
@@ -66,6 +67,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"],
     ignoreDefaultArgs: ["--hide-scrollbars"] });
   // An explicit context supports a second authenticated admin tab for conflict/recovery checks.
+  await testSearchPilot({ browser, base });
   const adminContext = await browser.newContext();
   const page = await adminContext.newPage();
   const customer = await browser.newPage();

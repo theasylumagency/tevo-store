@@ -7,7 +7,7 @@ const securityHeaders = [
   // frame-ancestors/base-uri/form-action only: a full script CSP would need per-request nonces,
   // which turns every page dynamic. Bank payment pages are reached by redirect, not by form post.
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(self)" },
   // HSTS is sent by the reverse proxy (Caddy/nginx) so plain-http local runs keep working.
 ];
 

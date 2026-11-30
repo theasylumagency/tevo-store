@@ -1,8 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { reportDecisionEvent } from "@/lib/analytics/client";
+import { VoiceSearch } from "./VoiceSearch";
+import { beginSearch, recordResults, screenProducts, searchOutcome } from "@/lib/analytics/search-client";
+import { canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { searchCatalog, type CatalogSearchIndex, type SearchDocument } from "@/lib/catalog/search";
@@ -31,7 +34,7 @@ export function SearchBoxFallback() {
     <form action="/search" method="get" role="search" className="relative w-full" aria-label={text.search}>
       <div className={shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
-        <input type="search" name="q" maxLength={120} aria-label={text.search} placeholder={text.searchPlaceholder} className={fieldClass} />
+        <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={text.searchPlaceholder} className={fieldClass} />
         <button className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
       </div>
     </form>
@@ -50,6 +53,15 @@ type Suggestion = {
 function SearchBoxControl({ index, initialQuery, initialExact }: { index: CatalogSearchIndex; initialQuery: string; initialExact: boolean }) {
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const dictated = useRef("");
+  const resolvingRequest = useRef<AbortController | null>(null);
+  const cancelIntent = () => { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); };
+  const voiceState = useCallback((busy: boolean) => {
+    if (busy) { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); setOpen(false); }
+    setVoiceBusy(busy);
+  }, []);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -65,11 +77,11 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
         return type ? [{ key: `type:${type.id}`, href: type.href, label: type.label, kind: "category" as const, count: type.count }] : [];
       });
     }
-    const taxonomy = [...result.types, ...result.categories].slice(0, 3);
+    const taxonomy = result.intent ? [] : [...result.types, ...result.categories].slice(0, 3);
     return [
       ...taxonomy.map((item) => ({ key: `category:${item.href}`, href: item.href, label: item.label, kind: "category" as const, count: item.count })),
       ...result.products.map(({ item }) => ({ key: item.id, href: `/p/${item.slug}`, label: item.name, kind: "product" as const, item })),
-      { key: "all", href: searchHref(query, exact), label: result.total ? text.allResults : text.searchExact, kind: "all" as const, count: result.total },
+      { key: "all", href: searchHref(query, exact), label: result.total ? text.allResults : "მოძებნე კატალოგში", kind: "all" as const, count: result.total },
     ];
   }, [index, query, result, exact]);
   const listId = `${id}-suggestions`;
@@ -78,6 +90,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
   // Preserve the query when Activity caches a route, but close transient UI.
   useLayoutEffect(() => {
     return () => {
+      cancelIntent();
       setOpen(false);
       setActive(-1);
     };
@@ -94,6 +107,43 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     else if (initialQuery.trim() && query !== initialQuery.trim()) void reportDecisionEvent("search_reformulated");
   }
 
+  async function showResults() {
+    if (!query || voiceBusy || resolvingRequest.current) return;
+    const started = performance.now();
+    const context = screenProducts();
+    const params = new URLSearchParams({ q: query });
+    if (exact) params.set("exact", "1");
+    let meaning = result.intent;
+    if (!exact && !meaning && !result.total && canAskModel(query)) {
+      const controller = new AbortController();
+      resolvingRequest.current = controller; setResolving(true);
+      try {
+        const response = await fetch("/api/storefront/search-intent", { method: "POST", body: query,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]), credentials: "omit", referrerPolicy: "no-referrer" });
+        if (response.ok) { const reply = await response.json(); if (isIntent(reply.meaning)) { meaning = reply.meaning; params.set("meaning", reply.meaning); } }
+      } catch { /* Local results remain available. */ }
+      if (controller.signal.aborted) return;
+      resolvingRequest.current = null; setResolving(false);
+    }
+    if (meaning === "compare" && context.length) params.set("scope", context.join(","));
+    beginSearch(query, dictated.current, context, started);
+    const href = "/search?" + params;
+    if (location.pathname + location.search === href) window.dispatchEvent(new Event("repeat-search"));
+    else router.push(href);
+  }
+
+  function chooseSuggestion(item: Suggestion) {
+    recordNavigation(item.kind);
+    setOpen(false); setActive(-1);
+    if (item.kind === "all") { void showResults(); return; }
+    if (query) {
+      beginSearch(query, dictated.current, screenProducts());
+      recordResults(query, "suggestion", result.total, result.products.map(p => p.item.id));
+      searchOutcome(item.kind === "product" ? "opened" : "category", item.item?.id ?? "");
+    }
+    router.push(item.href);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!query) {
@@ -103,7 +153,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     }
     setOpen(false);
     recordNavigation("all");
-    router.push(searchHref(query, exact));
+    void showResults();
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -122,8 +172,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     } else if (event.key === "Enter" && open && activeItem) {
       event.preventDefault();
       setOpen(false);
-      recordNavigation(activeItem.kind);
-      router.push(activeItem.href);
+      chooseSuggestion(activeItem);
     }
   }
 
@@ -139,23 +188,27 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
           ref={inputRef} type="search" name="q" role="combobox" aria-label={text.search}
           aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && activeItem ? `${id}-option-${active}` : undefined}
-          autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={120}
-          placeholder={text.searchPlaceholder} value={value}
+          autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}
+          readOnly={voiceBusy} placeholder={text.searchPlaceholder} value={value}
           onFocus={() => setOpen(true)} onKeyDown={keyDown}
-          onChange={(event) => { setValue(event.target.value); setActive(-1); setOpen(true); }}
+          onChange={(event) => { cancelIntent(); if (!event.target.value) dictated.current = ""; setValue(event.target.value); setActive(-1); setOpen(true); }}
           className={`${fieldClass} [&::-webkit-search-cancel-button]:appearance-none`}
           data-testid="header-search"
         />
-        {value && <button type="button" aria-label={text.clearSearch} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:text-ink"
-          onClick={() => { setValue(""); setActive(-1); setOpen(true); inputRef.current?.focus(); }}><CloseIcon size={18} /></button>}
-        <button type="submit" className="mr-1 flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/90">{text.search}</button>
+        {value && !voiceBusy && <button type="button" aria-label={text.clearSearch} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:text-ink"
+          onClick={() => { cancelIntent(); dictated.current = ""; setValue(""); setActive(-1); setOpen(true); inputRef.current?.focus(); }}><CloseIcon size={18} /></button>}
+        <VoiceSearch onBusy={voiceState} onText={phrase => {
+          cancelIntent(); dictated.current = phrase; setValue(phrase); setActive(-1);
+          inputRef.current?.focus(); setOpen(false);
+        }} />
+        <button type="submit" disabled={voiceBusy || resolving} aria-busy={resolving} className="mr-1 flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/90">{resolving ? "ვეძებთ…" : text.search}</button>
       </div>
 
-      {open && (
+      {open && !voiceBusy && (
         <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[min(65dvh,580px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-[0_18px_60px_-18px_rgba(29,31,28,0.32)]" data-testid="search-suggestions">
           {!query && <div className="border-b border-line px-4 py-3"><p className="text-sm font-semibold">{text.startWithCategory}</p><p className="mt-1 text-sm text-ink-2">{text.searchHint}</p></div>}
           {query && result.correction && <p className="border-b border-line bg-accent-soft/60 px-4 py-3 text-sm text-ink-2">{text.similarResults}: <strong className="font-semibold text-ink">{result.correction}</strong></p>}
-          {query && !result.total && !result.types.length && !result.categories.length && <div className="px-4 py-5"><p className="font-semibold">{text.searchEmpty}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{text.searchEmptyHint}</p></div>}
+          {query && !result.intent && !canAskModel(query) && !result.total && !result.types.length && !result.categories.length && <div className="px-4 py-5"><p className="font-semibold">{text.searchEmpty}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{text.searchEmptyHint}</p></div>}
           <ul id={listId} role="listbox" aria-label={text.search} className="p-1.5">
             {suggestions.map((suggestion, position) => (
               <li key={suggestion.key} role="presentation">
@@ -164,7 +217,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
                   id={`${id}-option-${position}`} href={suggestion.href} role="option" aria-selected={active === position} tabIndex={-1}
                   onPointerMove={() => setActive(position)}
                   onMouseDown={(event) => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey) event.preventDefault(); }}
-                  onNavigate={() => { recordNavigation(suggestion.kind); setOpen(false); setActive(-1); }}
+                  onNavigate={(event) => { event.preventDefault(); chooseSuggestion(suggestion); }}
                   className={`flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${active === position ? "bg-accent-soft" : "hover:bg-bg"} ${suggestion.kind === "all" ? "mt-1 border-t border-line font-semibold text-accent" : ""}`}
                 >
                   {suggestion.kind === "product" && suggestion.item ? <SearchThumbnail item={suggestion.item} /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg text-ink-2">{suggestion.kind === "all" ? <SearchIcon size={18} /> : <ChevronIcon size={16} />}</span>}

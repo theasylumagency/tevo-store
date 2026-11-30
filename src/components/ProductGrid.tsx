@@ -13,7 +13,7 @@ export async function ProductGrid({ products, cols = 4 }: { products: Product[];
   return (
     <div className={css.gridFrame}><ul className={css.grid} data-columns={cols}>
       {products.map((p) => (
-        <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} brand={p.brand ? brands.get(p.brand) ?? null : null}
+        <li key={p.id} data-search-product={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} brand={p.brand ? brands.get(p.brand) ?? null : null}
                      available={available} review={review} /></li>
       ))}
     </ul></div>

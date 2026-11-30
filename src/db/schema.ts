@@ -11,6 +11,17 @@ import { boolean, date, index, integer, jsonb, pgTable, primaryKey, serial, text
 
 /** Money is stored as integer tetri (1 ₾ = 100) — never floats. */
 
+export const searchSamples = pgTable("search_samples", {
+  id: uuid("id").primaryKey(),
+  storeId: text("store_id").notNull(), review: boolean("review").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  version: text("version").notNull(), source: text("source").notNull(), origin: text("origin").notNull(),
+  phrase: text("phrase").notNull(), dictated: text("dictated").notNull(),
+  method: text("method").notNull(), count: integer("result_count").notNull(), elapsed: integer("elapsed_ms").notNull(),
+  context: jsonb("context").$type<string[]>().notNull(), shown: jsonb("shown").$type<string[]>().notNull(),
+  opened: text("opened"), feedback: text("feedback"), reformulation: text("reformulation"),
+}, t => [index("search_samples_store_time").on(t.storeId, t.review, t.createdAt)]);
+
 export const descriptionCounts = pgTable("description_counts", {
   storeId: text("store_id").notNull(),
   review: boolean("review").notNull(),

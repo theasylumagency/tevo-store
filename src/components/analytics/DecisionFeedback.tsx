@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { analyticsAllowed, reportDecisionEvent, subscribeAnalyticsPreference } from "@/lib/analytics/client";
+import { searchOutcome } from "@/lib/analytics/search-client";
 import { feedbackEvent, type FeedbackArea, type FeedbackAnswer } from "@/lib/analytics/model";
 
 const questions: Record<FeedbackArea, string> = {
@@ -21,6 +22,7 @@ export function DecisionFeedback({ area }: { area: FeedbackArea }) {
     if (busy.current || state === "sent") return;
     busy.current = true;
     setState("sending");
+    if (area === "search") searchOutcome(value);
     const ok = await reportDecisionEvent(feedbackEvent(area, value));
     setState(ok ? "sent" : "error");
     busy.current = false;
@@ -33,7 +35,7 @@ export function DecisionFeedback({ area }: { area: FeedbackArea }) {
         {answers.map(a => <button key={a.value} type="button" disabled={state === "sending"} onClick={() => { void answer(a.value); }}
           className="min-h-11 rounded-lg border border-line px-3 py-2 hover:bg-bg disabled:opacity-50" data-answer={a.value}>{a.label}</button>)}
       </div>
-      <p className="text-xs text-ink-2">არასავალდებულო · მხოლოდ დღიურ სტატისტიკაში ითვლება.</p>
+      <p className="text-xs text-ink-2">პასუხის გაცემა შეგიძლია სურვილისამებრ.</p>
       {state === "error" && <p role="status">პასუხი ვერ ჩაითვალა. შეგიძლია ხელახლა სცადო.</p>}
     </>}
   </section>;

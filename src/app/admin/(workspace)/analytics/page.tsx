@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth/admin";
 import { getStore } from "@/config/store";
 import { businessSummary, decisionSummary, type ReportingDays } from "@/lib/analytics/service";
+import { SearchReport } from "@/components/analytics/SearchReport";
 import { feedbackCounts, type Counts, type DecisionEvent, type FeedbackArea } from "@/lib/analytics/model";
 
 export const metadata: Metadata = { title: "გადაწყვეტილების ანალიტიკა", robots: { index: false, follow: false } };
@@ -119,6 +120,7 @@ async function Dashboard({ searchParams }: PageProps<"/admin/analytics">) {
       {tab("საჯარო რეჟიმი", href(days, false), !review)}{tab("საცდელი რეჟიმი", href(days, true), review)}
     </div>
     <p className="rounded-card border border-line bg-surface p-3 text-sm" data-testid="analytics-mode">{review ? "საცდელი" : "საჯარო"} რეჟიმის დღიური ჯამები · საქართველოს დრო · ბოლო {days} კალენდარული დღე, მიმდინარე დღის ჩათვლით.</p>
+    <SearchReport days={days} review={review} />
     {!daily.length && <p className="text-sm text-ink-2" data-testid="analytics-empty">ამ პერიოდში და რეჟიმში ანალიტიკის ჩანაწერები ჯერ არ გვაქვს. ნულოვანი მაჩვენებელი არ ნიშნავს ნულოვან ვიზიტს.</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[{ label: "ძიების ხედები", n: search }, { label: "უშედეგო ძიების ხედები", n: totals.search_no_results },
