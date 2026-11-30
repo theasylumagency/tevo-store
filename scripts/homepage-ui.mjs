@@ -9,8 +9,9 @@ async function capture(page, filename) {
   await mkdir(process.env.HOMEPAGE_QA_DIR, { recursive: true });
   await page.screenshot({ path: path.join(process.env.HOMEPAGE_QA_DIR, filename), fullPage: true });
 }
-async function assertHomeGuardrails(home, context, presentation = process.env.STOREFRONT_PRESENTATION ?? "standard") {
+async function assertHomeGuardrails(home, context) {
   await home.waitFor({ state: "visible" });
+  const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
   assert.equal(await home.getAttribute("data-home-presentation"), presentation,
     `${context}: presentation matches the build selection`);
   assert.equal(await home.getAttribute("data-home-renderer"), presentation, `${context}: independent renderer selected`);
@@ -45,64 +46,40 @@ async function homePresentationMetrics(home) {
   assert.ok(metrics, "heading and shared product grid are available for preview comparison");
   return metrics;
 }
-async function testCatalogDesign({ page, customer, base }) {
+/** The presentation is a deployment concern, not a design-selection admin feature. */
+async function testPublicCatalogDesign({ customer, base }) {
   const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
-  const previewPath = "/admin/homepage/preview/catalog";
-  const admin = await page.context().newPage();
   const shopper = await customer.context().newPage();
   try {
-    await shopper.goto(base + previewPath);
-    await shopper.waitForURL(url => url.pathname === "/admin/login");
-    await admin.goto(base + previewPath);
-    const frame = visible(admin.getByTestId("catalog-design-preview"));
-    const intro = visible(frame.locator("[data-catalog-presentation]"));
+    await shopper.goto(base + "/search");
+    const categoryLink = visible(shopper.locator('section[aria-labelledby="search-directory-title"] a[href^="/catalog/"]'));
+    await categoryLink.waitFor();
+    const category = await categoryLink.getAttribute("href");
+    assert.ok(category, "real category is available");
+    const alternate = presentation === "standard" ? "asylum-lab" : "standard";
+    await shopper.goto(base + category + "?presentation=" + alternate);
+    const intro = visible(shopper.locator("[data-catalog-presentation]"));
     await intro.waitFor();
-    assert.equal(await intro.getAttribute("data-catalog-presentation"), "asylum-lab");
+    assert.equal(await intro.getAttribute("data-catalog-presentation"), presentation, "only the deployment selects the catalog design");
     assert.equal(await intro.getAttribute("data-catalog-kind"), "category");
-    assert.ok(await frame.locator("[inert]").count(), "preview controls do not operate on the live store");
-    assert.ok(await frame.locator("[data-product-card]").count(), "real product card samples");
-    const category = await visible(admin.locator('select[name="category"]')).inputValue();
-    const title = await intro.locator("h1").innerText();
-
-    await shopper.goto(base + "/catalog/" + category + "?presentation=asylum-lab");
-    const publicIntro = visible(shopper.locator("[data-catalog-presentation]"));
-    await publicIntro.waitFor();
-    assert.equal(await publicIntro.getAttribute("data-catalog-presentation"), presentation);
-    assert.equal(await publicIntro.locator("h1").innerText(), title);
     assert.equal(await visible(shopper.locator("[data-storefront-header]")).getAttribute("data-storefront-header"), presentation);
     assert.equal(await visible(shopper.locator("[data-storefront-footer]")).getAttribute("data-storefront-footer"), presentation);
+    assert.equal(await visible(shopper.locator("#main-content")).getAttribute("data-storefront-presentation"), presentation);
+    await visible(shopper.locator("[data-product-card]")).waitFor();
     await capture(shopper, "catalog-public-desktop.png");
-
-    await visible(admin.locator('select[name="screen"]')).selectOption("mobile");
-    await visible(admin.getByRole("button", { name: "ჩვენება", exact: true })).click();
-    await admin.waitForURL(url => url.searchParams.get("screen") === "mobile");
-    await intro.waitFor();
-    assert.equal(Math.round((await frame.boundingBox()).width), 390);
-    const width = await intro.evaluate(el => ({ client: el.clientWidth, scroll: el.scrollWidth }));
-    assert.ok(width.scroll <= width.client + 1, "mobile catalog preview does not overflow");
-    await capture(admin, "catalog-lab-preview-mobile.png");
-    await visible(admin.locator('select[name="presentation"]')).selectOption("standard");
-    await visible(admin.getByRole("button", { name: "ჩვენება", exact: true })).click();
-    await admin.waitForURL(url => url.searchParams.get("presentation") === "standard");
-    await visible(frame.locator('[data-catalog-presentation="standard"]')).waitFor();
-    assert.equal(await intro.locator("h1").innerText(), title);
-    const typeLink = admin.getByRole("navigation", { name: "ნიმუშის პროდუქტის ტიპი" }).getByRole("link").nth(1);
-    await typeLink.click();
-    await admin.waitForURL(url => Boolean(url.searchParams.get("type")));
-    await visible(frame.locator('[data-catalog-kind="type"]')).waitFor();
-    const type = new URL(admin.url()).searchParams.get("type");
+    const typeLink = visible(shopper.getByRole("navigation", { name: "პროდუქტის ტიპები" }).getByRole("link"));
+    const type = await typeLink.getAttribute("href");
+    assert.ok(type, "real type link is available");
     await shopper.setViewportSize({ width: 390, height: 844 });
-    await shopper.goto(base + "/catalog/" + category + "/" + type);
+    await shopper.goto(base + type);
     await visible(shopper.locator('[data-catalog-kind="type"]')).waitFor();
-    assert.equal(await publicIntro.getAttribute("data-catalog-presentation"), presentation);
-    assert.equal(await publicIntro.locator("h1").innerText(), await intro.locator("h1").innerText());
+    assert.equal(await intro.getAttribute("data-catalog-presentation"), presentation);
     await visible(shopper.locator("[data-product-card]")).waitFor();
     const pageWidth = await shopper.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
     assert.ok(pageWidth.scroll <= pageWidth.client + 1, "public type page does not overflow");
     await capture(shopper, "catalog-type-public-mobile.png");
-    console.log("Catalog presentation, authorized comparison and public category/type parity verified.");
+    console.log("Public category/type presentation, navigation and mobile width verified.");
   } finally {
-    await admin.close();
     await shopper.close();
   }
 }
@@ -113,7 +90,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await customer.goto(base);
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
-  await testCatalogDesign({ page, customer, base });
+  await testPublicCatalogDesign({ customer, base });
   await capture(customer, "homepage-public-desktop.png");
   const initialViewport = customer.viewportSize();
   try {
@@ -124,12 +101,6 @@ export async function testHomepage({ page, customer, editor, base }) {
     await customer.setViewportSize(initialViewport ?? { width: 1280, height: 720 });
   }
 
-  const activePresentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
-  const otherPresentation = activePresentation === "standard" ? "asylum-lab" : "standard";
-  await customer.goto(base + "/?presentation=" + otherPresentation);
-  await assertHomeGuardrails(home, "public query cannot override presentation");
-  await editor.goto(base + adminPath + "/preview?presentation=" + otherPresentation);
-  await editor.waitForURL(url => url.pathname === "/admin/catalog");
   await editor.goto(base + adminPath);
   await editor.waitForURL(url => url.pathname === "/admin/catalog");
   // Back before the debounce runs must preserve text even after the old route is reloaded.
@@ -196,25 +167,6 @@ export async function testHomepage({ page, customer, editor, base }) {
   await assertHomeGuardrails(previewHome, "guide mobile preview");
   const mobilePreviewMetrics = await homePresentationMetrics(previewHome);
   await capture(page, "homepage-preview-mobile.png");
-  await visible(page.getByTestId("preview-presentation-" + otherPresentation)).click();
-  await page.waitForURL(url => url.searchParams.get("presentation") === otherPresentation && url.searchParams.get("screen") === "mobile");
-  await visible(preview.locator('[data-home-renderer="' + otherPresentation + '"]')).waitFor();
-  await assertHomeGuardrails(previewHome, "alternate mobile preview", otherPresentation);
-  assert.equal(await visible(preview.getByRole("heading", { level: 1 })).innerText(), title);
-  await visible(page.getByTestId("presentation-comparison-note")).waitFor();
-  assert.equal(await page.getByRole("button", { name: "ახლავე გამოქვეყნება" }).filter({visible:true}).count(), 0);
-  await visible(page.getByRole("link", { name: "დესკტოპი", exact: true })).click();
-  await page.waitForURL(url => url.searchParams.get("presentation") === otherPresentation && url.searchParams.get("screen") === "desktop");
-  await assertHomeGuardrails(previewHome, "alternate desktop preview", otherPresentation);
-  await capture(page, "homepage-comparison-desktop.png");
-  await customer.reload();
-  await assertHomeGuardrails(home, "admin comparison does not change public storefront");
-  await visible(page.getByTestId("preview-presentation-" + activePresentation)).click();
-  await page.waitForURL(url => url.searchParams.get("presentation") === activePresentation);
-  await visible(preview.locator('[data-home-renderer="' + activePresentation + '"]')).waitFor();
-  await visible(page.getByRole("link", { name: "მობილური", exact: true })).click();
-  await page.waitForURL(url => url.searchParams.get("screen") === "mobile");
-  await assertHomeGuardrails(previewHome, "return to active preview");
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   assert.ok(!(await home.innerText()).includes(title));
