@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { catalogRole } from "@/lib/auth/admin";
-import { getIndex, getNavigation, toSlug } from "@/lib/catalog";
-import { tasksForType } from "@/lib/decisions/tasks";
+import { getIndex, getNavigation } from "@/lib/catalog";
+import { categoryIntroModel, typeIntroModel } from "@/lib/catalog/intro";
 import { CatalogIntro } from "@/components/storefront/CatalogIntro";
 import { ProductGrid } from "@/components/ProductGrid";
 import { Breadcrumbs } from "@/components/Header";
@@ -50,12 +50,9 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview/cata
     {cat ? <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       <div data-storefront-theme="" data-testid="catalog-design-preview" className="mx-auto bg-bg p-4 text-ink"
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
-        <div className={presentation === "asylum-lab" ? lab.theme : undefined} inert>
+        <div className={presentation === "asylum-lab" ? lab.theme + " bg-bg text-ink" : undefined} inert>
           <Breadcrumbs items={[{ href: "/", label: t("nav.home") }, ...(ty ? [{ href: "/catalog/" + cat.slug, label: cat.name }] : []), { label: title }]}/>
-          <CatalogIntro presentation={presentation} kind={ty ? "type" : "category"} title={title} count={products.length}
-            lead={ty ? "შეადარე ფასი და ძირითადი მახასიათებლები. დეტალებისთვის გახსენი პროდუქტი." : "აირჩიე პროდუქტის ტიპი ან შეადარე პროდუქტები ფასითა და მახასიათებლებით."}
-            links={ty ? tasksForType(ty.id).filter(task => task.id !== "parts").map(task => ({ id: task.id, href: "/choose/" + task.id, label: task.title + " — არჩევამდე რა გავარკვიო?" }))
-              : cat.types.map(item => ({ id: item.id, href: "/catalog/" + cat.slug + "/" + toSlug(item.id), label: item.name, count: item.count }))}/>
+          <CatalogIntro presentation={presentation} {...(ty ? typeIntroModel(ty, products.length) : categoryIntroModel(cat, products.length))}/>
           <ProductGrid products={products.slice(0, 6)} cols={3}/>
         </div>
       </div>
