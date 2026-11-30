@@ -1,5 +1,6 @@
 "use client";
 
+import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useEffect, useRef, useState } from "react";
 
 type Stage = "idle" | "permission" | "listening" | "transcribing";
@@ -28,7 +29,9 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void
   async function toggle() {
     if (recorder.current?.state === "recording") { recorder.current.stop(); return; }
     if (active.current) return;
+    void reportDecisionEvent("dictation_requested");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      void reportDecisionEvent("dictation_unavailable");
       setNotice("ამ ბრაუზერში მიკროფონი მიუწვდომელია. შეგიძლია ტექსტი აკრიფო."); return;
     }
     const controller = new AbortController();
@@ -58,6 +61,7 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void
       const cleanup = () => { window.clearTimeout(timer); close(); };
       stopTracks.current = cleanup;
       instance.onerror = () => {
+        void reportDecisionEvent("dictation_unavailable");
         cleanup(); controller.abort(); release(); setNotice("ჩაწერა შეწყდა. სცადე ისევ ან აკრიფე ტექსტი.");
       };
       instance.onstop = async () => {
@@ -70,15 +74,23 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void
           if (!response.ok) throw new Error("transcription");
           const { text } = await response.json();
           if (!controller.signal.aborted && typeof text === "string" && text) {
+            void reportDecisionEvent("dictation_ready");
             release(); onText(text); setNotice("");
           }
-        } catch { if (!controller.signal.aborted) setNotice("ხმა ტექსტად ვერ გადავიტანეთ. სცადე ისევ ან აკრიფე ტექსტი."); }
+        } catch {
+          if (!controller.signal.aborted) {
+            void reportDecisionEvent("dictation_failed");
+            setNotice("ხმა ტექსტად ვერ გადავიტანეთ. სცადე ისევ ან აკრიფე ტექსტი.");
+          }
+        }
         finally { release(); }
       };
     } catch (e) {
       if (!controller.signal.aborted) {
         stopTracks.current();
-        setNotice(e instanceof DOMException && e.name === "NotAllowedError"
+        const denied = e instanceof DOMException && e.name === "NotAllowedError";
+        void reportDecisionEvent(denied ? "dictation_denied" : "dictation_unavailable");
+        setNotice(denied
           ? "მიკროფონზე წვდომა გამორთულია. შეგიძლია ტექსტი აკრიფო ან ბრაუზერში მიკროფონი ჩართო."
           : "მიკროფონი ვერ ჩაირთო. შეგიძლია ტექსტი აკრიფო.");
       }

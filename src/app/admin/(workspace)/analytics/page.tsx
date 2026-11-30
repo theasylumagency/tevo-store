@@ -20,6 +20,12 @@ const friction = (c: Counts) => c.cart_stock_unknown + c.cart_price_unknown + c.
 const feedbackTotal = (c: Counts) => (["search", "compare", "product", "task"] as const).reduce((sum, a) => sum + feedbackCounts(c, a).total, 0);
 type Metric = [DecisionEvent, string];
 const groups: { title: string; description: string; metrics: Metric[] }[] = [
+  { title: "ხმოვანი შეყვანა", description: "მიკროფონის გამოყენება და შეფერხებები ტექსტის ძიებამდე.",
+    metrics: [
+      ["dictation_requested", "მიკროფონზე დაჭერა"], ["dictation_ready", "ტექსტი მზადაა"],
+      ["dictation_denied", "მიკროფონზე წვდომა არ მიეცა"], ["dictation_unavailable", "ჩაწერა მიუწვდომელია"],
+      ["dictation_failed", "ტრანსკრიფცია ვერ დასრულდა"],
+    ] },
   { title: "ძიება და ფილტრები", description: "რამდენად ხშირად აჩვენა ძიებამ შედეგი და სად გახდა აუცილებელი არჩევანის შეცვლა.",
     metrics: [
       ["search_results", "ძიების გვერდი შედეგებით"], ["search_no_results", "ძიება შედეგის გარეშე"],
