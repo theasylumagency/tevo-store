@@ -27,9 +27,11 @@ export async function cachedSaleSnapshot() {
 }
 
 export const getCatalog = cache(async (): Promise<Catalog> => {
-  const snapshot = await cachedSaleSnapshot();
-  if (!Object.keys(snapshot.windows).length) return snapshot.catalog;
+  // A snapshot with no active windows during the build can acquire a sale later.
+  // Keep price-bearing content request-time even in that case. The underlying
+  // tagged catalog remains cached, and identity/metadata can still prerender.
   await connection();
+  const snapshot = await cachedSaleSnapshot();
   return resolveSales(snapshot, Date.now());
 });
 
