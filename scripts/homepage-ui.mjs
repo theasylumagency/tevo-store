@@ -60,14 +60,17 @@ async function assertShell(page, canvas) {
   const footer = visible(page.locator("[data-storefront-footer]"));
   const wordmark = visible(header.locator("[data-store-wordmark]"));
   await wordmark.waitFor();
+  await footer.waitFor();
   assert.equal(await header.getAttribute("data-storefront-header"), presentation);
   assert.equal(await footer.getAttribute("data-storefront-footer"), presentation);
   assert.equal(await page.locator("[data-store-wordmark]:visible").count(), 1, "one visible storefront identity");
   if (presentation === "asylum-lab") {
     const shell = visible(page.locator('[data-storefront-shell="asylum-lab"]'));
-    const main = visible(shell.locator(`#main-content[data-lab-canvas="${canvas}"]`));
+    const main = visible(shell.locator('#main-content[data-storefront-presentation="asylum-lab"]'));
     await main.waitFor();
-    assert.equal(await wordmark.innerText(), "ASYLUM.");
+    const hero = main.getByTestId("lab-hero").filter({ visible: true });
+    await hero.first().waitFor({ state: canvas === "home" ? "visible" : "hidden" });
+    assert.equal(await wordmark.textContent(), "ASYLUM.");
     assert.equal(await shell.locator('[data-navigation-renderer="asylum-lab"]').count(), 1);
     assert.ok(await footer.getByText(/^მაღაზია:/).count(), "operational store name remains disclosed");
     const palette = await shell.evaluate(el => {
@@ -80,8 +83,16 @@ async function assertShell(page, canvas) {
     });
     assert.equal(palette.header, palette.footer, "header and footer share the same dark surface");
     assert.equal(palette.accent, "#ff7830", "one industrial accent system");
-    if (canvas === "home") assert.equal(palette.opening, palette.header, "home opens on the same uninterrupted surface as header");
-    assert.equal(await page.locator('#main-content:visible').count(), 1, "one active main landmark");
+    if (canvas === "home") {
+      assert.equal(palette.opening, palette.header, "home opens on the same uninterrupted surface as header");
+      const distance = await hero.first().evaluate(el => {
+        const opening = el.parentElement;
+        const header = document.querySelector("[data-storefront-header]");
+        return Math.abs(opening.getBoundingClientRect().top - header.getBoundingClientRect().bottom);
+      });
+      assert.ok(distance <= 1, "opening is visually connected to the header");
+    }
+    assert.equal(await shell.locator("#main-content").count(), 1, "one main landmark, not a duplicate fallback");
   } else {
     assert.equal(await page.locator("[data-storefront-shell]").count(), 0, "no Lab shell in reference presentation");
   }
