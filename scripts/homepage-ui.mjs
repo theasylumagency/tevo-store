@@ -20,7 +20,17 @@ async function assertHomeGuardrails(home, context) {
   assert.equal(await home.locator("h1").count(), 1, `${context}: exactly one page heading`);
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
-  assert.equal(await entry.locator('form[action="/search"]').count(),1,`${context}: direct search`);
+  if (presentation === "asylum-lab") {
+    const dialogue = home.getByTestId("lab-dialogue");
+    assert.equal(await dialogue.count(), 1, `${context}: one dialogue-first search entry`);
+    assert.equal(await home.locator('form[action="/search"]').count(), 1, `${context}: no duplicated home search`);
+    assert.ok(await dialogue.locator('input[name="q"]').count(), `${context}: genuine search field`);
+    assert.match(await home.locator("h1").innerText(), /შენი საქმე\.\s*მეტი შესაძლებლობა\./);
+    assert.equal(await entry.locator('form[action="/search"]').count(), 0, `${context}: no second model-search form`);
+    assert.ok(await entry.locator('a[href="/choose"]').count(), `${context}: optional exploration path`);
+  } else {
+    assert.equal(await entry.locator('form[action="/search"]').count(),1,`${context}: direct search`);
+  }
   assert.equal(await home.locator('[data-home-block="guide"]').count(),0,`${context}: no duplicated work block`);
   const contact=entry.getByTestId("home-contact");
   if(await contact.count())assert.ok(await contact.locator('a[href^="tel:"],a[href^="mailto:"]').count(),`${context}: contact is actionable`);
@@ -160,7 +170,10 @@ export async function testHomepage({ page, customer, editor, base }) {
   await page.unroute("**/admin/homepage**", holdUpload);
   const preview = visible(page.getByTestId("homepage-preview"));
   const previewHome = visible(preview.locator("[data-home-preset]"));
-  assert.equal(await visible(preview.getByRole("heading", { level: 1 })).innerText(), title);
+  const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
+  const savedTitle = root => lab ? visible(root.getByTestId("lab-editorial-title")) : visible(root.getByRole("heading", { level: 1 }));
+  const savedOfferTitle = root => lab ? visible(root.locator("#home-offer-title")) : visible(root.getByRole("heading", { level: 1 }));
+  assert.equal(await savedTitle(preview).innerText(), title);
   assert.ok(await visible(preview.locator('img[src*="homepage"]')).count(), "uploaded photo is in the saved preview");
   await assertHomeGuardrails(previewHome, "guide desktop preview");
   await capture(page, "homepage-preview-desktop.png");
@@ -177,7 +190,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await page.waitForURL(url => url.searchParams.get("done") === "publish");
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "guide");
-  assert.equal(await visible(home.getByRole("heading", { level: 1 })).innerText(), title);
+  assert.equal(await savedTitle(home).innerText(), title);
   await assertHomeGuardrails(home, "published guide");
   const customerViewport = customer.viewportSize();
   try {
@@ -192,7 +205,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await visible(page.getByRole("radio", { name: /შეთავაზება პირველ რიგში/ })).check();
   await visible(page.getByRole("button", { name: "შენახვა და წინასწარი ნახვა" })).click();
   await page.waitForURL(url => url.pathname === adminPath + "/preview");
-  const offerTitle = await visible(preview.getByRole("heading", { level: 1 })).innerText();
+  const offerTitle = await savedOfferTitle(preview).innerText();
   assert.notEqual(offerTitle, title);
   await assertHomeGuardrails(previewHome, "offer preview");
   await visible(page.locator("summary").filter({ hasText: "გამოქვეყნების დაგეგმვა" })).click();
@@ -209,7 +222,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await page.waitForURL(url => url.searchParams.get("done") === "publish");
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "offer");
-  assert.equal(await visible(home.getByRole("heading", { level: 1 })).innerText(), offerTitle);
+  assert.equal(await savedOfferTitle(home).innerText(), offerTitle);
   await assertHomeGuardrails(home, "published offer");
 
   // Two administrators retain their own visible text; a stale save never overwrites the current draft.
