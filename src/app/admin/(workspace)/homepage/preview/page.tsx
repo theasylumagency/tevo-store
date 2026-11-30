@@ -6,7 +6,10 @@ import { catalogRole } from "@/lib/auth/admin";
 import { getCatalog } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { readEditor } from "@/lib/homepage/service";
-import { inWindow, localTime, presetNames } from "@/lib/homepage/model";
+import { inWindow, localTime } from "@/lib/homepage/model";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
+import theme from "@/presentations/asylum-lab/theme.module.css";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { HomeContent } from "@/components/homepage/HomeContent";
 import { releaseHomeAction } from "@/app/actions/homepage";
@@ -23,6 +26,9 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const mobile = sp.screen === "mobile";
   const at = typeof sp.at === "string" && Number.isFinite(localTime(sp.at)) ? sp.at : "";
   const doc = row.draft;
+  const presentation = getStorefrontPresentation();
+  const lab = presentation === "asylum-lab";
+  const { names: presetNames } = homePriorityCopy(presentation);
   const now = await requestTime();
   const previewAt = at ? localTime(at) : now;
   const activeCampaign = row.schedule && row.schedule.end && inWindow(row.schedule.start, row.schedule.end, now);
@@ -34,7 +40,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   return <div className="space-y-5">
     <Link href="/admin/homepage" className="text-sm text-accent underline">რედაქტირებაზე დაბრუნება</Link>
     <header><h1 className="text-2xl font-bold">წინასწარი ნახვა</h1><p className="mt-1 text-ink-2">{presetNames[doc.preset]} · მონახაზი {row.revision}</p>
-      <p className="mt-1 text-sm text-ink-2">ვიზიტორებისთვის მონახაზი გამოჩნდება გამოქვეყნების შემდეგ. ფასები და ხელმისაწვდომობა შემოწმების მომენტს შეესაბამება.</p></header>
+      <p className="mt-1 text-sm text-ink-2">ვიზიტორებისთვის მონახაზი გამოჩნდება გამოქვეყნების შემდეგ. ფასები და ხელმისაწვდომობა შემოწმების მომენტს შეესაბამება.</p>{lab && <p className="mt-1 text-sm text-ink-2">ნაჩვენებია მთავარი გვერდის შინაარსი საერთო ბრენდის ჩარჩოს გარეშე. ჰედერი და ფუტერი ოპერატიული რეჟიმის შეცვლისას უცვლელია.</p>}</header>
     {typeof sp.error === "string" && <p role="alert" className="rounded-card border border-warn/40 bg-warn-soft p-3 text-sm text-warn">{sp.error}</p>}
     <section className="space-y-3 rounded-card border border-line bg-surface p-4">
       <h2 className="font-semibold">გამოქვეყნების შეჯამება</h2>
@@ -69,7 +75,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
     </form></div>
     <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
-      <div data-storefront-theme="" data-testid="homepage-preview" className="mx-auto bg-bg p-4 text-ink"
+      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme : "p-4")}
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
         <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>
