@@ -2,6 +2,7 @@
  * information, session or user identifier. Every value is an aggregate count. */
 export const DECISION_EVENTS = [
   "dictation_requested", "dictation_ready", "dictation_denied", "dictation_unavailable", "dictation_failed",
+  "dictation_retried", "dictation_auto_finish", "dictation_manual_finish",
   "search_results", "search_no_results", "search_filtered_empty", "search_corrected",
   "search_reformulated", "search_suggestion_product", "search_suggestion_category", "catalog_filtered_empty",
   "product_view", "product_stock_unknown", "product_price_unknown", "product_out_of_stock",

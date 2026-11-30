@@ -21,6 +21,10 @@ export function screenProducts() {
   return [...new Set(Array.from(document.querySelectorAll<HTMLElement>("main [data-search-product]"))
     .filter(el => el.getClientRects().length).map(el => el.dataset.searchProduct!))].slice(0, 250);
 }
+export function onVoiceResults() {
+  return Boolean(attempt?.dictated && location.pathname === "/search"
+    && new URLSearchParams(location.search).get("q") === attempt.query);
+}
 export function searchOutcome(value: SearchOutcome, detail = "") {
   const previous = attempt;
   if (previous?.recorded && analyticsAllowed()) {

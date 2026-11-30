@@ -1,7 +1,7 @@
 import { DECISION_TASKS, getDecisionTask } from "../decisions/tasks";
 import type { CatalogSearchIndex } from "./search";
 
-export const SEARCH_VERSION = "ka-2";
+export const SEARCH_VERSION = "ka-3";
 export const MAX_QUERY = 240;
 export const intents = [...DECISION_TASKS.map(t => t.id), "thick", "thin", "plough", "compare"] as const;
 export const isIntent = (value: unknown): value is string => typeof value === "string" && intents.includes(value);

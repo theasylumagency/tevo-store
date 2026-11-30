@@ -56,7 +56,6 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
   const [open, setOpen] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [resolving, setResolving] = useState(false);
-  const dictated = useRef("");
   const resolvingRequest = useRef<AbortController | null>(null);
   const cancelIntent = () => { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); };
   const voiceState = useCallback((busy: boolean) => {
@@ -110,15 +109,18 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     else if (initialQuery.trim() && query !== initialQuery.trim()) void reportDecisionEvent("search_reformulated");
   }
 
-  async function showResults() {
-    if (!query || voiceBusy || resolvingRequest.current) return;
-    const started = performance.now();
+  async function showResults(voice?: { phrase: string; started: number }) {
+    const query = voice?.phrase ?? value.trim();
+    if (!query || (!voice && voiceBusy) || resolvingRequest.current) return;
+    const started = voice?.started ?? performance.now();
+    const exact = !voice && initialExact && query === initialQuery.trim();
+    const submitted = voice ? searchCatalog(index, query, { limit: 5 }) : result;
     const context = screenProducts();
     const params = new URLSearchParams({ q: query });
     if (exact) params.set("exact", "1");
-    let meaning = result.intent;
+    let meaning = submitted.intent;
     let modelMiss: ModelMiss | undefined;
-    if (!exact && !meaning && !result.total && canAskModel(query)) {
+    if (!exact && !meaning && !submitted.total && canAskModel(query)) {
       modelMiss = "empty/unavailable";
       const controller = new AbortController();
       resolvingRequest.current = controller; setResolving(true);
@@ -135,7 +137,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
       resolvingRequest.current = null; setResolving(false);
     }
     if (meaning === "compare" && context.length) params.set("scope", context.join(","));
-    beginSearch(query, dictated.current, context, started, true, modelMiss);
+    beginSearch(query, voice?.phrase ?? "", context, started, true, modelMiss);
     const href = "/search?" + params;
     if (location.pathname + location.search === href) window.dispatchEvent(new Event("repeat-search"));
     else router.push(href);
@@ -146,7 +148,7 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
     setOpen(false); setActive(-1);
     if (item.kind === "all") { void showResults(); return; }
     if (query) {
-      beginSearch(query, dictated.current, screenProducts());
+      beginSearch(query, "", screenProducts());
       recordResults(query, "suggestion", result.total, result.products.map(p => p.item.id));
       searchOutcome(item.kind === "product" ? "opened" : "category", item.item?.id ?? "");
     }
@@ -200,15 +202,15 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
           autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}
           readOnly={voiceBusy} placeholder={text.searchPlaceholder} value={value}
           onFocus={() => setOpen(true)} onKeyDown={keyDown}
-          onChange={(event) => { cancelIntent(); if (!event.target.value) dictated.current = ""; setValue(event.target.value); setActive(-1); setOpen(true); }}
+          onChange={(event) => { cancelIntent(); setValue(event.target.value); setActive(-1); setOpen(true); }}
           className={`${fieldClass} [&::-webkit-search-cancel-button]:appearance-none`}
           data-testid="header-search"
         />
         {value && !voiceBusy && <button type="button" aria-label={text.clearSearch} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:text-ink"
-          onClick={() => { cancelIntent(); dictated.current = ""; setValue(""); setActive(-1); setOpen(true); inputRef.current?.focus(); }}><CloseIcon size={18} /></button>}
-        <VoiceSearch onBusy={voiceState} onText={phrase => {
-          cancelIntent(); dictated.current = phrase; setValue(phrase); setActive(-1);
-          inputRef.current?.focus(); setOpen(false);
+          onClick={() => { cancelIntent(); setValue(""); setActive(-1); setOpen(true); inputRef.current?.focus(); }}><CloseIcon size={18} /></button>}
+        <VoiceSearch onBusy={voiceState} onText={(phrase, started) => {
+          setValue(phrase); setActive(-1); setOpen(false);
+          void showResults({ phrase, started });
         }} />
         <button type="submit" disabled={voiceBusy || resolving} aria-busy={resolving} className="mr-1 flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/90">{resolving ? "ვეძებთ…" : text.search}</button>
       </div>

@@ -24,6 +24,8 @@ const groups: { title: string; description: string; metrics: Metric[] }[] = [
     metrics: [
       ["dictation_requested", "მიკროფონზე დაჭერა"], ["dictation_ready", "ტექსტი მზადაა"],
       ["dictation_denied", "მიკროფონზე წვდომა არ მიეცა"], ["dictation_unavailable", "ჩაწერა მიუწვდომელია"],
+      ["dictation_retried", "ხელახლა ჩაწერა შეცდომის ან ხმოვანი შედეგის შემდეგ"],
+      ["dictation_auto_finish", "პაუზის შემდეგ დასრულება"], ["dictation_manual_finish", "ხელით დასრულება"],
       ["dictation_failed", "ტრანსკრიფცია ვერ დასრულდა"],
     ] },
   { title: "ძიება და ფილტრები", description: "რამდენად ხშირად აჩვენა ძიებამ შედეგი და სად გახდა აუცილებელი არჩევანის შეცვლა.",

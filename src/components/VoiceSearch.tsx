@@ -1,34 +1,41 @@
 "use client";
 
 import { reportDecisionEvent } from "@/lib/analytics/client";
-import { useEffect, useRef, useState } from "react";
+import { onVoiceResults } from "@/lib/analytics/search-client";
+import { openVoiceMeter, watchVoicePause } from "./voice-pause";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Stage = "idle" | "permission" | "listening" | "transcribing";
 const labels: Record<Stage,string> = { idle: "ხმით ძებნა", permission: "მიკროფონი…", listening: "დასრულება", transcribing: "გადაგვაქვს…" };
-export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void; onBusy: (busy: boolean) => void }) {
+export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [notice, setNotice] = useState("");
   const active = useRef<AbortController | null>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
+  const finish = useRef<(() => void) | null>(null);
   const stopTracks = useRef<() => void>(() => {});
 
+  const cancel = useCallback(() => {
+    active.current?.abort();
+    stopTracks.current();
+    stopTracks.current = () => {};
+    finish.current = null;
+    active.current = null;
+    setStage("idle");
+    setNotice("");
+    onBusy(false);
+  }, [onBusy]);
+
   useEffect(() => {
-    function cancel() {
-      active.current?.abort();
-      stopTracks.current();
-      active.current = null;
-      setStage("idle");
-      setNotice("");
-      onBusy(false);
-    }
     const visibility = () => { if (document.hidden) cancel(); };
     document.addEventListener("visibilitychange", visibility);
     return () => { document.removeEventListener("visibilitychange", visibility); cancel(); };
-  }, [onBusy]);
+  }, [cancel]);
 
   async function toggle() {
-    if (recorder.current?.state === "recording") { recorder.current.stop(); return; }
+    if (finish.current) { finish.current(); return; }
     if (active.current) return;
+    const started = performance.now();
+    if (notice || onVoiceResults()) void reportDecisionEvent("dictation_retried");
     void reportDecisionEvent("dictation_requested");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       void reportDecisionEvent("dictation_unavailable");
@@ -39,43 +46,75 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void
     const release = () => {
       if (active.current !== controller) return;
       active.current = null;
-      recorder.current = null;
+      stopTracks.current = () => {};
+      finish.current = null;
       setStage("idle");
       onBusy(false);
     };
     setNotice(""); setStage("permission"); onBusy(true);
+    const context = openVoiceMeter();
+    let stream: MediaStream | undefined;
+    let meter: ReturnType<typeof watchVoicePause> | undefined;
+    let timer: number | undefined;
+    let closed = false;
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      window.clearTimeout(timer);
+      meter?.close();
+      if (context) void context.close().catch(() => {});
+      stream?.getTracks().forEach(track => track.stop());
+    };
+    stopTracks.current = cleanup;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      const close = () => stream.getTracks().forEach(track => track.stop());
-      if (controller.signal.aborted) { close(); return; }
-      stopTracks.current = close;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (controller.signal.aborted) { stream.getTracks().forEach(track => track.stop()); return; }
       const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find(type => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) { close(); throw new Error("format"); }
+      if (!mimeType) throw new Error("format");
       const instance = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
-      recorder.current = instance;
       const chunks: Blob[] = [];
       instance.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       instance.start();
       setStage("listening");
-      const timer = window.setTimeout(() => { if (instance.state === "recording") instance.stop(); }, 18000);
-      const cleanup = () => { window.clearTimeout(timer); close(); };
-      stopTracks.current = cleanup;
+      let silent = false;
+      const stop = (reason: "pause" | "manual" | "limit") => {
+        if (instance.state !== "recording" || controller.signal.aborted) return;
+        silent = meter?.isSilent() ?? false;
+        if (reason === "manual") void reportDecisionEvent("dictation_manual_finish");
+        if (reason === "pause") void reportDecisionEvent("dictation_auto_finish");
+        finish.current = null;
+        instance.stop();
+      };
+      finish.current = () => stop("manual");
+      if (context) {
+        try { meter = watchVoicePause(context, stream, () => stop("pause")); }
+        catch { /* Keep manual finish and the time limit if metering is unsupported. */ }
+      }
+      timer = window.setTimeout(() => stop("limit"), 18000);
       instance.onerror = () => {
+        if (controller.signal.aborted) return;
         void reportDecisionEvent("dictation_unavailable");
         cleanup(); controller.abort(); release(); setNotice("ჩაწერა შეწყდა. სცადე ისევ ან აკრიფე ტექსტი.");
       };
       instance.onstop = async () => {
         cleanup();
         if (controller.signal.aborted) return;
+        if (silent || !chunks.length) {
+          void reportDecisionEvent("dictation_failed");
+          setNotice("ხმა ვერ გავიგეთ. სცადე ხელახლა ან აკრიფე ტექსტი.");
+          release();
+          return;
+        }
         setStage("transcribing");
         try {
           const response = await fetch("/api/storefront/transcribe", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
             signal: controller.signal, body: new Blob(chunks, { type: mimeType }) });
           if (!response.ok) throw new Error("transcription");
           const { text } = await response.json();
-          if (!controller.signal.aborted && typeof text === "string" && text) {
+          if (typeof text !== "string" || !text.trim()) throw new Error("empty");
+          if (!controller.signal.aborted) {
             void reportDecisionEvent("dictation_ready");
-            release(); onText(text); setNotice("");
+            release(); setNotice(""); onText(text.trim(), started);
           }
         } catch {
           if (!controller.signal.aborted) {
@@ -101,13 +140,14 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string) => void
   return <>
     <button type="button" onClick={() => void toggle()} aria-pressed={stage === "listening"}
       disabled={stage === "permission" || stage === "transcribing"} data-testid="voice-search"
-      className="mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent-soft px-2 text-sm font-semibold text-ink aria-pressed:bg-ink aria-pressed:text-white">
+      className="mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-sm font-semibold text-accent-ink aria-pressed:bg-ink aria-pressed:text-white lg:bg-accent-soft lg:text-ink">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/>
       </svg>{labels[stage]}
     </button>
-    <span role="status" className={stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
-      {stage === "listening" ? "გისმენ… როცა მორჩები, დააჭირე დასრულებას." : notice}
+    <span className={stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
+      <span role="status">{stage === "listening" ? "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება." : notice}</span>
+      {stage === "listening" && <button type="button" onClick={cancel} className="min-h-11 px-2 font-semibold underline">გაუქმება</button>}
     </span>
   </>;
 }
