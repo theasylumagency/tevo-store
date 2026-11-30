@@ -1,21 +1,19 @@
 .intro { container-type: inline-size; min-width: 0; margin-bottom: 1.5rem; }
 .hero {
-  --ink: #f5f6ef; --ink-2: #c3c7b9; --surface: #22261b; --line: #69705c;
-  --accent: #d5f84b; --accent-ink: #151812;
-  background: #151812; color: var(--ink);
+  background: var(--bg); color: var(--ink);
   display: grid; gap: 1rem; min-width: 0;
   padding: clamp(1.25rem, 4cqi, 3.25rem);
-  border-inline-start: 5px solid #d5f84b;
+  border-inline-start: 5px solid var(--lab-orange);
 }
 .eyebrow {
   display: flex; align-items: center; gap: .65rem; flex-wrap: wrap;
-  font-size: .75rem; font-weight: 700; color: #d5f84b; letter-spacing: .035em;
+  font-size: .75rem; font-weight: 700; color: var(--lab-orange); letter-spacing: .035em;
 }
-.eyebrow::before { content: ""; width: 1.25rem; height: 1px; background: #d5f84b; flex: none; }
+.eyebrow::before { content: ""; width: 1.25rem; height: 1px; background: var(--lab-orange); flex: none; }
 .hero h1 { font-size: clamp(1.9rem, 5.2cqi, 4.1rem); font-weight: 760; line-height: 1.22; overflow-wrap: anywhere; }
 .hero p { max-width: 62ch; overflow-wrap: anywhere; }
-.count { color: #f5f6ef; font-variant-numeric: tabular-nums; font-size: .9rem; }
-.count strong { color: #d5f84b; font-size: 1.5rem; margin-inline-end: .35rem; }
+.count { color: var(--ink); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.count strong { color: var(--lab-orange); font-size: 1.5rem; margin-inline-end: .35rem; }
 .typeNav { margin-top: 1rem; display: grid; gap: .65rem; }
 .typeLabel { color: var(--ink-2); font-size: .8rem; font-weight: 650; }
 .typeGrid { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
