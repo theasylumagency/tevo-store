@@ -9,9 +9,8 @@ async function capture(page, filename) {
   await mkdir(process.env.HOMEPAGE_QA_DIR, { recursive: true });
   await page.screenshot({ path: path.join(process.env.HOMEPAGE_QA_DIR, filename), fullPage: true });
 }
-async function assertHomeGuardrails(home, context) {
+async function assertHomeGuardrails(home, context, presentation = process.env.STOREFRONT_PRESENTATION ?? "standard") {
   await home.waitFor({ state: "visible" });
-  const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
   assert.equal(await home.getAttribute("data-home-presentation"), presentation,
     `${context}: presentation matches the build selection`);
   assert.equal(await home.getAttribute("data-home-renderer"), presentation, `${context}: independent renderer selected`);
@@ -62,6 +61,12 @@ export async function testHomepage({ page, customer, editor, base }) {
     await customer.setViewportSize(initialViewport ?? { width: 1280, height: 720 });
   }
 
+  const activePresentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
+  const otherPresentation = activePresentation === "standard" ? "asylum-lab" : "standard";
+  await customer.goto(base + "/?presentation=" + otherPresentation);
+  await assertHomeGuardrails(home, "public query cannot override presentation");
+  await editor.goto(base + adminPath + "/preview?presentation=" + otherPresentation);
+  await editor.waitForURL(url => url.pathname === "/admin/catalog");
   await editor.goto(base + adminPath);
   await editor.waitForURL(url => url.pathname === "/admin/catalog");
   // Back before the debounce runs must preserve text even after the old route is reloaded.
@@ -128,6 +133,25 @@ export async function testHomepage({ page, customer, editor, base }) {
   await assertHomeGuardrails(previewHome, "guide mobile preview");
   const mobilePreviewMetrics = await homePresentationMetrics(previewHome);
   await capture(page, "homepage-preview-mobile.png");
+  await visible(page.getByTestId("preview-presentation-" + otherPresentation)).click();
+  await page.waitForURL(url => url.searchParams.get("presentation") === otherPresentation && url.searchParams.get("screen") === "mobile");
+  await visible(preview.locator('[data-home-renderer="' + otherPresentation + '"]')).waitFor();
+  await assertHomeGuardrails(previewHome, "alternate mobile preview", otherPresentation);
+  assert.equal(await visible(preview.getByRole("heading", { level: 1 })).innerText(), title);
+  await visible(page.getByTestId("presentation-comparison-note")).waitFor();
+  assert.equal(await page.getByRole("button", { name: "ახლავე გამოქვეყნება" }).filter({visible:true}).count(), 0);
+  await visible(page.getByRole("link", { name: "დესკტოპი", exact: true })).click();
+  await page.waitForURL(url => url.searchParams.get("presentation") === otherPresentation && url.searchParams.get("screen") === "desktop");
+  await assertHomeGuardrails(previewHome, "alternate desktop preview", otherPresentation);
+  await capture(page, "homepage-comparison-desktop.png");
+  await customer.reload();
+  await assertHomeGuardrails(home, "admin comparison does not change public storefront");
+  await visible(page.getByTestId("preview-presentation-" + activePresentation)).click();
+  await page.waitForURL(url => url.searchParams.get("presentation") === activePresentation);
+  await visible(preview.locator('[data-home-renderer="' + activePresentation + '"]')).waitFor();
+  await visible(page.getByRole("link", { name: "მობილური", exact: true })).click();
+  await page.waitForURL(url => url.searchParams.get("screen") === "mobile");
+  await assertHomeGuardrails(previewHome, "return to active preview");
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   assert.ok(!(await home.innerText()).includes(title));
