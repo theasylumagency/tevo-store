@@ -1,5 +1,5 @@
 # Rodo / standard store — production image (Next.js standalone output).
-# Store identity, public URL and review mode (deploy/site.env) are baked into prerendered pages,
+# Store identity, presentation, public URL and review mode (deploy/site.env) are baked into prerendered pages,
 # so they are build arguments and become the image's runtime env as well.
 # Normally built by GitHub Actions and pulled from ghcr.io; deploy/update.sh can also build on the server.
 
@@ -13,7 +13,8 @@ WORKDIR /app
 ARG STORE_ID=standard
 ARG PUBLIC_BASE_URL=http://localhost:3000
 ARG REVIEW_MODE=0
-ENV STORE_ID=$STORE_ID PUBLIC_BASE_URL=$PUBLIC_BASE_URL REVIEW_MODE=$REVIEW_MODE \
+ARG STOREFRONT_PRESENTATION=standard
+ENV STORE_ID=$STORE_ID PUBLIC_BASE_URL=$PUBLIC_BASE_URL REVIEW_MODE=$REVIEW_MODE STOREFRONT_PRESENTATION=$STOREFRONT_PRESENTATION \
     NEXT_TELEMETRY_DISABLED=1 DATABASE_URL=pglite:memory
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -24,10 +25,11 @@ WORKDIR /app
 ARG STORE_ID=standard
 ARG PUBLIC_BASE_URL=http://localhost:3000
 ARG REVIEW_MODE=0
+ARG STOREFRONT_PRESENTATION=standard
 ARG BUILD_SHA=dev
 # the same identity the pages were prerendered with — not overridable from .env.production by accident
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 BUILD_SHA=$BUILD_SHA \
-    STORE_ID=$STORE_ID PUBLIC_BASE_URL=$PUBLIC_BASE_URL REVIEW_MODE=$REVIEW_MODE
+    STORE_ID=$STORE_ID PUBLIC_BASE_URL=$PUBLIC_BASE_URL REVIEW_MODE=$REVIEW_MODE STOREFRONT_PRESENTATION=$STOREFRONT_PRESENTATION
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
