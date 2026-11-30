@@ -49,8 +49,11 @@ async function homePresentationMetrics(home) {
 /** The presentation is a deployment concern, not a design-selection admin feature. */
 async function testPublicCatalogDesign({ customer, base }) {
   const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
-  const shopper = await customer.context().newPage();
+  const browser = customer.context().browser();
+  assert.ok(browser, "browser is available for the independent catalog test");
+  const context = await browser.newContext();
   try {
+    const shopper = await context.newPage();
     await shopper.goto(base + "/search");
     const categoryLink = visible(shopper.locator('section[aria-labelledby="search-directory-title"] a[href^="/catalog/"]'));
     await categoryLink.waitFor();
@@ -80,7 +83,7 @@ async function testPublicCatalogDesign({ customer, base }) {
     await capture(shopper, "catalog-type-public-mobile.png");
     console.log("Public category/type presentation, navigation and mobile width verified.");
   } finally {
-    await shopper.close();
+    await context.close();
   }
 }
 
