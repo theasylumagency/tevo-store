@@ -1,13 +1,13 @@
 "use client";
 
 import { analyticsAllowed } from "./client";
-import { scrubPhrase, searchOrigin, type SearchOutcome } from "./search-sample";
+import { scrubPhrase, searchOrigin, type SearchOutcome, type ModelMiss } from "./search-sample";
 import { SEARCH_VERSION } from "../catalog/search-intent";
 
 const endpoint = "/api/storefront/search-samples";
 interface Attempt {
   id: string; query: string; dictated: string; context: string[]; origin: ReturnType<typeof searchOrigin>;
-  started: number; recorded?: Promise<boolean>;
+  started: number; modelMiss?: ModelMiss; recorded?: Promise<boolean>;
 }
 let attempt: Attempt | undefined;
 
@@ -28,11 +28,11 @@ export function searchOutcome(value: SearchOutcome, detail = "") {
       outcome: value, detail: scrubPhrase(detail) }));
   }
 }
-export function beginSearch(query: string, dictated: string, context: string[], started = performance.now(), submitted = true) {
+export function beginSearch(query: string, dictated: string, context: string[], started = performance.now(), submitted = true, modelMiss?: ModelMiss) {
   if (!analyticsAllowed() || !crypto.randomUUID) { attempt = undefined; return; }
   if (submitted && location.pathname === "/search" && attempt?.query !== query) searchOutcome("reformulated", query);
   attempt = { id: crypto.randomUUID(), query, dictated, context: context.slice(0, 250),
-    origin: searchOrigin(location.pathname), started };
+    origin: searchOrigin(location.pathname), modelMiss, started };
 }
 export function recordResults(query: string, method: string, count: number, shown: string[]) {
   if (!analyticsAllowed()) { attempt = undefined; return; }
@@ -41,6 +41,6 @@ export function recordResults(query: string, method: string, count: number, show
   const a = attempt;
   a.recorded = post({ action: "record", id: a.id, version: SEARCH_VERSION, source: a.dictated ? "voice" : "text",
     phrase: scrubPhrase(query), dictated: a.dictated && a.dictated !== query ? scrubPhrase(a.dictated) : "",
-    method, count, shown: shown.slice(0, 12), origin: a.origin, context: a.context,
+    method: method === "empty" && a.modelMiss ? a.modelMiss : method, count, shown: shown.slice(0, 12), origin: a.origin, context: a.context,
     elapsed: Math.min(60000, Math.max(0, Math.round(performance.now() - a.started))) });
 }

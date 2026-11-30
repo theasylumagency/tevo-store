@@ -46,6 +46,7 @@ export interface SearchMatch {
 export interface CatalogSearchResult {
   query: string;
   intent?: string;
+  namedType?: { type: SearchTaxon; brand?: { label: string; href: string } };
   products: SearchMatch[];
   total: number;
   /** A real word correction, never a silently changed model or number. */
@@ -272,6 +273,61 @@ function taxonResults(taxa: SearchTaxon[], matches: SearchMatch[], key: "typeId"
   }).sort((a, b) => b.score - a.score).slice(0, 4).map(({ taxon }) => taxon);
 }
 
+const shoppingWords = new Set(["გამარჯობა", "მინდა", "მჭირდება", "ვეძებ", "გაქვთ", "ხომ"]);
+const namingWords = new Set(["მე", "მგონი", "მგონია", "ალბათ", "თითქოს", "დარწმუნებული", "არ", "ვარ", "ზუსტად",
+  "მახსოვს", "სახელი", "ბრენდი", "ფირმა", "ჰქვია", "ქვია", "ერქვა", "ჰქვიათ", "ეძახიან", "ჰგავს"]);
+
+// Compare names only among brands that sell this type. A near tie is ambiguous.
+function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name: string) {
+  const available = new Set(products.map(item => item.brandId));
+  const typed = translit(fold(name));
+  const candidates: { brand: CatalogSearchIndex["brands"][number]; score: number }[] = [];
+  for (const brand of index.brands) {
+    if (!available.has(brand.id)) continue;
+    let score = 0;
+    for (const alias of [brand.name, brand.nameKa]) {
+      if (!alias) continue;
+      const actual = translit(fold(alias));
+      if (actual === typed) { score = 1; break; }
+      if (typed.length < 5 || actual.length < 5) continue;
+      const length = Math.max(typed.length, actual.length);
+      const edits = distance(typed, actual, 3);
+      if (edits > 2 && !(edits === 3 && typed.slice(0, 4) === actual.slice(0, 4))) continue;
+      score = Math.max(score, 1 - edits / length);
+    }
+    if (score >= 0.62) candidates.push({ brand, score });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  if (!candidates.length || (candidates[1] && candidates[0].score - candidates[1].score < 0.15)) return;
+  return candidates[0].brand;
+}
+
+function namedTypeSearch(index: CatalogSearchIndex, tokens: Term[]): CatalogSearchResult["namedType"] {
+  if (tokens.some(t => t.numeric)) return;
+  const raw = tokens.map(t => t.raw.toLowerCase());
+  const said = raw.join(" ");
+  if (/არ (მინდა|მჭირდება|ვეძებ|მგონია|ჰ?ქვია|ერქვა)|მაქვს|ნაცვლად|გარდა/.test(said)) return;
+  const uncertain = /მგონი|ალბათ|ქვია|ერქვა|მახსოვს|ეძახიან|დარწმუნებული/.test(said);
+  // Keep unknown words and technical qualifiers. Only a single possible name can be relaxed.
+  const meaningful = raw.filter(t => !shoppingWords.has(t) && !(uncertain && namingWords.has(t)));
+  if (meaningful.length < 2) return;
+  for (const type of index.types) {
+    for (const alias of [type.label, ...(type.aliases ?? [])]) {
+      const label = alias.toLowerCase();
+      const forms = [label];
+      if (label.endsWith("ი")) forms.push(label.slice(0, -1) + "ს");
+      const matchesType = (terms: string[]) => forms.includes(terms.join(" "));
+      const name = matchesType(meaningful.slice(0, -1)) ? meaningful.at(-1) :
+        matchesType(meaningful.slice(1)) ? meaningful[0] : undefined;
+      if (!name || name.length < 3) continue;
+      const items = index.products.filter(item => item.typeId === type.id);
+      const brand = likelyBrand(index, items, name);
+      if (!brand && !uncertain) continue;
+      return { type, ...(brand ? { brand: { label: brand.name, href: type.href + "?" + new URLSearchParams({ brand: brand.id }) } } : {}) };
+    }
+  }
+}
+
 /** Same deterministic matching for server result pages and client suggestions. */
 export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean; meaning?: string; scope?: string[] } = {}): CatalogSearchResult {
   const query = input.trim();
@@ -283,13 +339,14 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
   let effective = tokens;
   // Common purchase questions still use the catalog index, including protected model codes.
   if (!matches.length && !options.exact && tokens.length <= 12) {
-    const stripped = tokens.filter(token => !["გამარჯობა", "მინდა", "მჭირდება", "ვეძებ", "გაქვთ", "ხომ"].includes(token.raw.toLowerCase()));
+    const stripped = tokens.filter(token => !shoppingWords.has(token.raw.toLowerCase()));
     if (stripped.length && stripped.length < tokens.length) {
       matches = rank(prepared.products, stripped);
       if (matches.length) effective = stripped;
     }
   }
-  if (!matches.length && !options.exact && tokens.length <= 12 && !knownIntent(query)) {
+  const local = options.exact ? undefined : knownIntent(query);
+  if (!matches.length && !options.exact && tokens.length <= 12 && !local) {
     const choices = tokens.map((token) => corrections(token, prepared));
     const changed = choices.filter((choice) => choice.length).length;
     if (changed > 0 && changed <= 2) {
@@ -311,7 +368,13 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
       }
     }
   }
-  const local = options.exact ? undefined : knownIntent(query);
+  if (!matches.length && !options.exact && !local) {
+    const named = namedTypeSearch(index, tokens);
+    if (named) {
+      result.namedType = named;
+      matches = index.products.filter(p => p.typeId === named.type.id).map(item => ({ item, score: 0, match: "intent" }));
+    }
+  }
   const facetRequest = (local === "thick" || local === "thin") && !matches.some(m =>
     identifier(query) === identifier(m.item.name) || m.item.model && identifier(query) === identifier(m.item.model));
   if ((!matches.length || facetRequest) && !options.exact) {

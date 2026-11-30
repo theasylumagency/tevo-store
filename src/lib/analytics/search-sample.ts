@@ -1,3 +1,9 @@
+export const modelMisses = ["empty/unknown", "empty/unavailable", "empty/skipped"] as const;
+export type ModelMiss = typeof modelMisses[number];
+export function isModelMiss(value: unknown): value is ModelMiss {
+  return modelMisses.some(reason => reason === value);
+}
+
 export const searchOrigins = ["home", "catalog", "search", "product", "compare", "task", "other"] as const;
 export const searchOutcomes = ["opened", "category", "reformulated", "yes", "partly", "no"] as const;
 export type SearchOutcome = typeof searchOutcomes[number];

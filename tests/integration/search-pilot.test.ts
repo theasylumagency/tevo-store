@@ -25,5 +25,5 @@ test("search samples respect privacy signals, deduplicate retries and link corre
   assert.equal((await transcribe(request("not audio"))).status,415);
   delete process.env.RODO_OPENAI_API_KEY;
   assert.equal((await transcribe(request("audio",{"content-type":"audio/webm"}))).status,503);
-  assert.deepEqual(await (await interpret(request("რაღაც ბუნდოვანი"))).json(),{meaning:null});
+  assert.deepEqual(await (await interpret(request("რაღაც ბუნდოვანი"))).json(),{meaning:null,reason:"empty/skipped"});
 });

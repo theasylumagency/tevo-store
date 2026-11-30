@@ -4,15 +4,15 @@ import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
 import { intents, SEARCH_VERSION } from "@/lib/catalog/search-intent";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
-import { scrubPhrase, searchOrigins, searchOutcomes } from "@/lib/analytics/search-sample";
+import { modelMisses, scrubPhrase, searchOrigins, searchOutcomes } from "@/lib/analytics/search-sample";
 
 const id = z.uuid();
 const sku = z.string().regex(/^at-\d{1,12}$/);
 const items = z.array(sku).max(12);
 const phrase = z.string().max(240).transform(scrubPhrase);
-const record = z.object({ action: z.literal("record"), id, version: z.literal(SEARCH_VERSION),
+const record = z.object({ action: z.literal("record"), id, version: z.enum(["ka-1", SEARCH_VERSION]),
   source: z.enum(["text", "voice"]), origin: z.enum(searchOrigins), phrase, dictated: phrase, context: z.array(sku).max(250), shown: items,
-  method: z.string().max(60).refine(s => ["direct", "corrected", "empty", "suggestion", ...intents, ...intents.map(x=>"model/"+x)].includes(s)),
+  method: z.string().max(60).refine(s => ["direct", "named-type", "corrected", "empty", "suggestion", ...modelMisses, ...intents, ...intents.map(x=>"model/"+x)].includes(s)),
   count: z.int().min(0).max(100000), elapsed: z.int().min(0).max(60000) });
 const outcome = z.object({ action: z.literal("outcome"), id, outcome: z.enum(searchOutcomes), detail: phrase });
 export async function POST(req: Request) {
