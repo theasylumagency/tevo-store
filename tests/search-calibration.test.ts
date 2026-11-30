@@ -10,6 +10,34 @@ const catalog: Catalog = JSON.parse(readFileSync(new URL("../data/catalog.json",
 const index = createSearchIndex(catalog);
 const machines = index.products.filter(p => p.typeId === "MOTOBLOCK");
 const ids = (results: ReturnType<typeof searchCatalog>) => results.products.map(p => p.item.id).sort();
+test("shopping questions resolve repeated and inflected catalog types", () => {
+  const reported = "მოტობლოკი, მოტობლოკს ვეძებ და რას მირჩევთ?";
+  for (const [query, type] of [
+    [reported, "MOTOBLOCK"],
+    ["მოტობლოკს ვეძებ", "MOTOBLOCK"],
+    ["რას მირჩევთ, კულტივატორს ვეძებ?", "MOTOBLOCK"],
+    ["საბურავებს ვეძებ, რომელს მირჩევ?", "TIRE"],
+    ["წყლის ტუმბო, წყლის ტუმბოს ვეძებ", "WATER_PUMP"],
+  ]) {
+    const expected = index.products.filter(item => item.typeId === type).map(item => item.id).sort();
+    assert.ok(expected.length > 0);
+    const result = searchCatalog(index, query);
+    assert.deepEqual(ids(result), expected, query);
+    assert.equal(result.query, query);
+    assert.equal(result.correction, null);
+    assert.equal(result.types[0]?.id, type);
+    const preview = searchCatalog(index, query, {limit: 5});
+    assert.equal(preview.total, expected.length);
+    assert.deepEqual(preview.products, result.products.slice(0, 5));
+  }
+  assert.equal(searchCatalog(index, reported, {exact: true}).total, 0);
+  assert.deepEqual(ids(searchCatalog(index, "170F ვეძებ და რას მირჩევთ?")), ids(searchCatalog(index, "170F")));
+  for (const query of ["რას მირჩევთ?", "მოტობლოკს არ ვეძებ, რას მირჩევთ?",
+    "მოტობლოკს ვეძებ 99999 ლარამდე, რას მირჩევთ?", "მოტობლოკი ან საბურავი, რას მირჩევთ?"]) {
+    assert.equal(searchCatalog(index, query).total, 0, query);
+  }
+});
+
 test("pilot examples and held-back paraphrases resolve to published catalog records", () => {
   for (const q of ["სახნავი ტექნიკა მინდა", "აუ არ ვიცი რა მჭირდება ვიცი რომ ეზო მაქვს გადასახბნავი", "მიწის დამუშავება მინდა"]) {
     assert.deepEqual(ids(searchCatalog(index, q)), machines.map(p => p.id).sort(), q);
