@@ -10,7 +10,7 @@ const id = z.uuid();
 const sku = z.string().regex(/^at-\d{1,12}$/);
 const items = z.array(sku).max(12);
 const phrase = z.string().max(240).transform(scrubPhrase);
-const record = z.object({ action: z.literal("record"), id, version: z.enum(["ka-1", "ka-2", SEARCH_VERSION]),
+const record = z.object({ action: z.literal("record"), id, version: z.enum(["ka-1", "ka-2", "ka-3", SEARCH_VERSION]),
   source: z.enum(["text", "voice"]), origin: z.enum(searchOrigins), phrase, dictated: phrase, context: z.array(sku).max(250), shown: items,
   method: z.string().max(60).refine(s => ["direct", "named-type", "corrected", "empty", "suggestion", ...modelMisses, ...intents, ...intents.map(x=>"model/"+x)].includes(s)),
   count: z.int().min(0).max(100000), elapsed: z.int().min(0).max(60000) });

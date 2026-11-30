@@ -274,6 +274,31 @@ function taxonResults(taxa: SearchTaxon[], matches: SearchMatch[], key: "typeId"
 }
 
 const shoppingWords = new Set(["გამარჯობა", "მინდა", "მჭირდება", "ვეძებ", "გაქვთ", "ხომ"]);
+// Remove the whole request for advice. A standalone conjunction can join two different products.
+const adviceRequest = /(?:^| )(?:და )?(?:რას|რომელს|რომელ მოდელს) მირჩევ(?:დით|დი|თ)?(?= |$)/giu;
+
+function typeNameForms(alias: string): string[] {
+  const name = alias.toLowerCase();
+  if (name.endsWith("ი")) return [name, name.slice(0, -1) + "ს"];
+  if (/[აეოუ]$/u.test(name)) return [name, name + "ს"];
+  return [name];
+}
+
+function requestedType(types: SearchTaxon[], terms: Term[]) {
+  const phrase = terms.map(t => t.raw.toLowerCase()).join(" ") + " ";
+  return types.find(type => {
+    const names = [type.label, ...(type.aliases ?? [])].flatMap(typeNameForms).map(name => name + " ");
+    // Spoken restarts may name the same type twice, even using different cases or aliases.
+    let rest = phrase;
+    while (rest) {
+      const name = names.find(name => rest.startsWith(name));
+      if (!name) return false;
+      rest = rest.slice(name.length);
+    }
+    return true;
+  });
+}
+
 const namingWords = new Set(["მე", "მგონი", "მგონია", "ალბათ", "თითქოს", "დარწმუნებული", "არ", "ვარ", "ზუსტად",
   "მახსოვს", "სახელი", "ბრენდი", "ფირმა", "ჰქვია", "ქვია", "ერქვა", "ჰქვიათ", "ეძახიან", "ჰგავს"]);
 
@@ -313,9 +338,7 @@ function namedTypeSearch(index: CatalogSearchIndex, tokens: Term[]): CatalogSear
   if (meaningful.length < 2) return;
   for (const type of index.types) {
     for (const alias of [type.label, ...(type.aliases ?? [])]) {
-      const label = alias.toLowerCase();
-      const forms = [label];
-      if (label.endsWith("ი")) forms.push(label.slice(0, -1) + "ს");
+      const forms = typeNameForms(alias);
       const matchesType = (terms: string[]) => forms.includes(terms.join(" "));
       const name = matchesType(meaningful.slice(0, -1)) ? meaningful.at(-1) :
         matchesType(meaningful.slice(1)) ? meaningful[0] : undefined;
@@ -337,15 +360,21 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
   const prepared = prepare(index);
   let matches = tokens.length <= 12 ? rank(prepared.products, tokens) : [];
   let effective = tokens;
+  const local = options.exact ? undefined : knownIntent(query);
   // Common purchase questions still use the catalog index, including protected model codes.
   if (!matches.length && !options.exact && tokens.length <= 12) {
-    const stripped = tokens.filter(token => !shoppingWords.has(token.raw.toLowerCase()));
+    const spoken = tokens.map(t => t.raw).join(" ");
+    const request = local ? spoken : spoken.replace(adviceRequest, " ");
+    const remaining = request === spoken ? tokens : words(request).map(term);
+    const stripped = remaining.filter(token => !shoppingWords.has(token.raw.toLowerCase()));
     if (stripped.length && stripped.length < tokens.length) {
-      matches = rank(prepared.products, stripped);
-      if (matches.length) effective = stripped;
+      const type = local ? undefined : requestedType(index.types, stripped);
+      const terms = type ? words(type.label).map(term) : stripped;
+      const products = type ? prepared.products.filter(p => p.item.typeId === type.id) : prepared.products;
+      matches = rank(products, terms);
+      if (matches.length) effective = terms;
     }
   }
-  const local = options.exact ? undefined : knownIntent(query);
   if (!matches.length && !options.exact && tokens.length <= 12 && !local) {
     const choices = tokens.map((token) => corrections(token, prepared));
     const changed = choices.filter((choice) => choice.length).length;

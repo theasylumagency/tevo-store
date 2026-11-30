@@ -93,6 +93,10 @@ export async function testSearchPilot({ browser, base }) {
     const suggestion = visible(page.locator("main").getByRole("link", {name:"შესაძლოა Hiromiki იგულისხმე?"}));
     await suggestion.click();
     await page.waitForURL(u => u.pathname.endsWith("/motoblock") && u.searchParams.get("brand") === "hiromiki");
+    const shoppingQuestion = "მოტობლოკი, მოტობლოკს ვეძებ და რას მირჩევთ?";
+    await input.fill(shoppingQuestion); await input.press("Enter");
+    await page.waitForURL(u => u.searchParams.get("q") === shoppingQuestion);
+    await visible(page.locator("main [data-search-product]")).waitFor();
     assert.equal(aiCalls.length, 0);
   } finally { await page.close(); }
 }
