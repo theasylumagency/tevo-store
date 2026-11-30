@@ -10,8 +10,9 @@ import type { PanelView } from "@/lib/decisions/mega-panel";
 import ui from "@/components/storefront/foundation.module.css";
 import css from "./mega-panel.module.css";
 
-export function DecisionEntry({ tasks, brands, contact }: {
+export function DecisionEntry({ tasks, brands, contact, appearance = "standard" }: {
   contact: ContactPresentation;
+  appearance?: "standard" | "lab";
   tasks: {id:string;title:string}[];
   brands: {id:string;name:string}[];
 }) {
@@ -21,13 +22,15 @@ export function DecisionEntry({ tasks, brands, contact }: {
     void reportDecisionEvent(view==="work"?"mega_work":view==="equipment"?"mega_equipment":"mega_categories");
     const selected=getDecisionTask(task);if(selected)void reportDecisionEvent(selected.event);
   }
-  return <section className={css.homeEntry} aria-labelledby="decision-entry-title" data-testid="decision-entry">
-    <div><h2 id="decision-entry-title" className={ui.sectionTitle}>რა გჭირდება?</h2><p className={ui.lead}>დაიწყე იქიდან, რაც უკვე იცი.</p></div>
-    <div className={css.homeGrid} data-contact={!!(contact.phone||contact.email)}>
-      <div className={css.homeCard}>
+  const lab = appearance === "lab";
+  return <section className={css.homeEntry} aria-labelledby="decision-entry-title" data-testid="decision-entry" data-home-paths={lab ? "lab" : undefined}>
+    {lab ? <div><h2 id="decision-entry-title" className={ui.sectionTitle}>სხვა გზებიც არსებობს.</h2><p className={ui.lead}>შენი საქმე, შენი ტემპი.</p></div>
+      : <div><h2 id="decision-entry-title" className={ui.sectionTitle}>რა გჭირდება?</h2><p className={ui.lead}>დაიწყე იქიდან, რაც უკვე იცი.</p></div>}
+    <div className={css.homeGrid} data-contact={!!(contact.phone||contact.email)} data-lab-path-grid={lab ? "" : undefined}>
+      {!lab && <div className={css.homeCard}>
         <span className={css.homeIcon}><SearchIcon size={22}/></span><h3>მოდელი ვიცი</h3><p>მოძებნე მოდელი, ნაწილი ან კოდი.</p>
         <form action="/search" method="get" className={css.modelSearch}><input name="q" aria-label="მოდელი ან ნაწილის კოდი" placeholder="მოდელი ან კოდი" required maxLength={120} className={css.input}/><button aria-label="მოდელის ძიება" type="submit"><SearchIcon size={20}/></button></form>
-      </div>
+      </div>}
       <div className={css.homeCard}>
         <span className={css.homeIcon}><CategoryIcon category="AGRI_MACHINERY" size={22}/></span><h3>სამუშაო მაქვს</h3><p>ტექნიკა და შესაძლო დანადგარები შენი საქმისთვის.</p>
         <div className={css.homeChips}>{tasks.map(t=>panel?<button type="button" key={t.id} className={css.chip} onClick={e=>{e.currentTarget.focus();launch("work",t.id);}}>{t.title}</button>:<Link key={t.id} href={"/choose/"+t.id} className={css.chip}>{t.title}</Link>)}</div>
@@ -38,6 +41,7 @@ export function DecisionEntry({ tasks, brands, contact }: {
         <div className={css.homeChips}>{brands.map(b=><button key={b.id} type="button" disabled={!panel} className={css.chip} onClick={e=>{e.currentTarget.focus();launch("equipment",undefined,b.id);}}>{b.name}</button>)}</div>
         <button type="button" disabled={!panel} data-testid="home-equipment" className={css.homeAction} onClick={e=>{e.currentTarget.focus();launch("equipment");}}>ჩემი ტექნიკა<ChevronIcon size={16}/></button>
       </div>
+      {lab && <div className={css.homeCard}><span className={css.homeIcon} aria-hidden="true">↗</span><h3>აღმოჩენა</h3><p>სამუშაოს სხვადასხვა შესაძლებლობა და კითხვები, რომლებიც არჩევაში გამოგადგება.</p><Link href="/choose" className={css.homeAction}>გაეცანი გზებს<ChevronIcon size={16}/></Link></div>}
       {(contact.phone||contact.email)&&<div className={css.homeCard} data-testid="home-contact">
         <span className={css.homeIcon} aria-hidden="true">?</span><h3>რჩევა მჭირდება</h3><p>{contact.hours||"დაუკავშირდი მაღაზიას."}</p>
         {contact.phone&&<a href={contact.phone.href} className={css.homeAction}>{contact.phone.label}<ChevronIcon size={16}/></a>}
