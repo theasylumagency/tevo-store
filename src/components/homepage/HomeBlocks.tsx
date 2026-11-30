@@ -107,7 +107,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
               {primaryOffer && <CatalogLink />}
             </div>
           </div>
-          {photo && <HomeImage file={photo} options={doc.offer} available={available} priority={primaryOffer} previewScreen={previewScreen}/>}
+          {photo && <HomeImage file={photo} options={doc.offer} available={available} priority={offerIsPageHeading} previewScreen={previewScreen}/>}
         </section>{primaryOffer && afterPrimaryOffer}</Fragment>;
       }
       if (key === "seasonal" && !badges.seasonOpen) return null;
