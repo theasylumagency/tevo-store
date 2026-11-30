@@ -353,7 +353,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   const initialVersion = visible(page.getByTestId("home-history-entry").filter({ hasText: "საწყისი ვერსია" }));
   await initialVersion.getByRole("button", { name: "მონახაზში აღდგენა" }).click();
   await page.waitForURL(url => url.searchParams.get("done") === "restore");
-  assert.ok(await visible(page.getByRole("radio", { name: /კატალოგი პირველ რიგში/ })).isChecked());
+  assert.ok(await visible(page.getByRole("radio", { name: lab ? /კატალოგზე აქცენტი/ : /კატალოგი პირველ რიგში/ })).isChecked());
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "offer", "history restore stays private");
   await visible(page.getByRole("link", { name: "ცვლილებების ისტორია" })).click();
