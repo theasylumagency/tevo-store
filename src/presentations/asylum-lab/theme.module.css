@@ -1,0 +1,26 @@
+/* Lab presentation only. No global variables and no styling of the admin workspace. */
+.theme {
+  --bg: #efeee8;
+  --surface: #fff;
+  --ink: #181b16;
+  --ink-2: #4c5146;
+  --line: #c8cbc0;
+  --accent: #344b16;
+  --accent-ink: #fff;
+  --accent-soft: #e5ebd6;
+  --radius: 4px;
+  --store-radius: 4px;
+  --store-radius-lg: 6px;
+}
+.header { border-bottom: 2px solid var(--ink); }
+.header [data-store-wordmark] {
+  display: inline-flex; align-items: center; gap: .5rem; min-width: 0;
+}
+.header [data-store-wordmark]::before {
+  content: "↗" / ""; display: grid; flex: none; place-items: center;
+  width: 1.75rem; height: 1.75rem; background: #d5f84b; color: #151812;
+  font: 800 1.25rem/1 system-ui, sans-serif;
+}
+.header [data-store-wordmark] { overflow: hidden; }
+@media (max-width: 400px) { .header [data-store-wordmark]::before { display: none; } }
+.footer { border-top: 2px solid var(--ink); }

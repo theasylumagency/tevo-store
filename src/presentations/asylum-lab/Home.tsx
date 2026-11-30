@@ -4,12 +4,13 @@ import { HomeImage, HomeIntroActions, HomeDecisions, HomeSections } from "@/comp
 import foundation from "@/components/storefront/foundation.module.css";
 import shared from "@/components/homepage/home.module.css";
 import css from "./home.module.css";
+import theme from "./theme.module.css";
 
 /** Experiment 001: an editorial opening, not a different catalog or purchase policy. */
 export function AsylumHome({ model }: { model: HomePresentationModel }) {
   const { doc, available, introPhoto, primaryOffer, primaryGuide, previewScreen } = model;
   const decisions = <div className={css.decisionBand}><HomeDecisions model={model}/></div>;
-  return <div className={`${shared.home} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="asylum-lab" data-home-renderer="asylum-lab">
+  return <div className={`${shared.home} ${theme.theme} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="asylum-lab" data-home-renderer="asylum-lab">
     <div className={shared.stack}>
       <div className={css.opening}>
         <div className={css.masthead} data-testid="lab-masthead">

@@ -39,7 +39,7 @@ else
   if [ -z "$WEB" ]; then PROFILES="caddy"; fi
   umask 077
   cat > "$ENVF" <<ENV
-# store id, public address and review mode live in the repo: deploy/site.env
+# store id, presentation, public address and review mode live in the repo: deploy/site.env
 CATALOG_SOURCE=file
 CATALOG_PATH=catalog/catalog.json
 # caddy = built-in HTTPS (ports 80/443 were free); empty = an existing nginx proxies to 127.0.0.1:3000

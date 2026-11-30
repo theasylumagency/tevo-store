@@ -37,7 +37,6 @@ async function Editor({ searchParams }: PageProps<"/admin/homepage">) {
       {row.publishedAt && <p className="mt-1 text-xs text-ink-2">ძირითადი ვერსია გამოქვეყნდა {dateText(row.publishedAt)} · თბილისი</p>}</div>
       <nav aria-label="მთავარი გვერდის მართვა" className="flex flex-wrap gap-2">
         <Link prefetch={false} className={button} href={"/admin/homepage/preview?revision=" + row.revision}>შენახული ვერსიის ნახვა</Link>
-        <Link prefetch={false} className={button} href={"/admin/homepage/preview?presentation=asylum-lab&revision=" + row.revision}>Asylum Lab-ის ნახვა</Link>
         <Link prefetch={false} className={button} href="/admin/homepage/history">ცვლილებების ისტორია</Link>
       </nav></header>
     {typeof sp.error === "string" && <p role="alert" className="rounded-card border border-warn/40 bg-warn-soft p-3 text-sm text-warn">{sp.error}</p>}

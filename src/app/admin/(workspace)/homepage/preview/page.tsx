@@ -9,13 +9,11 @@ import { readEditor } from "@/lib/homepage/service";
 import { inWindow, localTime, presetNames } from "@/lib/homepage/model";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { HomeContent } from "@/components/homepage/HomeContent";
-import { getStorefrontPresentation, STOREFRONT_PRESENTATIONS, type StorefrontPresentation } from "@/config/presentation";
 import { releaseHomeAction } from "@/app/actions/homepage";
 import { button, field, primary } from "../../catalog/styles";
 
 export const metadata = { title: "მთავარი გვერდის წინასწარი ნახვა" };
 const path = "/admin/homepage/preview";
-const presentationNames: Record<StorefrontPresentation, string> = { standard: "Standard", "asylum-lab": "Asylum Lab" };
 
 async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const role = await catalogRole();
@@ -24,18 +22,6 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const [row, catalog, media, sales, sp] = await Promise.all([readEditor(), getCatalog(), getAvailableMedia(), getTopSellers(), searchParams]);
   const mobile = sp.screen === "mobile";
   const at = typeof sp.at === "string" && Number.isFinite(localTime(sp.at)) ? sp.at : "";
-  const activePresentation = getStorefrontPresentation();
-  const presentation = sp.presentation === "standard" || sp.presentation === "asylum-lab" ? sp.presentation : activePresentation;
-  const comparison = presentation !== activePresentation;
-  const screen = mobile ? "mobile" : "desktop";
-  function previewHref(options: { presentation?: StorefrontPresentation; screen?: "mobile" | "desktop"; at?: string } = {}) {
-    return path + "?" + new URLSearchParams({
-      presentation: options.presentation ?? presentation,
-      screen: options.screen ?? screen,
-      at: options.at ?? at,
-      revision: String(row.revision),
-    });
-  }
   const doc = row.draft;
   const now = await requestTime();
   const previewAt = at ? localTime(at) : now;
@@ -48,23 +34,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   return <div className="space-y-5">
     <Link href="/admin/homepage" className="text-sm text-accent underline">რედაქტირებაზე დაბრუნება</Link>
     <header><h1 className="text-2xl font-bold">წინასწარი ნახვა</h1><p className="mt-1 text-ink-2">{presetNames[doc.preset]} · მონახაზი {row.revision}</p>
-      <p className="mt-1 text-sm text-ink-2">ფასები და ხელმისაწვდომობა შემოწმების მომენტს შეესაბამება. მონახაზი ვიზიტორებისთვის მხოლოდ გამოქვეყნების შემდეგ გამოჩნდება.</p></header>
-    <section className="space-y-3 rounded-card border border-line bg-surface p-4" aria-label="დიზაინის შედარება">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-semibold">დიზაინის შედარება</h2>
-          <p className="text-sm text-ink-2">საჯარო მაღაზიის დიზაინი: {presentationNames[activePresentation]}</p></div>
-        <nav aria-label="დიზაინის ვარიანტი" className="flex flex-wrap gap-2">
-          {STOREFRONT_PRESENTATIONS.map(variant => <Link key={variant} prefetch={false}
-            data-testid={"preview-presentation-" + variant}
-            aria-current={variant === presentation ? "page" : undefined}
-            className={button + (variant === presentation ? " bg-accent-soft" : "")}
-            href={previewHref({ presentation: variant })}>{presentationNames[variant]}</Link>)}
-        </nav>
-      </div>
-      {comparison && <p data-testid="presentation-comparison-note" className="rounded-card bg-accent-soft p-3 text-sm text-accent">
-        მხოლოდ დიზაინის წინასწარი ნახვა. ეს არჩევანი საჯარო მაღაზიას არ ცვლის. მონახაზის გამოსაქვეყნებლად დაუბრუნდი მოქმედ დიზაინს.
-      </p>}
-    </section>
+      <p className="mt-1 text-sm text-ink-2">ვიზიტორებისთვის მონახაზი გამოჩნდება გამოქვეყნების შემდეგ. ფასები და ხელმისაწვდომობა შემოწმების მომენტს შეესაბამება.</p></header>
     {typeof sp.error === "string" && <p role="alert" className="rounded-card border border-warn/40 bg-warn-soft p-3 text-sm text-warn">{sp.error}</p>}
     <section className="space-y-3 rounded-card border border-line bg-surface p-4">
       <h2 className="font-semibold">გამოქვეყნების შეჯამება</h2>
@@ -75,7 +45,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
       {check.warnings.length > 0 && <details><summary className="cursor-pointer text-sm font-medium">შენიშვნები · {check.warnings.length}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">{check.warnings.map(issue => <li key={issue.code + issue.message}>{issue.message}</li>)}</ul></details>}
       {activeCampaign && <p className="text-sm text-ink-2">ახლა გამოქვეყნება განაახლებს ძირითად ვერსიას. მიმდინარე კამპანია დასრულებამდე დარჩება და შემდეგ ეს ვერსია გამოჩნდება.</p>}
-      {!comparison && <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-wrap items-end gap-4">
         <form action={releaseHomeAction}>{revision}<button className={primary} disabled={currentCheck.errors.length > 0} name="intent" value="publish">
           {activeCampaign ? "ძირითადი ვერსიის გამოქვეყნება" : "ახლავე გამოქვეყნება"}</button></form>
         {!hasSchedule && <details><summary className="cursor-pointer text-accent">გამოქვეყნების დაგეგმვა</summary>
@@ -87,21 +57,21 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
             <p className="w-full text-xs text-ink-2">შეთავაზების პირობები დაგეგმვისას და კამპანიის მოქმედებისას მოწმდება.</p>
           </form></details>}
         {hasSchedule && <p className="text-sm text-ink-2">ახალი კამპანიის დასაგეგმად ჯერ გააუქმე არსებული განრიგი რედაქტირების გვერდიდან.</p>}
-      </div>}
+      </div>
     </section>
     <div className="flex flex-wrap items-end gap-3"><nav aria-label="წინასწარი ხედის ზომა" className="flex gap-2">
       {(["desktop", "mobile"] as const).map(screen => <Link key={screen} prefetch={false}
         aria-current={(screen === "mobile") === mobile ? "page" : undefined} className={button + ((screen === "mobile") === mobile ? " bg-accent-soft" : "")}
-        href={previewHref({ screen })}>{screen === "mobile" ? "მობილური" : "დესკტოპი"}</Link>)}
-    </nav><form className="flex flex-wrap items-end gap-2"><input type="hidden" name="screen" value={screen}/><input type="hidden" name="presentation" value={presentation}/><input type="hidden" name="revision" value={row.revision}/>
+        href={path + "?" + new URLSearchParams({ screen, at, revision: String(row.revision) })}>{screen === "mobile" ? "მობილური" : "დესკტოპი"}</Link>)}
+    </nav><form className="flex flex-wrap items-end gap-2"><input type="hidden" name="screen" value={mobile ? "mobile" : "desktop"}/>
       <label className="text-sm">შეთავაზების შემოწმების დრო · თბილისი<input className={field} type="datetime-local" name="at" defaultValue={at}/></label>
-      <button className={button}>ჩვენება</button>{at && <Link className={button} href={previewHref({ at: "" })}>მიმდინარე დრო</Link>}
+      <button className={button}>ჩვენება</button>{at && <Link className={button} href={path + "?screen=" + (mobile ? "mobile" : "desktop")}>მიმდინარე დრო</Link>}
     </form></div>
     <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
       <div data-storefront-theme="" data-testid="homepage-preview" className="mx-auto bg-bg p-4 text-ink"
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
-        <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={screen} previewPresentation={presentation}/>
+        <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>
     </div>
   </div>;

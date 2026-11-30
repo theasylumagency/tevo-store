@@ -14,7 +14,15 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
-set -a; . ./deploy/site.env; . ./.env.production; set +a
+# Presentation is selected by versioned deployment config, never by an admin preference.
+set -a; . ./deploy/site.env; set +a
+expected_presentation="${STOREFRONT_PRESENTATION:-standard}"
+set -a; . ./.env.production; set +a
+if [ "${STOREFRONT_PRESENTATION:-standard}" != "$expected_presentation" ]; then
+  echo "STOREFRONT_PRESENTATION must match deploy/site.env; remove the conflicting .env.production value" >&2
+  exit 1
+fi
+export STOREFRONT_PRESENTATION="$expected_presentation"
 mkdir -p catalog media/originals backups
 [ -f catalog/catalog.json ] || cp data/catalog.json catalog/catalog.json   # first deploy: start with the bundled catalog
 C="docker compose --env-file .env.production"
@@ -38,7 +46,12 @@ echo "waiting for the app on 127.0.0.1:$PORT…"
 for i in $(seq 1 45); do
   if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
     curl -fsS -X POST -H "Authorization: Bearer $CRON_TOKEN" "http://127.0.0.1:$PORT/api/revalidate" && echo
-    echo "ok: $(curl -fsS "http://127.0.0.1:$PORT/api/health")"
+    health="$(curl -fsS "http://127.0.0.1:$PORT/api/health")"
+    printf '%s\n' "$health" | grep -Fq "\"presentation\":\"$expected_presentation\"" || {
+      echo "Store is healthy but the deployed presentation does not match deploy/site.env: $health" >&2
+      exit 1
+    }
+    echo "ok: $health"
     exit 0
   fi
   sleep 2

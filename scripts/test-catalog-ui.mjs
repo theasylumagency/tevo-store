@@ -58,6 +58,8 @@ try {
     await delay(500);
   }
   assert.ok(ready, "isolated store started");
+  const health = await (await fetch(base + "/api/health")).json();
+  assert.equal(health.presentation, process.env.STOREFRONT_PRESENTATION ?? "standard", "health reports the active presentation");
   const refresh = await fetch(base + "/api/revalidate", { method: "POST", headers: { Authorization: "Bearer " + cron } });
   assert.ok(refresh.ok);
   // Layout and focus assertions need actual scrollbar geometry, including reserved gutters.

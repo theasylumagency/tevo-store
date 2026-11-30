@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getIndex, getNavigation } from "@/lib/catalog";
 import { getStore } from "@/config/store";
+import { getStorefrontPresentation } from "@/config/presentation";
+import lab from "@/presentations/asylum-lab/theme.module.css";
 import { t } from "@/i18n";
 import { getSettings } from "@/lib/settings";
 import { contactPresentation } from "@/lib/contact-presentation";
@@ -12,9 +14,10 @@ import { StoreNavigation } from "./StoreNavigation";
 
 export async function Header() {
   const store = getStore();
+  const presentation = getStorefrontPresentation();
   const [nav, { catalog, visible }, {contact}] = await Promise.all([getNavigation(), getIndex(), getSettings()]);
   return (
-    <header className="relative z-30 border-b border-line bg-surface">
+    <header data-storefront-header={presentation} className={"relative z-30 border-b border-line bg-surface" + (presentation === "asylum-lab" ? " " + lab.theme + " " + lab.header : "")}>
       {store.showReview && (
         <div className="bg-warn-soft px-4 py-2 text-center text-sm leading-5 text-warn">{t("review.banner")}</div>
       )}
@@ -41,11 +44,12 @@ async function PaymentNote() {
 }
 
 export async function Footer() {
+  const presentation = getStorefrontPresentation();
   const { contact } = await getSettings();
   const channels=contactPresentation(contact);
   const phone=channels.phone?.label;
   return (
-    <footer className="mt-16 border-t border-line bg-surface">
+    <footer data-storefront-footer={presentation} className={"mt-16 border-t border-line bg-surface" + (presentation === "asylum-lab" ? " " + lab.theme + " " + lab.footer : "")}>
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-sm sm:grid-cols-[1fr_2fr]">
         <div>
           <p className="mb-2 font-semibold">{t("footer.info")}</p>
