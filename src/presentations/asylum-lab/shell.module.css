@@ -1,7 +1,7 @@
 /* The Lab owns its canvas and navigation, not an inner panel of the reference store. */
 .shell { display: flex; flex: 1; flex-direction: column; min-width: 0; width: 100%; background: var(--bg); color: var(--ink); }
-.main { flex: 1; width: 100%; max-width: 80rem; min-width: 0; margin-inline: auto; padding: 1.5rem 1rem; outline: none; }
-.homeMain { max-width: none; padding: 0 0 1.5rem; }
+.main, .previewCanvas { --lab-opening-offset: 1.5rem; padding: var(--lab-opening-offset) 1rem 1.5rem; }
+.main { flex: 1; width: 100%; max-width: 80rem; min-width: 0; margin-inline: auto; outline: none; }
 .header { position: relative; z-index: 30; min-width: 0; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); }
 .navigation { min-width: 0; }
 .bar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .65rem; max-width: 80rem; padding: .8rem 1rem; margin-inline: auto; }
