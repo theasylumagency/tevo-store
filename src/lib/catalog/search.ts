@@ -47,6 +47,7 @@ export interface CatalogSearchResult {
   query: string;
   intent?: string;
   namedType?: { type: SearchTaxon; brand?: { label: string; href: string } };
+  recognized?: RecognizedSearch;
   products: SearchMatch[];
   total: number;
   /** A real word correction, never a silently changed model or number. */
@@ -273,37 +274,182 @@ function taxonResults(taxa: SearchTaxon[], matches: SearchMatch[], key: "typeId"
   }).sort((a, b) => b.score - a.score).slice(0, 4).map(({ taxon }) => taxon);
 }
 
-const shoppingWords = new Set(["გამარჯობა", "მინდა", "მჭირდება", "ვეძებ", "გაქვთ", "ხომ"]);
-// Remove the whole request for advice. A standalone conjunction can join two different products.
-const adviceRequest = /(?:^| )(?:და )?(?:რას|რომელს|რომელ მოდელს) მირჩევ(?:დით|დი|თ)?(?= |$)/giu;
+// Georgian declension, compared in Latin form. Each ending is marked when it names the item itself
+// (nominative, dative, plural, „-ია“ copula) rather than describing it („-ის“, „-ით“, „-ად“ …).
+const declension = (endings: string, primary: string) => [
+  ...endings.split(" ").map(e => ({ ending: translit(e === "-" ? "" : e), primary: false })),
+  ...primary.split(" ").map(e => ({ ending: translit(e === "-" ? "" : e), primary: true })),
+];
+// Consonant stems: მოტობლოკ(ი), Winstar, Hiromik(i).
+const CONSONANT = declension("ის მა ით ად ში ზე ისთვის ების ებმა ებით ებში ებზე ებისთვის ებად ო", "- ი ს ია ები ებს");
+// „ურიკა“ keeps -ა in some cases and drops it in others.
+const A_FULL = declension("მ დ ში ზე ო", "- ს ა");
+const A_STEM = declension("ის ით ისთვის ების ებით ებში", "ები ებს");
+// „ტუმბო“, „ბუფალო“ keep the vowel.
+const VOWEL = declension("მ თი დ ში ზე სთვის ების ებით ო", "- ს ა ები ებს");
+const PARTICLES = ["ც", "ცა"].map(translit);
+const latin = (value: string) => translit(fold(value));
 
-function typeNameForms(alias: string): string[] {
-  const name = alias.toLowerCase();
-  if (name.endsWith("ი")) return [name, name.slice(0, -1) + "ს"];
-  if (/[აეოუ]$/u.test(name)) return [name, name + "ს"];
-  return [name];
+function inflections(word: string) {
+  const w = latin(word);
+  if (w.length <= 3) return [{ stem: w, endings: declension("", "-") }];
+  if (w.endsWith("i")) return [{ stem: w.slice(0, -1), endings: CONSONANT }];
+  if (w.endsWith("a")) return [{ stem: w, endings: A_FULL }, { stem: w.slice(0, -1), endings: A_STEM }];
+  if (/[eou]$/.test(w)) return [{ stem: w, endings: VOWEL }];
+  return [{ stem: w, endings: CONSONANT }];
+}
+/** How a token relates to a catalog word: an exact inflected form (0) or one typo in a long stem (1); null if neither. */
+function inflected(token: string, word: string, fuzzy: boolean): { edits: number; primary: boolean } | null {
+  const bases = [token, ...PARTICLES.filter(p => token.endsWith(p) && token.length - p.length >= 3).map(p => token.slice(0, -p.length))];
+  // Prefer an exact form over a typo, and a form naming the item over a describing one.
+  const found: { edits: number; primary: boolean }[] = [];
+  for (const { stem, endings } of inflections(word)) for (const base of bases) for (const { ending, primary } of endings) {
+    if (!base.endsWith(ending)) continue;
+    const root = base.slice(0, base.length - ending.length);
+    if (root === stem) found.push({ edits: 0, primary });
+    else if (fuzzy && stem.length >= 5 && distance(root, stem, 1) <= 1) found.push({ edits: 1, primary });
+  }
+  return found.sort((a, b) => a.edits - b.edits || Number(b.primary) - Number(a.primary))[0] ?? null;
+}
+function wordForm(token: string, word: string, fuzzy: boolean): number {
+  return inflected(token, word, fuzzy)?.edits ?? -1;
 }
 
-function requestedType(types: SearchTaxon[], terms: Term[]) {
-  const phrase = terms.map(t => t.raw.toLowerCase()).join(" ") + " ";
-  return types.find(type => {
-    const names = [type.label, ...(type.aliases ?? [])].flatMap(typeNameForms).map(name => name + " ");
-    // Spoken restarts may name the same type twice, even using different cases or aliases.
-    let rest = phrase;
-    while (rest) {
-      const name = names.find(name => rest.startsWith(name));
-      if (!name) return false;
-      rest = rest.slice(name.length);
+export interface RecognizedSearch {
+  type?: SearchTaxon;
+  brand?: { id: string; label: string; href: string; certain: boolean; types: string[] };
+  /** A brand the shopper named that has no products of the named type. */
+  missingBrand?: { id: string; label: string };
+  /** Spoken or typed words that named nothing in the catalog and were not used as constraints. */
+  ignored: string[];
+}
+
+// Negation, alternatives and ownership change the request. They are left to the user or the task model.
+// „ხომ არ გაქვთ?“ is a polite question, not a negation.
+const changesRequest = /(?:^| )(?<!ხომ )(?:არ|ნუ)(?= )|(?:^| )ან(?= |$)|ნაცვლად|გარდა|მაქვს/u;
+
+/** Find the type, brand and model codes the shopper named and ignore conversational words.
+ * Unknown words are never dropped silently: they are reported in `ignored`. */
+function recognize(index: CatalogSearchIndex, prepared: PreparedIndex, tokens: Term[], fuzzy: boolean) {
+  if (tokens.length < 2 || tokens.length > 16) return;
+  const said = tokens.map(t => t.raw.toLowerCase()).join(" ");
+  if (changesRequest.test(said)) return;
+  // „Winstar-ის“: a Latin name with a Georgian ending is one inflected word.
+  // Latin input is read both as transliteration („kvadrotsikli“) and as the Georgian keyboard layout („kvadrocikli“).
+  const variants = tokens.map(t => /[ა-ჰ]/u.test(t.raw) ? [latin(t.raw.replace(/(?<=[A-Za-z])-(?=[ა-ჰ])/u, ""))]
+    : [...new Set([fold(t.raw), latin(georgianKeys(t.raw))])]);
+  const forms = variants.map(v => v[0]);
+  const formOf = (k: number, word: string, fuzzy: boolean) => Math.max(...variants[k].map(v => wordForm(v, word, fuzzy)));
+  const used = new Set<number>();
+  // Longest names first, so "საბურავი დისკით" wins over "საბურავი" and "მოტობლოკის დანადგარი" over "მოტობლოკი".
+  const names = index.types.flatMap(type => [type.label, ...(type.aliases ?? [])].map(alias => ({ type, words: words(alias) })))
+    .sort((a, b) => b.words.length - a.words.length);
+  const found = new Map<string, { type: SearchTaxon; primary: boolean }>();
+  for (const pass of fuzzy ? [false, true] : [false]) {
+    for (const { type, words: parts } of names) {
+      for (let i = 0; i + parts.length <= tokens.length; i++) {
+        const span = parts.map((_, j) => i + j);
+        if (span.some(k => used.has(k) || tokens[k].numeric)) continue;
+        // Only the last word of a name can carry a typo; leading words are fixed forms such as „წყლის“.
+        if (span.every((k, j) => formOf(k, parts[j], pass && j === parts.length - 1) >= 0)) {
+          span.forEach(k => used.add(k));
+          // „საბურავების გასაბერად“: a type in the genitive or another oblique case describes a purpose, not the item.
+          const last = span.at(-1)!;
+          const primary = variants[last].some(v => inflected(v, parts.at(-1)!, pass)?.primary);
+          if (!found.has(type.id) || primary) found.set(type.id, { type, primary });
+        }
+      }
     }
-    return true;
-  });
-}
+  }
+  let named = [...found.values()];
+  if (named.length > 1) named = named.filter(n => n.primary);
+  if (named.length > 1) return;
+  const type = named[0]?.type;
 
-const namingWords = new Set(["მე", "მგონი", "მგონია", "ალბათ", "თითქოს", "დარწმუნებული", "არ", "ვარ", "ზუსტად",
-  "მახსოვს", "სახელი", "ბრენდი", "ფირმა", "ჰქვია", "ქვია", "ერქვა", "ჰქვიათ", "ეძახიან", "ჰგავს"]);
+  // A numeric token must name a model or code. A number that names nothing (a budget, an unknown model) stays a constraint.
+  let products = type ? prepared.products.filter(p => p.item.typeId === type.id) : prepared.products;
+  for (const [k, token] of tokens.entries()) {
+    if (!token.numeric) continue;
+    const ranked = rank(products, [token]);
+    if (!ranked.length) return;
+    const ids = new Set(ranked.map(m => m.item.id));
+    products = products.filter(p => ids.has(p.item.id)); used.add(k);
+  }
+
+  const brandIds = new Set(products.map(p => p.item.brandId).filter(Boolean));
+  let brand: { id: string; name: string; certain: boolean } | undefined;
+  for (const [k, token] of tokens.entries()) {
+    if (used.has(k) || token.numeric) continue;
+    const exact = index.brands.find(b => brandIds.has(b.id) && [b.name, b.nameKa].some(n => n && words(n).length === 1 && formOf(k, n, false) === 0));
+    if (exact) { brand = { id: exact.id, name: exact.name, certain: true }; used.add(k); break; }
+  }
+  // A brand the store carries, but not in the named type, is reported rather than silently dropped.
+  let missing: { id: string; label: string } | undefined;
+  if (!brand && type) for (const [k, token] of tokens.entries()) {
+    if (used.has(k) || token.numeric) continue;
+    const other = index.brands.find(b => [b.name, b.nameKa].some(n => n && words(n).length === 1 && formOf(k, n, false) === 0));
+    if (other) { missing = { id: other.id, label: other.name }; used.add(k); break; }
+  }
+  // Next to a named type a misheard brand is only offered, so it is guessed in both passes.
+  // Alone it is applied, so it waits until ordinary typo correction („hiromki“) had its turn.
+  if (!brand && (fuzzy || type)) {
+    const scoped = index.products.filter(p => !type || p.typeId === type.id);
+    const guesses = tokens.flatMap((token, k) => {
+      if (used.has(k) || token.numeric || forms[k].length < 5) return [];
+      // A real catalog word („საბურავი“, „ფრეზი“) is not a misheard brand.
+      if (prepared.vocabulary.some(v => formOf(k, v.raw, false) === 0)) return [];
+      // Applied alone, a guess must be close; offered next to a type, the looser match is enough.
+      const guess = likelyBrand(index, scoped, token.raw, !type);
+      return guess ? [{ guess, k }] : [];
+    });
+    if (guesses.length && guesses.every(g => g.guess.id === guesses[0].guess.id)) {
+      brand = { id: guesses[0].guess.id, name: guesses[0].guess.name, certain: false };
+      guesses.forEach(g => used.add(g.k));
+    }
+  }
+  // An uncertain brand next to a named type is offered, not applied: the type stays the result.
+  if (brand && (brand.certain || !type)) products = products.filter(p => p.item.brandId === brand.id);
+  if (!products.length) return;
+
+  // Remaining catalog words („ფრეზით“, „დიზელის“) narrow the result only when something still matches.
+  const vocabularyWord = (k: number) => prepared.vocabulary.find(v => v.weight >= 80 && formOf(k, v.raw, false) === 0);
+  const content = tokens.flatMap((token, k) => {
+    if (used.has(k) || token.numeric || forms[k].length < 4) return [];
+    const word = vocabularyWord(k);
+    return word ? [{ k, word }] : [];
+  });
+  // Without a type, brand or model, a lone catalog word must name a kind of product („ხერხი“), not describe one („წითელი“).
+  if (!type && !brand && !used.size) {
+    const kinds = new Set([...index.types.flatMap(t => [t.label, ...(t.aliases ?? [])].flatMap(words)),
+      ...index.products.map(p => words(p.name)[0]).filter((w): w is string => Boolean(w))].map(latin));
+    content.splice(0, content.length, ...content.filter(({ word }) => kinds.has(latin(word.raw))));
+  }
+  if (!type && !brand && !used.size && !content.length) return;
+  // Before typo correction only a named type or brand is trusted; „hiromki 170F“ is a typo, not filler.
+  if (!fuzzy && !type && !brand) return;
+  if (content.length) {
+    const narrowed = rank(products, content.map(({ word }) => term(word.raw)));
+    if (narrowed.length) {
+      const ids = new Set(narrowed.map(m => m.item.id));
+      products = products.filter(p => ids.has(p.item.id));
+      content.forEach(({ k }) => used.add(k));
+    } else if (!type && !brand && !used.size) return;
+  }
+  const typeLabels = new Map(index.types.map(t => [t.id, t.label]));
+  const brandTypes = brand ? [...new Set(index.products.filter(p => p.brandId === brand.id).map(p => p.typeId))]
+    .map(id => typeLabels.get(id)).filter((label): label is string => Boolean(label)) : [];
+  const recognized: RecognizedSearch = {
+    ...(type ? { type } : {}),
+    ...(brand ? { brand: { id: brand.id, label: brand.name, certain: brand.certain, types: brandTypes,
+      href: type ? type.href + "?" + new URLSearchParams({ brand: brand.id }) : "/search?" + new URLSearchParams({ q: brand.name }) } } : {}),
+    ...(missing ? { missingBrand: missing } : {}),
+    ignored: tokens.filter((_, k) => !used.has(k)).map(t => t.raw),
+  };
+  return { recognized, matches: products.map(p => ({ item: p.item, score: 0, match: "intent" as const })) };
+}
 
 // Compare names only among brands that sell this type. A near tie is ambiguous.
-function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name: string) {
+function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name: string, strict = false) {
   const available = new Set(products.map(item => item.brandId));
   const typed = translit(fold(name));
   const candidates: { brand: CatalogSearchIndex["brands"][number]; score: number }[] = [];
@@ -317,7 +463,7 @@ function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name
       if (typed.length < 5 || actual.length < 5) continue;
       const length = Math.max(typed.length, actual.length);
       const edits = distance(typed, actual, 3);
-      if (edits > 2 && !(edits === 3 && typed.slice(0, 4) === actual.slice(0, 4))) continue;
+      if (edits > 2 && (strict || !(edits === 3 && typed.slice(0, 4) === actual.slice(0, 4)))) continue;
       score = Math.max(score, 1 - edits / length);
     }
     if (score >= 0.62) candidates.push({ brand, score });
@@ -327,32 +473,8 @@ function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name
   return candidates[0].brand;
 }
 
-function namedTypeSearch(index: CatalogSearchIndex, tokens: Term[]): CatalogSearchResult["namedType"] {
-  if (tokens.some(t => t.numeric)) return;
-  const raw = tokens.map(t => t.raw.toLowerCase());
-  const said = raw.join(" ");
-  if (/არ (მინდა|მჭირდება|ვეძებ|მგონია|ჰ?ქვია|ერქვა)|მაქვს|ნაცვლად|გარდა/.test(said)) return;
-  const uncertain = /მგონი|ალბათ|ქვია|ერქვა|მახსოვს|ეძახიან|დარწმუნებული/.test(said);
-  // Keep unknown words and technical qualifiers. Only a single possible name can be relaxed.
-  const meaningful = raw.filter(t => !shoppingWords.has(t) && !(uncertain && namingWords.has(t)));
-  if (meaningful.length < 2) return;
-  for (const type of index.types) {
-    for (const alias of [type.label, ...(type.aliases ?? [])]) {
-      const forms = typeNameForms(alias);
-      const matchesType = (terms: string[]) => forms.includes(terms.join(" "));
-      const name = matchesType(meaningful.slice(0, -1)) ? meaningful.at(-1) :
-        matchesType(meaningful.slice(1)) ? meaningful[0] : undefined;
-      if (!name || name.length < 3) continue;
-      const items = index.products.filter(item => item.typeId === type.id);
-      const brand = likelyBrand(index, items, name);
-      if (!brand && !uncertain) continue;
-      return { type, ...(brand ? { brand: { label: brand.name, href: type.href + "?" + new URLSearchParams({ brand: brand.id }) } } : {}) };
-    }
-  }
-}
-
 /** Same deterministic matching for server result pages and client suggestions. */
-export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean; meaning?: string; scope?: string[] } = {}): CatalogSearchResult {
+export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean; meaning?: string; scope?: string[]; guess?: { type?: string; brand?: string } } = {}): CatalogSearchResult {
   const query = input.trim();
   const result: CatalogSearchResult = { query, products: [], total: 0, correction: null, types: [], categories: [] };
   const tokens = words(query).map(term);
@@ -361,20 +483,16 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
   let matches = tokens.length <= 12 ? rank(prepared.products, tokens) : [];
   let effective = tokens;
   const local = options.exact ? undefined : knownIntent(query);
-  // Common purchase questions still use the catalog index, including protected model codes.
-  if (!matches.length && !options.exact && tokens.length <= 12) {
-    const spoken = tokens.map(t => t.raw).join(" ");
-    const request = local ? spoken : spoken.replace(adviceRequest, " ");
-    const remaining = request === spoken ? tokens : words(request).map(term);
-    const stripped = remaining.filter(token => !shoppingWords.has(token.raw.toLowerCase()));
-    if (stripped.length && stripped.length < tokens.length) {
-      const type = local ? undefined : requestedType(index.types, stripped);
-      const terms = type ? words(type.label).map(term) : stripped;
-      const products = type ? prepared.products.filter(p => p.item.typeId === type.id) : prepared.products;
-      matches = rank(products, terms);
-      if (matches.length) effective = terms;
-    }
-  }
+  // Conversational requests: keep what names the catalog, ignore the rest. Exact forms before typo correction.
+  const recognizeInto = (fuzzy: boolean) => {
+    const found = recognize(index, prepared, tokens, fuzzy);
+    if (!found) return;
+    matches = found.matches; result.recognized = found.recognized;
+    // Earlier clients and reports know a named type with an offered brand as „named-type“.
+    if (found.recognized.type && !found.recognized.brand?.certain) result.namedType = { type: found.recognized.type,
+      ...(found.recognized.brand ? { brand: { label: found.recognized.brand.label, href: found.recognized.brand.href } } : {}) };
+  };
+  if (!matches.length && !options.exact && !local) recognizeInto(false);
   if (!matches.length && !options.exact && tokens.length <= 12 && !local) {
     const choices = tokens.map((token) => corrections(token, prepared));
     const changed = choices.filter((choice) => choice.length).length;
@@ -397,11 +515,19 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
       }
     }
   }
-  if (!matches.length && !options.exact && !local) {
-    const named = namedTypeSearch(index, tokens);
-    if (named) {
-      result.namedType = named;
-      matches = index.products.filter(p => p.typeId === named.type.id).map(item => ({ item, score: 0, match: "intent" }));
+  if (!matches.length && !options.exact && !local) recognizeInto(true);
+  // The search model may name a type or brand the shopper described. Only ids that exist and still have products are used.
+  if (!matches.length && !options.exact && !local && options.guess) {
+    const type = options.guess.type ? index.types.find(t => t.id === options.guess!.type) : undefined;
+    const brand = options.guess.brand ? index.brands.find(b => b.id === options.guess!.brand) : undefined;
+    const guessed = (type || brand) ? index.products.filter(p => (!type || p.typeId === type.id) && (!brand || p.brandId === brand.id)) : [];
+    if (guessed.length) {
+      const typeLabels = new Map(index.types.map(t => [t.id, t.label]));
+      matches = guessed.map(item => ({ item, score: 0, match: "intent" }));
+      result.recognized = { ...(type ? { type } : {}), ignored: tokens.map(t => t.raw),
+        ...(brand ? { brand: { id: brand.id, label: brand.name, certain: false,
+          types: [...new Set(index.products.filter(p => p.brandId === brand.id).map(p => typeLabels.get(p.typeId)!))].filter(Boolean),
+          href: type ? type.href + "?" + new URLSearchParams({ brand: brand.id }) : "/search?" + new URLSearchParams({ q: brand.name }) } } : {}) };
     }
   }
   const facetRequest = (local === "thick" || local === "thin") && !matches.some(m =>

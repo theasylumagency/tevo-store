@@ -78,9 +78,11 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
       });
     }
     const taxonomy = result.intent || result.namedType ? [] : [...result.types, ...result.categories].slice(0, 3);
+    const guessed = !result.namedType && result.recognized?.brand && !result.recognized.brand.certain ? result.recognized.brand : undefined;
     return [
       ...(result.namedType?.brand ? [{ key: "possible-brand", href: result.namedType.brand.href,
         label: "შესაძლოა " + result.namedType.brand.label + " იგულისხმე?", kind: "category" as const }] : []),
+      ...(guessed ? [{ key: "possible-brand", href: guessed.href, label: "შესაძლოა " + guessed.label + " იგულისხმე?", kind: "category" as const }] : []),
       ...taxonomy.map((item) => ({ key: `category:${item.href}`, href: item.href, label: item.label, kind: "category" as const, count: item.count })),
       ...result.products.map(({ item }) => ({ key: item.id, href: `/p/${item.slug}`, label: item.name, kind: "product" as const, item })),
       { key: "all", href: searchHref(query, exact), label: result.total ? text.allResults : "მოძებნე კატალოგში", kind: "all" as const, count: result.total },
@@ -130,6 +132,11 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
         if (response.ok) {
           const reply = await response.json();
           if (isIntent(reply.meaning)) { meaning = reply.meaning; params.set("meaning", reply.meaning); modelMiss = undefined; }
+          else if (typeof reply.type === "string" || typeof reply.brand === "string") {
+            if (typeof reply.type === "string") params.set("guess_type", reply.type);
+            if (typeof reply.brand === "string") params.set("guess_brand", reply.brand);
+            modelMiss = undefined;
+          }
           else if (isModelMiss(reply.reason)) modelMiss = reply.reason;
         }
       } catch { /* Local results remain available. */ }

@@ -2,7 +2,7 @@ import { searchReport } from "@/lib/analytics/search-report";
 import { intentLabel } from "@/lib/catalog/search-intent";
 
 const methods: Record<string,string> = { "empty/skipped": "AI გამოძახება გამოტოვებულია", "empty/unknown": "AI-მ სამუშაო ვერ ამოიცნო",
-  "empty/unavailable": "AI-ს პასუხი ვერ მივიღეთ", "named-type": "ტიპი და სავარაუდო სახელი", direct: "კატალოგი", corrected: "შესწორებული", empty: "ვერ მოიძებნა", suggestion: "შეთავაზება" };
+  "empty/unavailable": "AI-ს პასუხი ვერ მივიღეთ", "named-type": "ტიპი და სავარაუდო სახელი", recognized: "ამოცნობილი ტიპი/ბრენდი", "model/recognized": "ამოცნობილი ტიპი/ბრენდი", direct: "კატალოგი", corrected: "შესწორებული", empty: "ვერ მოიძებნა", suggestion: "შეთავაზება" };
 const outcomes: Record<string,string> = { yes: "დაეხმარა", partly: "ნაწილობრივ დაეხმარა", no: "ვერ დაეხმარა" };
 const origins: Record<string,string> = { home: "მთავარი", search: "ძიება", catalog: "კატალოგი", product: "პროდუქტი", compare: "შედარება", task: "სამუშაო", other: "სხვა" };
 export async function SearchReport({ days, review }: { days: number; review: boolean }) {
