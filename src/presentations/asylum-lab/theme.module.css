@@ -1,26 +1,41 @@
-/* Lab presentation only. No global variables and no styling of the admin workspace. */
+/* One Lab design vocabulary. Applied at the presentation boundary (and isolated
+   preview), never to the admin shell or the Standard storefront. */
 .theme {
-  --bg: #efeee8;
-  --surface: #fff;
-  --ink: #181b16;
-  --ink-2: #4c5146;
-  --line: #c8cbc0;
-  --accent: #344b16;
+  --lab-carbon: #1d1f1f;
+  --lab-graphite: #2b2d2d;
+  --lab-concrete: #e9e6dc;
+  --lab-paper: #f7f5ee;
+  --lab-orange: #ff7830;
+  --lab-orange-ink: #994005;
+  --lab-mutation: #d1ff00;
+  --bg: var(--lab-concrete);
+  --surface: var(--lab-paper);
+  --ink: #202121;
+  --ink-2: #555852;
+  --line: #bfc0b7;
+  --accent: var(--lab-orange-ink);
   --accent-ink: #fff;
-  --accent-soft: #e5ebd6;
-  --radius: 4px;
-  --store-radius: 4px;
-  --store-radius-lg: 6px;
+  --accent-soft: #f2dccb;
+  --warn: #9a5b00;
+  --warn-soft: #fbf0dc;
+  --radius: 3px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 4px;
+  --store-radius: 3px;
+  --store-radius-lg: 4px;
 }
-.header { border-bottom: 2px solid var(--ink); }
-.header [data-store-wordmark] {
-  display: inline-flex; align-items: center; gap: .5rem; min-width: 0;
+.dark {
+  --bg: var(--lab-carbon);
+  --surface: var(--lab-graphite);
+  --ink: #f0eee6;
+  --ink-2: #c8c9c0;
+  --line: #666963;
+  --accent: var(--lab-orange);
+  --accent-ink: #161818;
+  --accent-soft: #44413a;
+  --warn: #ffd792;
+  --warn-soft: #45341d;
 }
-.header [data-store-wordmark]::before {
-  content: "↗" / ""; display: grid; flex: none; place-items: center;
-  width: 1.75rem; height: 1.75rem; background: #d5f84b; color: #151812;
-  font: 800 1.25rem/1 system-ui, sans-serif;
-}
-.header [data-store-wordmark] { overflow: hidden; }
-@media (max-width: 400px) { .header [data-store-wordmark]::before { display: none; } }
-.footer { border-top: 2px solid var(--ink); }
