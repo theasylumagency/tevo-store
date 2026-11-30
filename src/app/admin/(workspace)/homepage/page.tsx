@@ -6,7 +6,8 @@ import { catalogRole } from "@/lib/auth/admin";
 import { getIndex } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { readEditor } from "@/lib/homepage/service";
-import { presetNames } from "@/lib/homepage/model";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
 import { resolveHomePublication } from "@/lib/homepage/runtime";
 import { HomeEditor } from "./HomeEditor";
 import { button } from "../catalog/styles";
@@ -25,6 +26,8 @@ async function Editor({ searchParams }: PageProps<"/admin/homepage">) {
   const [row, { visible, catalog }, media, sales, sp] = await Promise.all([readEditor(), getIndex(), getAvailableMedia(), getTopSellers(), searchParams]);
   const now = await requestTime();
   const live = resolveHomePublication(row, catalog, now);
+  const presentation = getStorefrontPresentation();
+  const { names: presetNames } = homePriorityCopy(presentation);
   const mediaNames = new Map<string, string>();
   for (const product of visible) for (const image of product.media) mediaNames.set(image.file, product.name + " · " + image.position);
   const photos = media.filter(file => /\.(avif|webp|jpe?g|png)$/i.test(file)).map(value => ({
@@ -48,7 +51,7 @@ async function Editor({ searchParams }: PageProps<"/admin/homepage">) {
       <ul className="list-disc pl-5">{live.errors.map(issue => <li key={issue.code + issue.message}>{issue.message}</li>)}</ul>
     </section>}
     <HomeEditor key={String(sp.done ?? "edit") + ":" + String(sp.revision ?? "initial") + ":" + String(sp.section ?? "")} draft={row.draft} published={row.published} revision={row.revision}
-      updatedAt={row.updatedAt?.toISOString() ?? null} photos={photos} catalog={catalog} sales={sales}
+      updatedAt={row.updatedAt?.toISOString() ?? null} photos={photos} catalog={catalog} sales={sales} presentation={presentation}
       initialSection={sp.section === "seasonal" ? "seasonal" : undefined} schedule={row.schedule} now={now} suggestedProductId={feature}/>
   </div>;
 }
