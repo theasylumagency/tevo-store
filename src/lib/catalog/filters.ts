@@ -1,4 +1,5 @@
 import type { Catalog, Product, ProductType } from "./types";
+import { contextIds, isIntent } from "./search-intent";
 import { translit } from "../translit";
 import { t } from "@/i18n";
 import { createSearchIndex, searchCatalog, type CatalogSearchIndex, type CatalogSearchResult } from "./search";
@@ -33,6 +34,8 @@ export interface ListingQuery {
   sort: SortKey;
   q?: string;
   exact?: boolean;
+  meaning?: string;
+  scope?: string[];
 }
 
 const RESERVED = new Set(["sort", "q", "exact", "price_from", "price_to", "page"]);
@@ -59,6 +62,8 @@ export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_
     priceTo: num(first(sp.price_to)),
     sort: SORTS.includes(sort) ? sort : "default",
     q: first(sp.q)?.trim() || undefined,
+    ...(isIntent(first(sp.meaning)) ? { meaning: first(sp.meaning) } : {}),
+    ...(sp.scope ? { scope: contextIds(first(sp.scope)) } : {}),
     exact: first(sp.exact) === "1" || undefined,
   };
 }
@@ -118,7 +123,7 @@ export function getSearchResult(products: Product[], q: ListingQuery, catalog: C
   if (!index) { index = createSearchIndex(catalog, products); indexes.set(products, index); }
   if (!q.q) return { query: "", products: index.products.map((item) => ({ item, score: 0, match: "exact" })),
     total: index.products.length, correction: null, types: index.types, categories: index.categories };
-  return searchCatalog(index, q.q, { exact: q.exact });
+  return searchCatalog(index, q.q, { exact: q.exact, meaning: q.meaning, scope: q.scope });
 }
 
 export function applyQuery(products: Product[], q: ListingQuery, catalog: Catalog) {

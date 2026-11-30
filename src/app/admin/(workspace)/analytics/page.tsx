@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth/admin";
 import { getStore } from "@/config/store";
 import { businessSummary, decisionSummary, type ReportingDays } from "@/lib/analytics/service";
+import { SearchReport } from "@/components/analytics/SearchReport";
 import { feedbackCounts, type Counts, type DecisionEvent, type FeedbackArea } from "@/lib/analytics/model";
 
 export const metadata: Metadata = { title: "გადაწყვეტილების ანალიტიკა", robots: { index: false, follow: false } };
@@ -19,6 +20,12 @@ const friction = (c: Counts) => c.cart_stock_unknown + c.cart_price_unknown + c.
 const feedbackTotal = (c: Counts) => (["search", "compare", "product", "task"] as const).reduce((sum, a) => sum + feedbackCounts(c, a).total, 0);
 type Metric = [DecisionEvent, string];
 const groups: { title: string; description: string; metrics: Metric[] }[] = [
+  { title: "ხმოვანი შეყვანა", description: "მიკროფონის გამოყენება და შეფერხებები ტექსტის ძიებამდე.",
+    metrics: [
+      ["dictation_requested", "მიკროფონზე დაჭერა"], ["dictation_ready", "ტექსტი მზადაა"],
+      ["dictation_denied", "მიკროფონზე წვდომა არ მიეცა"], ["dictation_unavailable", "ჩაწერა მიუწვდომელია"],
+      ["dictation_failed", "ტრანსკრიფცია ვერ დასრულდა"],
+    ] },
   { title: "ძიება და ფილტრები", description: "რამდენად ხშირად აჩვენა ძიებამ შედეგი და სად გახდა აუცილებელი არჩევანის შეცვლა.",
     metrics: [
       ["search_results", "ძიების გვერდი შედეგებით"], ["search_no_results", "ძიება შედეგის გარეშე"],
@@ -119,6 +126,7 @@ async function Dashboard({ searchParams }: PageProps<"/admin/analytics">) {
       {tab("საჯარო რეჟიმი", href(days, false), !review)}{tab("საცდელი რეჟიმი", href(days, true), review)}
     </div>
     <p className="rounded-card border border-line bg-surface p-3 text-sm" data-testid="analytics-mode">{review ? "საცდელი" : "საჯარო"} რეჟიმის დღიური ჯამები · საქართველოს დრო · ბოლო {days} კალენდარული დღე, მიმდინარე დღის ჩათვლით.</p>
+    <SearchReport days={days} review={review} />
     {!daily.length && <p className="text-sm text-ink-2" data-testid="analytics-empty">ამ პერიოდში და რეჟიმში ანალიტიკის ჩანაწერები ჯერ არ გვაქვს. ნულოვანი მაჩვენებელი არ ნიშნავს ნულოვან ვიზიტს.</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[{ label: "ძიების ხედები", n: search }, { label: "უშედეგო ძიების ხედები", n: totals.search_no_results },

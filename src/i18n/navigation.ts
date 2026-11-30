@@ -11,7 +11,7 @@ export const navigationText = {
   delivery: "მიწოდება და გადახდა",
   warranty: "გარანტია და სერვისი",
   search: "ძიება",
-  searchPlaceholder: "პროდუქტი, ბრენდი ან მოდელი",
+  searchPlaceholder: "რას ეძებ?",
   searchPlaceholderDesktop: "რას ეძებ? პროდუქტი, ბრენდი ან მოდელი",
   clearSearch: "ძიების გასუფთავება",
   startWithCategory: "დაიწყე კატეგორიით",

@@ -4,6 +4,10 @@ import { applyQuery, buildFacets, facetValues, getSearchResult, parseQuery, type
 import { activeFilterCount, listingHref, withoutFilters, type FacetRecord } from "@/lib/catalog/filter-state";
 import type { Product, ProductType } from "@/lib/catalog";
 import { t } from "@/i18n";
+import { SearchObservation } from "./analytics/SearchObservation";
+import { DECISION_TASKS } from "@/lib/decisions/tasks";
+import { comparisonHref, MAX_COMPARE } from "@/lib/choices/types";
+import { intentLabel } from "@/lib/catalog/search-intent";
 import { Filters } from "./Filters";
 import { ProductGrid } from "./ProductGrid";
 import { DecisionSignals } from "./analytics/DecisionSignals";
@@ -49,6 +53,23 @@ export async function Listing({ base, types, pathname, searchParams }: {
     <>
       {isSearch ? <DecisionSignals key={viewKey} events={searchSignals(search.total, products.length, Boolean(corrections))} />
         : filtered && !products.length ? <DecisionSignals key={viewKey} events={["catalog_filtered_empty"]} /> : null}
+      {isSearch && query.q && <SearchObservation query={query.q}
+        method={search.intent ? (query.meaning ? "model/" : "") + search.intent : corrections ? "corrected" : search.total ? "direct" : "empty"}
+        count={products.length} shown={products.slice(0, 12).map(p => p.id)} />}
+      {isSearch && search.intent && <div className="mb-4 rounded-xl border border-line p-3 text-sm">
+        <p className="font-semibold">{intentLabel(search.intent)}</p>
+        {search.intent === "compare" && <p>{products.length
+          ? "ეს ვარიანტები ნახე ძიებამდე. შეადარე მათი ფასი და გამოქვეყნებული მახასიათებლები."
+          : "რომელ მოდელებს ადარებ? ჩაწერე მოდელი ან აირჩიე პროდუქტები კატალოგში."}</p>}
+        {search.intent === "compare" && products.length > 1 && <div className="my-2 flex flex-wrap items-center gap-3">
+          <span>რის მიხედვით შევადაროთ?</span>
+          <Link className={ui.secondaryAction} href={listingHref(pathname, { ...query, sort: "price_asc" })}>ფასით</Link>
+          {products.length <= MAX_COMPARE && availableTypes.length === 1
+            ? <Link className={ui.secondaryAction} href={comparisonHref(products.map(p => p.id))}>მახასიათებლებით</Link>
+            : <span>მახასიათებლების შესადარებლად ბარათებზე მონიშნე შენთვის საინტერესო მოდელები.</span>}
+        </div>}
+        <Link href={listingHref(pathname, { ...query, exact: true })} className="text-accent underline">მხოლოდ ჩემი სიტყვებით ძებნა</Link>
+      </div>}
       {corrections && <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/15 bg-accent-soft px-5 py-4 text-sm">
         <p className="text-ink">{t("search.corrected")} <Link href={listingHref(pathname, { ...query, q: search.correction!, exact: undefined })} className="font-semibold text-accent underline underline-offset-4">„{search.correction}“</Link></p>
         <Link href={listingHref(pathname, { ...query, exact: true })} className="inline-flex min-h-11 items-center text-ink-2 underline underline-offset-4 hover:text-ink">{t("search.original", { q: query.q! })}</Link>
@@ -62,6 +83,11 @@ export async function Listing({ base, types, pathname, searchParams }: {
             <div className={css.emptyIcon}><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg></div>
             <h2 className={ui.stateTitle}>{t(query.q && !search.total ? "search.no_results_title" : "listing.empty_title")}</h2>
             <p className={ui.stateCopy}>{query.q ? (search.total ? t("search.no_results_filters") : t("search.no_results_query", { q: query.q })) : t("listing.empty_help")}</p>
+            {isSearch && !search.total && !query.exact && !search.intent && <div className="my-4">
+              <p className="font-semibold">რა სამუშაოს გეგმავ?</p>
+              <div className="mt-2 flex flex-wrap gap-2">{DECISION_TASKS.filter(task => task.types.some(id => base.some(p => p.product_type === id))).map(task =>
+                <Link key={task.id} href={"/choose/" + task.id + "#task-products"} className={ui.secondaryAction}>{task.title}</Link>)}</div>
+            </div>}
             <div className={ui.actions}>
               {filtered && <Link href={clearHref} className={ui.primaryAction}>{t("listing.reset")}</Link>}
               {query.q && <Link href="/search" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</Link>}

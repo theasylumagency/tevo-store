@@ -14,6 +14,7 @@ export function AnalyticsPreferenceControl() {
   const state = useSyncExternalStore(subscribeAnalyticsPreference, analyticsPreference, () => "loading" as const);
   return <section className="mt-6 space-y-3 rounded-card border border-line bg-surface p-4" aria-label="სტატისტიკის პარამეტრი">
     <h2 className="font-semibold">მაღაზიის გაუმჯობესების სტატისტიკა</h2>
+    <p className="text-sm">ჩართვისას ძიების ჟურნალი 30 დღით ინახავს საძიებო ფრაზებს, ნაჩვენებ ვარიანტებს და მათზე რეაქციას.</p>
     <p className="text-sm" role="status">{labels[state]}</p>
     {(state === "enabled" || state === "disabled") && <button type="button" data-testid="analytics-preference"
       className="rounded-card border border-line px-3 py-2 text-sm" onClick={() => setAnalyticsPreference(state !== "enabled")}>

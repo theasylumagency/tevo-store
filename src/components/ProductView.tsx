@@ -51,7 +51,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const Title = preview ? "h2" : "h1";
 
   return (
-    <article className={styles.product} data-storefront-theme={preview ? "" : undefined}>
+    <article className={styles.product} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview ? "" : undefined}>
       {!preview && <JsonLd data={productLd(p, { brand, images: images.map((i) => i.src), storeName: store.name })} />}
       {!preview && <JsonLd data={breadcrumbLd(crumbs)} />}
       {!preview && <Breadcrumbs items={crumbs} />}

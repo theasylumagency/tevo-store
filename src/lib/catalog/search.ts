@@ -1,4 +1,5 @@
 import type { Catalog, Product } from "./types";
+import { intentProducts, knownIntent, isIntent, MAX_QUERY } from "./search-intent";
 import { translit } from "../translit";
 
 /** Public, JSON-serializable search data. Never send the full catalog to the header. */
@@ -14,6 +15,8 @@ export interface SearchDocument {
   price: number | null;
   image: string | null;
   availability: Product["availability"]["status"];
+  shaft: string | null;
+  powerHp: number | null;
   codes: string[];
   /** Short existing public names only: no descriptions, review notes, or provenance. */
   aliases: string[];
@@ -37,11 +40,12 @@ export interface CatalogSearchIndex {
 export interface SearchMatch {
   item: SearchDocument;
   score: number;
-  match: "exact" | "prefix" | "transliteration" | "fuzzy";
+  match: "exact" | "prefix" | "transliteration" | "fuzzy" | "intent";
 }
 
 export interface CatalogSearchResult {
   query: string;
+  intent?: string;
   products: SearchMatch[];
   total: number;
   /** A real word correction, never a silently changed model or number. */
@@ -65,6 +69,8 @@ export function createSearchIndex(catalog: Catalog, products: Product[] = catalo
         brandId: p.brand, brandName: p.brand ? brands.get(p.brand)?.name ?? p.brand : null,
         typeId: p.product_type, categoryId: p.category,
         price: p.price.promo ?? p.price.base, image: image ? `/media/${image.file}` : null,
+        shaft: typeof p.attributes.shaft === "string" ? p.attributes.shaft : null,
+        powerHp: p.specs.find(s => s.key === "power_hp")?.num ?? null,
         availability: p.availability.status, codes: Object.values(p.codes).filter(Boolean),
         aliases: [...new Set([p.name_legacy, p.subtitle].filter((value): value is string => Boolean(value)))],
       };
@@ -267,15 +273,23 @@ function taxonResults(taxa: SearchTaxon[], matches: SearchMatch[], key: "typeId"
 }
 
 /** Same deterministic matching for server result pages and client suggestions. */
-export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean } = {}): CatalogSearchResult {
+export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean; meaning?: string; scope?: string[] } = {}): CatalogSearchResult {
   const query = input.trim();
   const result: CatalogSearchResult = { query, products: [], total: 0, correction: null, types: [], categories: [] };
   const tokens = words(query).map(term);
-  if (!tokens.length || query.length > 200 || tokens.length > 12) return result;
+  if (!tokens.length || query.length > MAX_QUERY) return result;
   const prepared = prepare(index);
-  let matches = rank(prepared.products, tokens);
+  let matches = tokens.length <= 12 ? rank(prepared.products, tokens) : [];
   let effective = tokens;
-  if (!matches.length && !options.exact) {
+  // Common purchase questions still use the catalog index, including protected model codes.
+  if (!matches.length && !options.exact && tokens.length <= 12) {
+    const stripped = tokens.filter(token => !["გამარჯობა", "მინდა", "მჭირდება", "ვეძებ", "გაქვთ", "ხომ"].includes(token.raw.toLowerCase()));
+    if (stripped.length && stripped.length < tokens.length) {
+      matches = rank(prepared.products, stripped);
+      if (matches.length) effective = stripped;
+    }
+  }
+  if (!matches.length && !options.exact && tokens.length <= 12 && !knownIntent(query)) {
     const choices = tokens.map((token) => corrections(token, prepared));
     const changed = choices.filter((choice) => choice.length).length;
     if (changed > 0 && changed <= 2) {
@@ -295,6 +309,16 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
           result.correction = effective.map((token) => token.raw).join(" ");
         }
       }
+    }
+  }
+  const local = options.exact ? undefined : knownIntent(query);
+  const facetRequest = (local === "thick" || local === "thin") && !matches.some(m =>
+    identifier(query) === identifier(m.item.name) || m.item.model && identifier(query) === identifier(m.item.model));
+  if ((!matches.length || facetRequest) && !options.exact) {
+    const id = local ?? options.meaning;
+    if (isIntent(id)) {
+      result.intent = id;
+      matches = intentProducts(index, id, query, options.scope ?? []).map(item => ({ item, score: 0, match: "intent" }));
     }
   }
   result.total = matches.length;
