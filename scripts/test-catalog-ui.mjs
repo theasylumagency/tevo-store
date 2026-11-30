@@ -86,7 +86,7 @@ try {
   const loginHtml = await (await fetch(base + "/admin/login")).text();
   assert.ok(!loginHtml.includes("searchIndex"), "admin RSC payload excludes the storefront search index");
   const initial = await publicName();
-  assert.ok(await customer.locator('[role="search"]:visible').count());
+  await visible(customer.getByRole("search")).waitFor();
   await login(mobile, editor, "/admin");
   await visible(mobile.getByText("ამჟამად გადასახედი დავალებები არ არის.")).waitFor();
   const menu = visible(mobile.getByRole("button", { name: "მენიუ", exact: true }));
