@@ -1,13 +1,12 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { fromSlug, getIndex, getUnpricedIndex, getNavigation, toSlug } from "@/lib/catalog";
 import { Listing, ListingSkeleton } from "@/components/Listing";
 import { Breadcrumbs } from "@/components/Header";
 import { t } from "@/i18n";
-import ui from "@/components/storefront/foundation.module.css";
-import css from "@/components/storefront/catalog.module.css";
+import { CatalogIntro } from "@/components/storefront/CatalogIntro";
+import { getStorefrontPresentation } from "@/config/presentation";
 
 export async function generateStaticParams() {
   return (await getNavigation()).map((c) => ({ category: c.slug }));
@@ -31,18 +30,9 @@ async function CategoryContent({ params, searchParams }: PageProps<"/catalog/[ca
   return (
     <>
       <Breadcrumbs items={[{ href: "/", label: t("nav.home") }, { label: cat.name }]} />
-      <header className={css.pageHead}>
-        <h1 className={ui.pageTitle}>{cat.name}</h1>
-        <p className={ui.lead}>აირჩიე პროდუქტის ტიპი ან შეადარე პროდუქტები ფასითა და მახასიათებლებით.</p>
-      </header>
-      <nav aria-label="პროდუქტის ტიპები" className={css.types}>
-        {cat.types.map((ty) => (
-          <Link key={ty.id} href={`/catalog/${cat.slug}/${toSlug(ty.id)}`}
-                className={css.typeLink}>
-            {ty.name} <span aria-label={`${ty.count} პროდუქტი`}>{ty.count}</span>
-          </Link>
-        ))}
-      </nav>
+      <CatalogIntro presentation={getStorefrontPresentation()} kind="category" title={cat.name}
+        lead="აირჩიე პროდუქტის ტიპი ან შეადარე პროდუქტები ფასითა და მახასიათებლებით." count={base.length}
+        links={cat.types.map(ty => ({ id: ty.id, href: `/catalog/${cat.slug}/${toSlug(ty.id)}`, label: ty.name, count: ty.count }))}/>
       <Suspense fallback={<ListingSkeleton />}>
         <Listing base={base} types={catTypes} pathname={`/catalog/${cat.slug}`} searchParams={searchParams} />
       </Suspense>
