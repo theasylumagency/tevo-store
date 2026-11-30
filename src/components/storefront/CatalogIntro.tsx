@@ -1,18 +1,12 @@
 import Link from "next/link";
 import type { StorefrontPresentation } from "@/config/presentation";
+import type { CatalogIntroModel } from "@/lib/catalog/intro";
 import { ChevronIcon } from "@/components/StoreIcons";
 import ui from "@/components/storefront/foundation.module.css";
 import standard from "@/components/storefront/catalog.module.css";
 import lab from "@/presentations/asylum-lab/catalog.module.css";
 
-export interface CatalogIntroProps {
-  presentation: StorefrontPresentation;
-  kind: "category" | "type";
-  title: string;
-  lead: string;
-  count: number;
-  links: { id: string; href: string; label: string; count?: number }[];
-}
+export type CatalogIntroProps = CatalogIntroModel & { presentation: StorefrontPresentation };
 
 /** Visual composition only: both presentations receive the same category, types and links. */
 export function CatalogIntro({ presentation, kind, title, lead, count, links }: CatalogIntroProps) {
