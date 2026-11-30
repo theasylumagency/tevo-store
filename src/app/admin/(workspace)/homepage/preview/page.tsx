@@ -47,6 +47,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const revision = <input type="hidden" name="revision" value={row.revision}/>;
   return <div className="space-y-5">
     <Link href="/admin/homepage" className="text-sm text-accent underline">რედაქტირებაზე დაბრუნება</Link>
+    <Link href="/admin/homepage/preview/catalog" prefetch={false} className="ml-4 text-sm text-accent underline">კატალოგის დიზაინი</Link>
     <header><h1 className="text-2xl font-bold">წინასწარი ნახვა</h1><p className="mt-1 text-ink-2">{presetNames[doc.preset]} · მონახაზი {row.revision}</p>
       <p className="mt-1 text-sm text-ink-2">ფასები და ხელმისაწვდომობა შემოწმების მომენტს შეესაბამება. მონახაზი ვიზიტორებისთვის მხოლოდ გამოქვეყნების შემდეგ გამოჩნდება.</p></header>
     <section className="space-y-3 rounded-card border border-line bg-surface p-4" aria-label="დიზაინის შედარება">
