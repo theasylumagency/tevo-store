@@ -1,4 +1,3 @@
-"use client";
 import Link from "next/link";
 import { navigationText as text } from "@/i18n/navigation";
 import { CartLink } from "@/components/cart/CartLink";
