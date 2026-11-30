@@ -1,5 +1,7 @@
 import { MAX_QUERY } from "@/lib/catalog/search-intent";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
+import { TRANSCRIPTION_PROMPT, transcriptionKeywords } from "@/lib/catalog/transcription-context";
+import { getIndex } from "@/lib/catalog";
 
 const formats: Record<string,string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg" };
 
@@ -16,8 +18,17 @@ export async function POST(req: Request) {
     const form = new FormData();
     const model = process.env.RODO_TRANSCRIPTION_MODEL || "gpt-transcribe";
     form.set("model", model);
-    if (model === "gpt-transcribe") form.append("languages[]", "ka");
-    else form.set("language", "ka");
+    // Catalog vocabulary helps the model hear „Hiromiki“ instead of „ჰირომიკო“. A missing catalog never blocks dictation.
+    const keywords = await getIndex().then(({ catalog, visible }) => transcriptionKeywords(catalog, visible), () => []);
+    if (model === "gpt-transcribe") {
+      form.append("languages[]", "ka");
+      form.set("prompt", TRANSCRIPTION_PROMPT);
+      keywords.forEach(keyword => form.append("keywords[]", keyword));
+    } else {
+      form.set("language", "ka");
+      // Older models take vocabulary only through the prompt.
+      form.set("prompt", TRANSCRIPTION_PROMPT + (keywords.length ? " " + keywords.join(", ") : ""));
+    }
     form.set("file", new Blob([bytes], { type: mime }), "search." + formats[mime]);
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST",
       headers: { Authorization: "Bearer " + key }, body: form, signal: AbortSignal.timeout(17000), cache: "no-store" });

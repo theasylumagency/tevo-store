@@ -93,6 +93,12 @@ export async function testSearchPilot({ browser, base }) {
     const suggestion = visible(page.locator("main").getByRole("link", {name:"შესაძლოა Hiromiki იგულისხმე?"}));
     await suggestion.click();
     await page.waitForURL(u => u.pathname.endsWith("/motoblock") && u.searchParams.get("brand") === "hiromiki");
+    // Reported in production: a brand named only in passing, inside a question, with no product type.
+    const passing = "ეგეთი რამაცა მირჩიეს, ჰირომიკო ქვია, მე მგონი. რა არის ნეტავ?";
+    await input.fill(passing); await input.press("Enter");
+    await page.waitForURL(u => u.searchParams.get("q") === passing);
+    await visible(page.locator("main [data-search-product]")).waitFor();
+    await visible(page.locator("main").getByText("Hiromiki ჩვენს კატალოგში", {exact: false})).waitFor();
     const shoppingQuestion = "მოტობლოკი, მოტობლოკს ვეძებ და რას მირჩევთ?";
     await input.fill(shoppingQuestion); await input.press("Enter");
     await page.waitForURL(u => u.searchParams.get("q") === shoppingQuestion);

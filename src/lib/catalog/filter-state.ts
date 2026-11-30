@@ -31,6 +31,8 @@ export function listingHref(pathname: string, query: ListingQuery): string {
   if (query.q) params.set("q", query.q);
   if (!query.exact && query.meaning) params.set("meaning", query.meaning);
   if (!query.exact && query.scope?.length) params.set("scope", query.scope.join(","));
+  if (!query.exact && query.guess?.type) params.set("guess_type", query.guess.type);
+  if (!query.exact && query.guess?.brand) params.set("guess_brand", query.guess.brand);
   if (query.exact) params.set("exact", "1");
   for (const key of Object.keys(query.filters).sort()) {
     const values = [...new Set(query.filters[key])].filter(Boolean).sort();

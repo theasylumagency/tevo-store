@@ -36,12 +36,20 @@ export interface ListingQuery {
   exact?: boolean;
   meaning?: string;
   scope?: string[];
+  /** Catalog type and brand ids proposed by the search model; checked against the catalog before use. */
+  guess?: { type?: string; brand?: string };
 }
 
 const RESERVED = new Set(["sort", "q", "exact", "price_from", "price_to", "page"]);
 
 function first(v: string | string[] | undefined) {
   return Array.isArray(v) ? v[0] : v;
+}
+
+const catalogId = /^[A-Za-z0-9_-]{1,40}$/;
+function guessOf(type?: string, brand?: string): { guess?: ListingQuery["guess"] } {
+  const guess = { ...(type && catalogId.test(type) ? { type } : {}), ...(brand && catalogId.test(brand) ? { brand } : {}) };
+  return guess.type || guess.brand ? { guess } : {};
 }
 
 export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_vocabulary" | "spec_vocabulary">): ListingQuery {
@@ -64,6 +72,7 @@ export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_
     q: first(sp.q)?.trim() || undefined,
     ...(isIntent(first(sp.meaning)) ? { meaning: first(sp.meaning) } : {}),
     ...(sp.scope ? { scope: contextIds(first(sp.scope)) } : {}),
+    ...guessOf(first(sp.guess_type), first(sp.guess_brand)),
     exact: first(sp.exact) === "1" || undefined,
   };
 }
@@ -123,7 +132,7 @@ export function getSearchResult(products: Product[], q: ListingQuery, catalog: C
   if (!index) { index = createSearchIndex(catalog, products); indexes.set(products, index); }
   if (!q.q) return { query: "", products: index.products.map((item) => ({ item, score: 0, match: "exact" })),
     total: index.products.length, correction: null, types: index.types, categories: index.categories };
-  return searchCatalog(index, q.q, { exact: q.exact, meaning: q.meaning, scope: q.scope });
+  return searchCatalog(index, q.q, { exact: q.exact, meaning: q.meaning, scope: q.scope, guess: q.guess });
 }
 
 export function applyQuery(products: Product[], q: ListingQuery, catalog: Catalog) {

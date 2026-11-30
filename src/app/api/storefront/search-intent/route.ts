@@ -2,6 +2,7 @@ import { DECISION_TASKS } from "@/lib/decisions/tasks";
 import { canAskModel, isIntent, knownIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
 import { sameStore, withinLimit, readBounded } from "@/lib/catalog/search-request";
 import { scrubPhrase, type ModelMiss } from "@/lib/analytics/search-sample";
+import { getIndex } from "@/lib/catalog";
 
 export async function POST(req: Request) {
   if (!sameStore(req)) return new Response(null, { status: 403 });
@@ -15,21 +16,39 @@ export async function POST(req: Request) {
     if (query.length > MAX_QUERY || !canAskModel(query) || knownIntent(query)) return none("empty/skipped");
     if (!withinLimit("search-intent-paid", 30) || !withinLimit("search-intent-day", 1500, 86400000)) return none("empty/skipped");
     const allowed = [...DECISION_TASKS.map(t => t.id), "unknown"];
+    // Offer only types and brands that have published products, so a guess always leads somewhere.
+    const { catalog, visible } = await getIndex();
+    const typeIds = new Set(visible.map(p => p.product_type)), brandIds = new Set(visible.map(p => p.brand).filter(Boolean));
+    const types = catalog.product_types.filter(t => typeIds.has(t.id));
+    const brands = catalog.brands.filter(b => brandIds.has(b.id));
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST", signal: AbortSignal.timeout(3000), cache: "no-store",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({ model: process.env.RODO_SEARCH_MODEL || "gpt-5.4-nano", store: false,
-        instructions: "Classify the Georgian shopper's requested work. Return unknown for unclear or unrelated requests, unsupported constraints, advice about reliability, negation or multiple tasks. Owning a machine does not mean shopping for it. Never recommend products. Allowed tasks: " + DECISION_TASKS.map(t => t.id + "=" + t.title).join(", "),
-        input: scrubPhrase(query), max_output_tokens: 80,
-        text: { format: { type: "json_schema", name: "search_task", strict: true, schema: { type: "object",
-          properties: { task: { type: "string", enum: allowed } }, required: ["task"], additionalProperties: false } } } }),
+        instructions: [
+          "A shopper in a Georgian farm and garden equipment store typed or dictated a search. Map it onto the store's catalog so the store can show the right products. Never recommend or invent products.",
+          "task: the work the shopper wants to do, if they describe one. Use unknown for unclear or unrelated requests, negation, several different tasks, or a machine they already own.",
+          "type: the product type they name or clearly describe, in any case form, transliteration or wording; otherwise none.",
+          "brand: the brand they name, even misheard or misspelled in dictation (for example „ჰირომიკო“ for Hiromiki); otherwise none. Do not guess a brand they did not try to name.",
+          "Tasks: " + DECISION_TASKS.map(t => t.id + "=" + t.title).join(", "),
+          "Types: " + types.map(t => t.id + "=" + t.name).join(", "),
+          "Brands: " + brands.map(b => b.id + "=" + b.name + (b.name_ka ? "/" + b.name_ka : "")).join(", "),
+        ].join("\n"),
+        input: scrubPhrase(query), max_output_tokens: 120,
+        text: { format: { type: "json_schema", name: "search_meaning", strict: true, schema: { type: "object",
+          properties: { task: { type: "string", enum: allowed }, type: { type: "string", enum: [...types.map(t => t.id), "none"] },
+            brand: { type: "string", enum: [...brands.map(b => b.id), "none"] } },
+          required: ["task", "type", "brand"], additionalProperties: false } } } }),
     });
     if (!response.ok) return none("empty/unavailable");
     const data = await response.json();
     if (data.status !== "completed") return none("empty/unavailable");
     const message = data.output?.find((item: {type: string}) => item.type === "message");
-    const value = JSON.parse(message?.content?.find((c: {type: string}) => c.type === "output_text")?.text ?? "{}").task;
-    if (value === "unknown") return none("empty/unknown");
-    return isIntent(value) && allowed.includes(value) ? Response.json({ meaning: value }) : none("empty/unavailable");
+    const reply = JSON.parse(message?.content?.find((c: {type: string}) => c.type === "output_text")?.text ?? "{}");
+    if (isIntent(reply.task) && allowed.includes(reply.task)) return Response.json({ meaning: reply.task });
+    const type = types.some(t => t.id === reply.type) ? reply.type : undefined;
+    const brand = brands.some(b => b.id === reply.brand) ? reply.brand : undefined;
+    if (type || brand) return Response.json({ meaning: null, ...(type ? { type } : {}), ...(brand ? { brand } : {}) });
+    return none(reply.task === "unknown" ? "empty/unknown" : "empty/unavailable");
   } catch { return none("empty/unavailable"); }
 }
