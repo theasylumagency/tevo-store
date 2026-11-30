@@ -68,8 +68,9 @@ export async function testSearchPilot({ browser, base }) {
     assert.equal(logged.postDataJSON().method, "soil");
     assert.ok(logged.postDataJSON().count > 0 && logged.postDataJSON().elapsed >= 3000);
     assert.equal((await logged.response()).status(), 204);
-    await input.waitFor();
-    assert.equal(await input.inputValue(), phrase);
+    const resultsSearch = visible(page.locator("[data-storefront-header]").getByTestId("header-search"));
+    await resultsSearch.waitFor();
+    assert.equal(await resultsSearch.inputValue(), phrase);
     assert.equal(await page.locator("[data-storefront-header]").getByTestId("header-search").filter({ visible: true }).count(), 1, "search returns to navigation on results");
     await visible(page.locator("main [data-search-product]")).waitFor();
 
