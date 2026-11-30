@@ -6,10 +6,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { releaseHomeAction, saveHomeDraftAction, uploadHomePhotoAction } from "@/app/actions/homepage";
 import type { Catalog, Product } from "@/lib/catalog/types";
 import {
-  blockNames, blocks, collectionSortNames, localTime, normalizeHome, presetNames, presetSummaries, presets, serviceNames,
+  blockNames, blocks, collectionSortNames, localTime, normalizeHome, presets, serviceNames,
   type Block, type HomeCollection, type HomeDocument, type HomeSchedule, type ServiceItem,
 } from "@/lib/homepage/model";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
+import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
+import type { StorefrontPresentation } from "@/config/presentation";
 import { selectCollection } from "@/lib/homepage/selection";
 import { button, field, primary } from "../catalog/styles";
 import { Choice, PhotoSettings, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
@@ -18,7 +20,7 @@ import { clearHomeRecovery, readHomeRecovery, writeHomeRecovery, type HomeRecove
 type Props = {
   draft: HomeDocument; published: HomeDocument; revision: number; updatedAt: string | null;
   catalog: Catalog; photos: Option[]; sales: string[]; schedule: HomeSchedule | null; now: number;
-  suggestedProductId?: string; initialSection?: "seasonal";
+  suggestedProductId?: string; initialSection?: "seasonal"; presentation: StorefrontPresentation;
 };
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 const descriptions: Record<Block | "intro", string> = {
@@ -42,8 +44,9 @@ function move<T>(items: T[], index: number, step: number) {
   return copy;
 }
 
-function LayoutSample({ preset }: { preset: HomeDocument["preset"] }) {
+function LayoutSample({ preset, lab }: { preset: HomeDocument["preset"]; lab: boolean }) {
   return <div aria-hidden="true" className="my-3 grid h-20 gap-1 rounded border border-line bg-bg p-2">
+    {lab && <span className="rounded border border-ink-2 bg-ink/20"/>}
     {preset === "offer" && <span className="rounded bg-accent/20"/>}
     {preset === "guide" && <span className="grid grid-cols-3 gap-1">{[0, 1, 2].map(n => <span key={n} className="rounded bg-accent/20"/>)}</span>}
     <span className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map(n => <span key={n} className="rounded bg-line"/>)}</span>
@@ -103,7 +106,9 @@ function CollectionFields({ collectionKey, collection, products, allProducts, ty
   }
 
 
-export function HomeEditor({ draft, published, revision, updatedAt, catalog, photos: initialPhotos, sales, schedule, now, suggestedProductId, initialSection }: Props) {
+export function HomeEditor({ draft, published, revision, updatedAt, catalog, photos: initialPhotos, sales, schedule, now, suggestedProductId, initialSection, presentation }: Props) {
+  const lab = presentation === "asylum-lab";
+  const { names: presetNames, summaries: presetSummaries } = homePriorityCopy(presentation);
   const router = useRouter();
   const [doc, setDoc] = useState(() => normalizeHome(draft));
   const latest = useRef(doc);
@@ -345,17 +350,17 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         {campaign && <p className="mt-1 text-sm text-ink-2">ძირითადი ვერსიის განახლება შესაძლებელია. კამპანიის დასრულების შემდეგ სწორედ ის გამოჩნდება.</p>}</div>
         <button type="button" className={button} disabled={busy || state === "conflict"} onClick={cancelSchedule}>{campaign ? "კამპანიის დასრულება" : !schedule.end && localTime(schedule.start) <= now ? "დაგეგმვის გაუქმება" : "განრიგის გაუქმება"}</button></div>
     </section>}
-    <fieldset className={panel}><legend className="px-1 font-semibold">განლაგება</legend>
+    <fieldset className={panel}><legend className="px-1 font-semibold">{lab ? "ოპერატიული პრიორიტეტი" : "განლაგება"}</legend>
       <div className="grid gap-3 md:grid-cols-3">{presets.map(preset => <label key={preset}
         className={"cursor-pointer rounded-card border p-3 " + (doc.preset === preset ? "border-accent bg-accent-soft" : "border-line")}>
         <span className="flex items-start gap-2 text-sm font-semibold"><input type="radio" name="preset" value={preset} className="mt-1"
           checked={doc.preset === preset} onChange={() => update("preset", preset)}/>{presetNames[preset]}</span>
-        <LayoutSample preset={preset}/><span className="block text-sm text-ink-2">{presetSummaries[preset]}</span>
-      </label>)}</div><p className="text-sm text-ink-2">კომპოზიციის შეცვლისას ტექსტები, ფოტოები და შერჩევები შენარჩუნდება.</p>
+        <LayoutSample preset={preset} lab={lab}/><span className="block text-sm text-ink-2">{presetSummaries[preset]}</span>
+      </label>)}</div><p className="text-sm text-ink-2">{lab ? "მთავარი ძიება, ბრენდის დიზაინი და ნავიგაცია უცვლელია. იცვლება შინაარსის პრიორიტეტი; ყველა შენახული ტექსტი, ფოტო და შერჩევა შენარჩუნდება." : "კომპოზიციის შეცვლისას ტექსტები, ფოტოები და შერჩევები შენარჩუნდება."}</p>
     </fieldset>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
       <section className={panel + " lg:sticky lg:top-4"}><h2 className="font-semibold">ბლოკები</h2>
-        <button type="button" aria-pressed={section === "intro"} onClick={() => setSection("intro")} className={button + (section === "intro" ? " bg-accent-soft" : "")}>შესავალი</button>
+        <button type="button" aria-pressed={section === "intro"} onClick={() => setSection("intro")} className={button + (section === "intro" ? " bg-accent-soft" : "")}>{lab ? "სარედაქციო შინაარსი" : "შესავალი"}</button>
         <ul className="divide-y divide-line">{[...layout, ...blocks.filter(key => !layout.includes(key))].map(key => {
           const index = layout.indexOf(key);
           return <li key={key} className="space-y-1 py-3"><div className="flex items-center gap-2">
@@ -366,17 +371,17 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
               <button type="button" disabled={index === layout.length - 1} aria-label={blockNames[key] + " ქვემოთ"} className="h-11 w-10 disabled:opacity-30" onClick={() => arrange(move(layout, index, 1))}>↓</button></div>}
           </div>{index < 0 && <p className="ml-6 text-xs text-ink-2">შენახულია · ამ კომპოზიციაში არ ჩანს</p>}</li>;
         })}</ul>
-        <p className="text-xs text-ink-2">პირველი ბლოკი კომპოზიციით განისაზღვრება. კატეგორიები და „რა გჭირდება?“ — ძიება, სამუშაო და ჩემი ტექნიკა — სამივე კომპოზიციაში ჩანს. დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში გამოჩნდება. ეს მუდმივი შესასვლელი ერთიანი კატალოგის ნაწილია.</p>
+        <p className="text-xs text-ink-2">{lab ? "ძიება პირველ ადგილზეა ყველა რეჟიმში. შემდეგ ჩანს არჩეული პრიორიტეტი და დარჩენილი ჩართული ბლოკები. სამუშაო, ჩემი ტექნიკა და აღმოჩენა ყოველთვის ხელმისაწვდომია; დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში ჩანს." : "პირველი ბლოკი კომპოზიციით განისაზღვრება. კატეგორიები და „რა გჭირდება?“ — ძიება, სამუშაო და ჩემი ტექნიკა — სამივე კომპოზიციაში ჩანს. დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში გამოჩნდება. ეს მუდმივი შესასვლელი ერთიანი კატალოგის ნაწილია."}</p>
       </section>
-      <section className={panel} aria-label="ბლოკის შინაარსი"><header><h2 className="font-semibold">{section === "intro" ? "შესავალი" : blockNames[section]}</h2>
-        <p className="mt-1 text-sm text-ink-2">{descriptions[section]}</p></header>
+      <section className={panel} aria-label="ბლოკის შინაარსი"><header><h2 className="font-semibold">{section === "intro" ? (lab ? "სარედაქციო შინაარსი" : "შესავალი") : blockNames[section]}</h2>
+        <p className="mt-1 text-sm text-ink-2">{lab && section === "intro" ? "შენი ტექსტი, ფოტო და ბმული მთავარ საკომუნიკაციო სივრცეს არ ცვლის; მორგებული შინაარსი მის შემდეგ ცალკე ჩანს." : descriptions[section]}</p></header>
         {section !== "intro" && !layout.includes(section) && <p className="rounded-card bg-bg p-3 text-sm text-ink-2">ამ ბლოკის შინაარსი ინახება. საჩვენებლად ჩართე ის ბლოკების სიაში.</p>}
         {section === "intro" && <>
-          <TextField label="მთავარი სათაური" value={doc.intro.title} onChange={title => patch("intro", { title })}/>
+          <TextField label={lab ? "სარედაქციო სათაური" : "მთავარი სათაური"} value={doc.intro.title} onChange={title => patch("intro", { title })}/>
           <TextField long label="შესავლის ტექსტი" value={doc.intro.text} onChange={text => patch("intro", { text })}/>
           <PhotoSettings value={doc.intro} photos={photos} uploading={uploading} onUpload={uploadPhoto} onChange={value => patch("intro", value)}/>
           <TargetFields value={doc.intro.target} categories={categories} types={types} products={products} photos={photoSet} onChange={target => patch("intro", { target })}/>
-          {doc.preset === "offer" && <p className="text-sm text-ink-2">აქტიური შეთავაზება პირველ ადგილზე გამოჩნდება. შესავალი მისთვის შემცვლელი შინაარსია.</p>}
+          {doc.preset === "offer" && <p className="text-sm text-ink-2">{lab ? "აქტიური შეთავაზება გამოჩნდება მუდმივი ძიების შემდეგ. სარედაქციო შინაარსი დამოუკიდებლად დარჩება." : "აქტიური შეთავაზება პირველ ადგილზე გამოჩნდება. შესავალი მისთვის შემცვლელი შინაარსია."}</p>}
         </>}
         {section === "catalog" && <>
           <TextField label="სექციის სათაური" value={doc.catalogTitle} onChange={value => update("catalogTitle", value)}/>
