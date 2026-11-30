@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { StorefrontPresentation } from "@/config/presentation";
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
 import { navigationText as text } from "@/i18n/navigation";
@@ -35,13 +37,16 @@ function BrandLinks({ index, category, close }: { index: CatalogSearchIndex; cat
   return <details className="my-4 rounded-xl border border-line p-3"><summary className="cursor-pointer font-semibold text-sm">ბრენდები ამ კატეგორიაში</summary><div className="mt-2 flex flex-wrap gap-2">{brands.map(b=><Link key={b.id} onNavigate={close} href={categoryHref(category)+"?"+new URLSearchParams({brand:b.id})} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">{b.name}<span className="text-ink-2">{counts.get(b.id)}</span></Link>)}</div></details>;
 }
 
-export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuantity }: {
+export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuantity, presentation = "standard" }: {
   contact: ContactPresentation;
+  presentation?: StorefrontPresentation;
   maxQuantity:number;
   storeName: string;
   nav: NavigationCategory[];
   searchIndex: CatalogSearchIndex;
 }) {
+  const pathname = usePathname();
+  const homeOwnsSearch = presentation === "asylum-lab" && pathname === "/";
   const panel = useCatalogPanel();
   const closePanel = panel?.closePanel;
   const open = panel?.selection !== null && panel?.selection !== undefined;
@@ -98,7 +103,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
           data-testid="catalog-trigger">
           <GridIcon size={19} /><span>{text.catalog}</span><ChevronIcon size={15} className="hidden rotate-90 lg:block" />
         </button>
-        <div className="col-span-3 row-start-2 min-w-0 lg:col-span-1 lg:col-start-3 lg:row-start-1"><SearchBox index={searchIndex} /></div>
+        {!homeOwnsSearch && <div className="col-span-3 row-start-2 min-w-0 lg:col-span-1 lg:col-start-3 lg:row-start-1"><SearchBox index={searchIndex} /></div>}
         <div className="col-start-3 row-start-1 justify-self-end lg:col-start-4 [&_a]:min-h-12 [&_a]:min-w-12 [&_a]:justify-center [&_a]:rounded-xl"><CartLink /></div>
       </div>
       <div className="border-t border-line/70">
