@@ -1,16 +1,5 @@
 /* Experiment 001. All overrides are inside the Lab homepage, including private admin preview. */
 .lab[data-home-presentation="asylum-lab"] {
-  --bg: #efeee8;
-  --surface: #fff;
-  --ink: #181b16;
-  --ink-2: #4c5146;
-  --line: #c8cbc0;
-  --accent: #344b16;
-  --accent-ink: #fff;
-  --accent-soft: #e5ebd6;
-  --radius: 4px;
-  --store-radius: 4px;
-  --store-radius-lg: 6px;
   --store-title-size: clamp(2.1rem, 5.5cqi, 4.75rem);
   --store-heading-size: clamp(1.4rem, 3cqi, 2.25rem);
   --store-section-gap: clamp(2rem, 5cqi, 4rem);
