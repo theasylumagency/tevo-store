@@ -13,29 +13,34 @@ import { searchCatalog, type CatalogSearchIndex, type SearchDocument } from "@/l
 import { formatNumber } from "@/lib/money";
 import { navigationText as text } from "@/i18n/navigation";
 import { ChevronIcon, CloseIcon, PackageIcon, SearchIcon } from "./StoreIcons";
+import homeSearch from "@/presentations/asylum-lab/search.module.css";
 
 const fieldClass = "h-12 min-w-0 flex-1 bg-transparent py-3 pl-11 pr-2 text-base text-ink outline-none placeholder:text-ink-2/80 lg:h-[52px]";
 const shellClass = "flex items-center rounded-xl border border-line bg-bg transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15";
 const searchHref = (query: string, exact = false) => `/search?${new URLSearchParams({ q: query, ...(exact ? { exact: "1" } : {}) }).toString()}`;
 
-export function SearchBox({ index }: { index: CatalogSearchIndex }) {
-  return <Suspense fallback={<SearchBoxFallback />}><SearchBoxWithLocation index={index} /></Suspense>;
+type SearchAppearance = "header" | "home";
+type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance };
+const placeholder = (appearance: SearchAppearance) => appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
+
+export function SearchBox({ index, appearance = "header" }: SearchBoxProps) {
+  return <Suspense fallback={<SearchBoxFallback appearance={appearance} />}><SearchBoxWithLocation index={index} appearance={appearance} /></Suspense>;
 }
 
-function SearchBoxWithLocation({ index }: { index: CatalogSearchIndex }) {
+function SearchBoxWithLocation({ index, appearance = "header" }: SearchBoxProps) {
   const params = useSearchParams();
   const pathname = usePathname();
   const initialQuery = pathname === "/search" ? params.get("q") ?? "" : "";
   const initialExact = pathname === "/search" && params.get("exact") === "1";
-  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} index={index} initialQuery={initialQuery} initialExact={initialExact} />;
+  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} index={index} initialQuery={initialQuery} initialExact={initialExact} appearance={appearance} />;
 }
 
-export function SearchBoxFallback() {
+export function SearchBoxFallback({ appearance = "header" }: { appearance?: SearchAppearance } = {}) {
   return (
-    <form action="/search" method="get" role="search" className="relative w-full" aria-label={text.search}>
-      <div className={shellClass}>
+    <form action="/search" method="get" role="search" className={"relative w-full" + (appearance === "home" ? " " + homeSearch.form : "")} aria-label={text.search}>
+      <div className={appearance === "home" ? homeSearch.shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
-        <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={text.searchPlaceholder} className={fieldClass} />
+        <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
         <button className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
       </div>
     </form>
@@ -51,7 +56,7 @@ type Suggestion = {
   count?: number;
 };
 
-function SearchBoxControl({ index, initialQuery, initialExact }: { index: CatalogSearchIndex; initialQuery: string; initialExact: boolean }) {
+function SearchBoxControl({ index, initialQuery, initialExact, appearance }: { index: CatalogSearchIndex; initialQuery: string; initialExact: boolean; appearance: SearchAppearance }) {
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -197,17 +202,17 @@ function SearchBoxControl({ index, initialQuery, initialExact }: { index: Catalo
   return (
     <form
       action="/search" method="get" role="search" aria-label={text.search}
-      className="relative w-full" onSubmit={submit}
+      className={"relative w-full" + (appearance === "home" ? " " + homeSearch.form : "")} onSubmit={submit}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { setOpen(false); setActive(-1); } }}
     >
-      <div className={shellClass}>
+      <div className={appearance === "home" ? homeSearch.shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
         <input
           ref={inputRef} type="search" name="q" role="combobox" aria-label={text.search}
           aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && activeItem ? `${id}-option-${active}` : undefined}
           autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}
-          readOnly={voiceBusy} placeholder={text.searchPlaceholder} value={value}
+          readOnly={voiceBusy} placeholder={placeholder(appearance)} value={value}
           onFocus={() => setOpen(true)} onKeyDown={keyDown}
           onChange={(event) => { cancelIntent(); setValue(event.target.value); setActive(-1); setOpen(true); }}
           className={`${fieldClass} [&::-webkit-search-cancel-button]:appearance-none`}
