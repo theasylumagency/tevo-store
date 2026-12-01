@@ -26,6 +26,10 @@ test("preview, select and refresh the paired historical catalog without creating
   const data: Catalog = JSON.parse(await readFile("data/catalog.json","utf8"));
   data.source = { kind: "khidi_api", mode: "showcase" };
   data.products = data.products.filter(p => p.visible).slice(0,2);
+  data.products[0].kit = ["საბურავი"];
+  data.products[0].editorial_links = [{kind:"compare", product_id:data.products[1].id}];
+  data.products[0].photo_selection_pending = true;
+  data.products[0].specs = [{ key:"power_hp", label:"სიმძლავრე", value:"8 ცხ.ძ.", source:"editorial" }];
   let status = 200, available = 1, loseReply = true, expired = false;
   const holds = new Map<string, string>();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
@@ -71,6 +75,11 @@ test("preview, select and refresh the paired historical catalog without creating
   assert.deepEqual(await readPublication(), active);
   assert.equal(active.source.mode, "showcase");
   assert.equal(active.products.length, 2);
+  assert.deepEqual(active.products[0].kit, ["საბურავი"]);
+  assert.deepEqual(active.products[0].editorial_links, data.products[0].editorial_links);
+  assert.deepEqual(active.products[0].specs, data.products[0].specs);
+  assert.equal(active.products[0].photo_selection_pending, true);
+  assert.deepEqual(active.products[0].relations, data.products[0].relations);
   await assert.rejects(createOrder({ items: [{ productId: data.products[0].id, qty: 1 }], name: "test", phone: "599000000",
     paymentMethod: "cash", deliveryMethod: "pickup", termsVersion: "test" }), /stock_unconfirmed/);
   assert.equal((await db.select().from(schema.orders)).length, 0);
