@@ -38,6 +38,7 @@ services:
       db: { condition: service_healthy }
     volumes:
       - ./media:/app/public/media:ro          # photos: rsync into ./media/originals, then POST /api/revalidate?tag=media
+      - reviewed_media:/app/.data/reviewed-media # verified Khidi photos; independent of read-only originals
       - home_media:/app/.data/home-media      # administrator uploads survive image updates
       - ./catalog:/app/catalog:ro             # catalog.json lives here (CATALOG_PATH); replace it, then POST /api/revalidate?tag=catalog
     ports:
@@ -88,5 +89,6 @@ services:
 volumes:
   pgdata:
   home_media:
+  reviewed_media:
   caddy_data:
   caddy_config:

@@ -27,7 +27,7 @@ export function productImages(media: MediaItem[], available: ReadonlySet<string>
       seen.add(image.file);
       return true;
     })
-    .map((image) => ({ src: `/media/${image.file}` }));
+    .map((image) => ({ src: `/media/${image.file}`, ...(editorialPhotoLabel(image) ? { label: editorialPhotoLabel(image) } : {}) }));
 }
 
 /** Source values sometimes already contain their unit. Display it only once. */
@@ -85,4 +85,10 @@ export function productQuantity(value: string | number, remaining: number) {
   if (!max) return 0;
   const numeric = Number(value);
   return Math.min(max, Math.max(1, Number.isFinite(numeric) ? Math.trunc(numeric) : 1));
+}
+
+
+/** An accepted visual edit is still editorial media, not mechanical evidence. */
+export function editorialPhotoLabel(image: MediaItem) {
+  return image.status === "editorial_illustration" ? "ილუსტრაცია" : image.status === "editorial_ai_edit" ? "AI-ით დამუშავებული ფოტო" : undefined;
 }

@@ -67,6 +67,12 @@ const product = z.looseObject({
   kit: z.array(text.min(1).max(300)).max(32).optional(),
   editorial_links: z.array(z.object({ kind: z.enum(["compare","alternative","attachment","part","kit","supply","fits"]), product_id: text.regex(/^at-\d+$/) })).max(32).optional(),
   photo_selection_pending: z.boolean().optional(),
+  reviewed_gallery: z.array(z.object({
+    file: text.regex(/^reviewed\/[a-f0-9]{64}\.webp$/),
+    role: z.enum(["main","gallery"]), position: z.number().int().positive(),
+    status: z.enum(["editorial_illustration","editorial_ai_edit"]).optional(),
+  })).min(1).max(32).refine(items => items.every((item, i) =>
+    item.position === i + 1 && item.role === (i === 0 ? "main" : "gallery"))).optional(),
   codes: z.record(text, text), attributes: z.record(text, z.union([text, z.boolean()])),
   specs: z.array(z.looseObject({ key: text, label: text, value: text, unit: text.optional(), num: z.number().optional() })),
   media: z.array(z.looseObject({ file: text.min(1).refine(path => !path.startsWith("/") && !/[\\?#]/.test(path) && !path.split("/").includes("..")), role: z.enum(["main","gallery"]), position: z.number().int() })),

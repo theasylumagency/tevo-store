@@ -66,6 +66,8 @@ export interface Product {
   kit?: string[];
   editorial_links?: EditorialLink[];
   photo_selection_pending?: boolean;
+  /** Upstream delivery plan; resolved before public publication. */
+  reviewed_gallery?: MediaItem[];
   description: string;
   compatibility: Compatibility | null;
   relations: Relation[];

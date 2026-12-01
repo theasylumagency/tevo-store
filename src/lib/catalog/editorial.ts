@@ -1,13 +1,16 @@
 import "server-only";
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { catalogEdits, catalogHistory, priceHistory, storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
 import { samePrice } from "./pricing";
-import { isShowcaseCatalog, type Catalog, type Product } from "./types";
-import { readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
+import { isShowcaseCatalog, type Product } from "./types";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
+import { readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
 import { recordDebuts } from "./debuts";
 import { reconcileSales } from "./sales";
@@ -43,20 +46,31 @@ async function recordPrices(tx: Tx, storeId: string, before: Product[], after: P
 type ShowcaseSelection = { digest: string; version: string; binding: string };
 export async function importCatalog(selection?: ShowcaseSelection, onlyActiveShowcase = false) {
   const db = await getDb();
-  const [observed] = await db.select({ digest: storeCatalogs.digest, source: sql<Catalog["source"]>`${storeCatalogs.source}->'source'` })
+  const [observed] = await db.select({ digest: storeCatalogs.digest, source: storeCatalogs.source, pairedStoreKey: storeCatalogs.pairedStoreKey })
     .from(storeCatalogs).where(forStore());
-  const active = isShowcaseCatalog(observed);
+  const active = isShowcaseCatalog(observed.source);
   if (onlyActiveShowcase && !active) return false;
   const paired = selection || active ? await readPairedShowcase() : null;
-  const input = paired?.input ?? await readCatalogInput();
+  const upstream = paired?.input ?? await readCatalogInput();
+  let input = upstream;
+  if (paired) {
+    const source = await materializeReviewedGalleries(upstream.source,
+      observed.pairedStoreKey === paired.storeKey && active ? observed.source : null,
+      (productId, digest) => readPairedReviewPhoto(paired.binding, paired.storeKey, productId, digest));
+    input = { source, digest: createHash("sha256").update(JSON.stringify(source)).digest("hex") };
+  }
   return db.transaction(async tx => {
     const row = await lockedCatalog(tx);
     if (paired) await verifyShowcaseBinding(tx, row.storeId, paired.binding);
-    if (selection && (!input.source.products.length || input.digest !== selection.digest ||
+    if (selection && (!input.source.products.length || upstream.digest !== selection.digest ||
         paired?.binding !== selection.binding || row.published.generated_at !== selection.version)) {
       throw new CatalogInputError("კატალოგი შეიცვალა ან ცარიელია. ხელახლა ნახეთ შედარება.");
     }
-    if (input.digest === row.digest && (paired?.storeKey ?? null) === row.pairedStoreKey) return false;
+    if ((paired?.storeKey ?? null) === row.pairedStoreKey) {
+      if (input.digest === row.digest) return false;
+      // A retained gallery comes from jsonb, which can reorder object keys. Photo order still matters.
+      if (paired && isDeepStrictEqual(input.source, row.source)) return false;
+    }
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);
     const previous = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
