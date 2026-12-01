@@ -73,7 +73,7 @@ test("versioned complete offers become exactly one order only on explicit accept
     const showcase = { ...publication, source: { kind: "khidi_api", mode: "showcase" } };
     await db.update(schema.storeCatalogs).set({ published: showcase }).where(eq(schema.storeCatalogs.storeId, "standard"));
     assert.equal((await decideOffer({ ...accept, version: 3 })).result, "unavailable");
-    assert.equal(await issueOffer(r.id, 3, offer), "unavailable");
+    assert.equal(await issueOffer(r.id, (await getAdminRequest(r.id))!.revision, offer), "unavailable");
     assert.equal((await db.select().from(schema.orders)).length, 0);
     await db.update(schema.storeCatalogs).set({ published: publication }).where(eq(schema.storeCatalogs.storeId, "standard"));
     const accepted = { ...accept, version: 3 };
