@@ -39,6 +39,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
       canonicalError = error instanceof CatalogInputError ? error.message : "ხიდის სრული კატალოგის წაკითხვა ვერ მოხერხდა.";
     }
   }
+  const pendingPhotos = row.source.products.filter(p => p.visible && p.photo_selection_pending);
   const currentIds = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
   const nextIds = new Set(candidate?.input.source.products.map(p => p.id));
   const removed = candidate ? row.published.products.filter(p => p.visible && !nextIds.has(p.id)) : [];
@@ -62,6 +63,11 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
     {role === "admin" && <details open={sp.showcase === "preview" || sp.canonical === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">კატალოგის წყარო</summary>
       <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის სატესტო კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
+      {pendingPhotos.length > 0 && <details className="mt-3 text-sm">
+        <summary className="cursor-pointer text-warn">Review-ში შერჩეული ფოტოები გადასატანია · {pendingPhotos.length}</summary>
+        <p className="mt-2 text-ink-2">ამ პროდუქტებზე მოქმედი გალერეა დროებით შენარჩუნებულია.</p>
+        <ul className="mt-2 space-y-1 pl-4">{pendingPhotos.map(p => <li key={p.id}><Link className="underline" href={"/admin/catalog/" + p.id}>{p.name}</Link> · {p.id}</li>)}</ul>
+      </details>}
       <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/catalog?showcase=preview">ხიდის სატესტო კატალოგის შედარება</Link>
       {previewError && <p role="alert">{previewError}</p>}
       {candidate && <form action={activateShowcaseAction} className="mt-3 space-y-2">

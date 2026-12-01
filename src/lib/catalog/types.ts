@@ -34,6 +34,9 @@ export interface Relation {
   reason?: string;
 }
 
+export type EditorialLinkKind = "compare" | "alternative" | "attachment" | "part" | "kit" | "supply" | "fits";
+export interface EditorialLink { kind: EditorialLinkKind; product_id: string }
+
 export interface Compatibility {
   product_types?: string[];
   brands?: string[] | null;
@@ -60,6 +63,9 @@ export interface Product {
   attributes: Record<string, string | boolean>;
   specs: Spec[];
   features: string[];
+  kit?: string[];
+  editorial_links?: EditorialLink[];
+  photo_selection_pending?: boolean;
   description: string;
   compatibility: Compatibility | null;
   relations: Relation[];
