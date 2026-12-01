@@ -58,9 +58,9 @@ services:
             sleep 15
           done) &
         fi
-        if [ -n "$KHIDI_WEBHOOK_SECRET" ] && [ -n "$KHIDI_WEBHOOK_STORE_KEY" ]; then
+        if [ -n "$$KHIDI_WEBHOOK_SECRET" ] && [ -n "$$KHIDI_WEBHOOK_STORE_KEY" ]; then
           (while true; do
-            curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $CRON_TOKEN" http://app:3000/api/cron/khidi-webhooks >/dev/null || echo "khidi webhook refresh unavailable"
+            curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $$CRON_TOKEN" http://app:3000/api/cron/khidi-webhooks >/dev/null || echo "khidi webhook refresh unavailable"
             sleep 3
           done) &
         fi
