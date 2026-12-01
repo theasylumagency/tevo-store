@@ -34,3 +34,7 @@
   .hero .eyebrow, .hero h1, .hero p:not(.count) { grid-column: 1; }
   .count { grid-column: 2; grid-row: 2; align-self: center; }
 }
+
+.searchPaths { display: flex; flex-wrap: wrap; gap: .5rem 1rem; min-width: 0; grid-column: 1 / -1; }
+.searchPaths a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-size: .875rem; text-decoration: underline; text-underline-offset: .25em; }
+.searchPaths a:hover { color: var(--accent); }
