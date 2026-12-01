@@ -21,10 +21,12 @@ async function Form() {
   const manual = hasStaffReservations(catalog);
   if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
+  const deliveryMethods = manual && store.deliveryFee === null && store.deliveryMethods.includes("pickup")
+    ? ["pickup" as const, ...store.deliveryMethods.filter(method => method !== "pickup")] : store.deliveryMethods;
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
     <CheckoutForm paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash")}
-                  deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
+                  deliveryMethods={deliveryMethods} regions={GEORGIA_REGIONS}
                   testMode={!manual && paymentsMode() === "test"} /></>
   );
 }
