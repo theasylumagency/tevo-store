@@ -89,6 +89,10 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               ["მოქმედი", canonical.activeCount],
+              ["ისტორიული წყაროდან", canonical.legacyCount],
+              ["კანონიკური მოქმედი", canonical.activeCanonicalCount],
+              ["კანონიკურად გადაყვანილი სულ", canonical.activatedCount],
+              ["გადაყვანილი, დროებით მოხსნილი", canonical.activatedUnavailable],
               ["სრულ წყაროში", canonical.canonicalCount],
               ["ხიდში ახლად შექმნილი", canonical.nativeCount],
               ["რჩება", canonical.retainedCount],
