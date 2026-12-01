@@ -195,13 +195,13 @@ export async function canonicalGalleryReady(product:Product) {
 /** Never publish a partially received canonical gallery or use a historical fallback. */
 export async function materializeCanonicalGalleries(source:Catalog):Promise<Catalog> {
   const products:Product[]=[];
+  const hidden=new Set<string>();
   for(const p of source.products) {
     if(p.catalog_origin!=="canonical") { products.push(p); continue; }
-    if(!await canonicalGalleryReady(p)) continue;
+    if(!await canonicalGalleryReady(p)) { hidden.add(p.id); continue; }
     const {canonical_gallery,...product}=p;
     products.push({...product,media:canonical_gallery!,photo_selection_pending:false});
   }
-  const visible=new Set(products.filter(p=>p.visible).map(p=>p.id));
-  return {...source,products:products.map(p=>({...p,relations:p.relations.filter(r=>visible.has(r.product_id)),
-    ...(p.editorial_links ? {editorial_links:p.editorial_links.filter(r=>visible.has(r.product_id))}: {})}))};
+  return {...source,products:products.map(p=>({...p,relations:p.relations.filter(r=>!hidden.has(r.product_id)),
+    ...(p.editorial_links ? {editorial_links:p.editorial_links.filter(r=>!hidden.has(r.product_id))}: {})}))};
 }
