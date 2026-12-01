@@ -30,7 +30,7 @@ export async function readPairedShowcase() {
   })) {
     throw new CatalogInputError("ხიდის პასუხი სატესტო ვიტრინის პირობებს არ შეესაბამება.");
   }
-  return { input, binding: active.id };
+  return { input, binding: active.id, storeKey: active.storeKey };
 }
 
 export async function verifyShowcaseBinding(tx: Tx, storeId: string, binding: string) {

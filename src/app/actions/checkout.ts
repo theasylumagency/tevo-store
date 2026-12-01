@@ -6,7 +6,7 @@ import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import { quoteCart, type Quote } from "@/lib/orders/quote";
 import { applyPaymentResult, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
-import { ReservationFailure } from "@/lib/orders/showcase";
+import { checkoutReceipt, ReservationFailure } from "@/lib/orders/showcase";
 import { paymentsMode } from "@/lib/payments/providers";
 import type { MessageKey } from "@/i18n";
 import { normalizePhone } from "@/lib/phone";
@@ -100,6 +100,11 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
     console.error("checkout failed", e);
     return { formError: "checkout.error.generic", values };
   }
+}
+
+export async function resumeCheckoutAction(id: string) {
+  if (!z.uuidv4().safeParse(id).success) return {state:"missing", url:null};
+  return checkoutReceipt(id);
 }
 
 /** Customer retries a failed online payment from the order page. */

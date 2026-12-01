@@ -2034,6 +2034,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
+        },
+        "paired_store_key": {
+          "name": "paired_store_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2838,6 +2844,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "hub_key": {
+          "name": "hub_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
         }
       },
       "indexes": {},
@@ -2863,6 +2876,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "order_id"
+          ]
+        },
+        "showcase_checkouts_hub_key_unique": {
+          "name": "showcase_checkouts_hub_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hub_key"
           ]
         }
       },

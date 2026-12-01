@@ -1,5 +1,8 @@
+ALTER TABLE "store_catalogs" ADD COLUMN "paired_store_key" text;
+--> statement-breakpoint
 CREATE TABLE "showcase_checkouts" (
-  "id" uuid PRIMARY KEY NOT NULL, "store_id" text NOT NULL, "store_key" text NOT NULL,
+  "id" uuid PRIMARY KEY NOT NULL, "hub_key" uuid NOT NULL DEFAULT gen_random_uuid(),
+  CONSTRAINT "showcase_checkouts_hub_key_unique" UNIQUE ("hub_key"), "store_id" text NOT NULL, "store_key" text NOT NULL,
   "fingerprint" text NOT NULL, "state" text NOT NULL, "payload" jsonb,
   "confirm_by" timestamptz NOT NULL, "checked_at" timestamptz DEFAULT now() NOT NULL,
   "order_id" uuid, "fulfillment_id" uuid,

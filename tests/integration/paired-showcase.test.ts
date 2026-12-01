@@ -7,6 +7,7 @@ import { seal } from "../../src/lib/khidi/credentials";
 import { readPairedShowcase } from "../../src/lib/khidi/showcase";
 import { importCatalog } from "../../src/lib/catalog/editorial";
 import { readPublication } from "../../src/lib/catalog/published";
+import { checkoutReceipt } from "../../src/lib/orders/showcase";
 import { quotePublication } from "../../src/lib/orders/quote";
 import { changeStatus, createOrder } from "../../src/lib/orders/service";
 import type { Catalog } from "../../src/lib/catalog/types";
@@ -89,6 +90,8 @@ test("preview, select and refresh the paired historical catalog without creating
   const first = await createOrder(input);
   assert.equal((await createOrder(input)).order.id, first.order.id);
   assert.equal(holds.size, 1);
+  assert.equal(holds.has(input.checkoutId), false);
+  assert.equal((await checkoutReceipt(input.checkoutId)).url, first.redirectUrl);
   await assert.rejects(createOrder({...input, phone:"599000001"}), /changed/);
   await assert.rejects(createOrder({...input, checkoutId:randomUUID()}), /declined/);
   assert.equal((await db.select().from(schema.orders)).length, 1);

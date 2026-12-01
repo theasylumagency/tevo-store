@@ -44,6 +44,9 @@ export async function existingAttempt(tx: Tx, id: string, input: Input) {
 export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) {
   const storeId = getStore().id;
   const active = await connection(tx, storeId);
+  const [catalog] = await tx.select({ key: schema.storeCatalogs.pairedStoreKey }).from(schema.storeCatalogs)
+    .where(eq(schema.storeCatalogs.storeId, storeId)).for("share");
+  if (catalog?.key !== active.storeKey) throw new ReservationFailure("pending");
   await tx.insert(attempts).values({ id, storeId, storeKey: active.storeKey, fingerprint: checkoutFingerprint(payload.input),
     state: "pending", confirmBy: new Date(Date.now() + 15 * 60_000), payload }).onConflictDoNothing();
   await existingAttempt(tx, id, payload.input);
@@ -56,7 +59,7 @@ async function command(tx: Tx, attempt: Attempt, body: Record<string, unknown>) 
   if (active.storeKey !== attempt.storeKey) throw new ReservationFailure("pending");
   const token = unseal(active.sealedBearer, attempt.storeId, active.id + ":bearer");
   const res = await fetch("https://api.khidi.app/api/v1/storefront/" + active.storeKey + "/showcase", {
-    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "Idempotency-Key": attempt.id },
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "Idempotency-Key": attempt.hubKey },
     redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000), body: JSON.stringify(body)
   });
   const answer: unknown = await res.json();
@@ -90,7 +93,8 @@ export async function finishAttempt(id: string) {
       return null;
     }
     const order = await insertValidatedOrder(tx, getStore(), frozen.input, frozen.quote, frozen.deliveryFee,
-      "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.id);
+      "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.hubKey);
+    await tx.update(orders).set({ khidiSyncedAt: new Date() }).where(eq(orders.id, order.id));
     await tx.update(attempts).set({ state: "accepted", orderId: order.id, fulfillmentId, payload: null,
       checkedAt: new Date() }).where(eq(attempts.id, id));
     return { order, created: true };
@@ -146,4 +150,13 @@ export async function reconcileShowcase() {
       if (cancelled) await notify("status_changed", cancelled);
     } catch { await db.update(attempts).set({checkedAt:sql`now()`}).where(eq(attempts.orderId,id)); }
   }
+}
+
+/** The browser's unguessable receipt never leaves this store. */
+export async function checkoutReceipt(id: string) {
+  const db = await getDb();
+  const [row] = await db.select({state:attempts.state, number: orders.number, token: orders.accessToken})
+    .from(attempts).leftJoin(orders, eq(orders.id, attempts.orderId))
+    .where(and(eq(attempts.id, id), eq(attempts.storeId, getStore().id)));
+  return {state:row?.state ?? "missing", url:row?.number && row.token ? "/order/" + row.number + "?t=" + row.token : null};
 }

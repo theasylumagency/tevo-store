@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { placeOrderAction, type CheckoutState } from "@/app/actions/checkout";
+import { placeOrderAction, resumeCheckoutAction, type CheckoutState } from "@/app/actions/checkout";
 import type { DeliveryMethod, PaymentMethod } from "@/config/store";
 import { t, type MessageKey } from "@/i18n";
 import { formatTetri } from "@/lib/money";
@@ -28,6 +28,37 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
   const formRef = useRef<HTMLFormElement>(null);
   const attemptRef = useRef<HTMLInputElement>(null);
+  const [recovering, setRecovering] = useState(false);
+  const clearCart = cart.clear;
+  useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      let id: string | null;
+      try { id = sessionStorage.getItem("checkout-attempt"); } catch { return; }
+      if (!id) return;
+      try {
+        const result = await resumeCheckoutAction(id);
+        if (disposed) return;
+        if (result.url) {
+          sessionStorage.removeItem("checkout-attempt");
+          clearCart();
+          window.location.assign(result.url);
+          return;
+        }
+        if (result.state === "declined") {
+          sessionStorage.removeItem("checkout-attempt");
+          if (attemptRef.current) attemptRef.current.value = "";
+        }
+        setRecovering(result.state === "pending");
+        if (result.state === "pending") timer = setTimeout(check, 6000);
+      } catch {
+        if (!disposed) timer = setTimeout(check, 10000);
+      }
+    }
+    void check();
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [clearCart, state]);
   const v = state.values ?? {};
   const [delivery, setDelivery] = useState<DeliveryMethod>((v.deliveryMethod as DeliveryMethod) || deliveryMethods[0]);
   const [payment, setPayment] = useState<PaymentMethod>((v.paymentMethod as PaymentMethod) || paymentMethods[0]);
@@ -61,6 +92,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   ] : []);
 
   if (!cart.ready) return <PurchaseLoading checkout />;
+  if (recovering) return <p role="status" className={ui.notice}>{t("checkout.error.reservation_pending")}</p>;
   if (!cart.items.length && !state.ok) {
     return <div className={styles.cartBody}>
       {notes.map((note) => <p key={note} className={ui.notice}>{t(note)}</p>)}
