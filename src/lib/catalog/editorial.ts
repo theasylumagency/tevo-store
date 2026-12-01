@@ -6,7 +6,7 @@ import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
 import { samePrice } from "./pricing";
-import { isShowcaseCatalog, type Catalog, type Product } from "./types";
+import { isShowcaseCatalog, type Product } from "./types";
 import { createHash } from "node:crypto";
 import { materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
 import { readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
