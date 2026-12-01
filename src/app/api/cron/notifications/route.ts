@@ -4,6 +4,7 @@ import { purgeSearchSamples } from "@/lib/analytics/search-report";
 import { expireDueShowcaseHolds, reconcileShowcase } from "@/lib/orders/showcase";
 import { dispatch } from "@/lib/messaging/outbox";
 import { hasBearer } from "@/lib/auth/bearer";
+import { purgeKhidiWebhookReceipts } from "@/lib/khidi/webhook";
 
 // The notifier already calls this route once a minute. A restarted app can check immediately.
 let checkAfter = 0;
@@ -24,6 +25,6 @@ async function refreshActiveShowcase() {
  */
 export async function POST(req: Request) {
   if (!hasBearer(req, "CRON_TOKEN")) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable"))]);
+  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable")), purgeKhidiWebhookReceipts().catch(() => console.error("webhook receipt retention unavailable"))]);
   return Response.json(result);
 }
