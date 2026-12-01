@@ -1,4 +1,5 @@
-import type { Catalog, Product } from "@/lib/catalog";
+import Link from "next/link";
+import type { Catalog, EditorialLinkKind, Product } from "@/lib/catalog";
 import { t, type MessageKey } from "@/i18n";
 import { formatSpec, groupProductSpecs } from "@/lib/catalog/product-presentation";
 import { productCopy } from "@/i18n/product";
@@ -62,4 +63,39 @@ export function ReviewPanel({ product, catalog }: { product: Product; catalog: C
       </dl>
     </section>
   );
+}
+
+
+const editorialLabels: Record<EditorialLinkKind, string> = {
+  compare: "შესადარებელი პროდუქტი", alternative: "ალტერნატივა", attachment: "დაკავშირებული დანადგარი",
+  part: "დაკავშირებული სათადარიგო ნაწილი", kit: "კომპლექტთან დაკავშირებული პროდუქტი",
+  supply: "დაკავშირებული სახარჯი მასალა", fits: "თავსებადობა დასაზუსტებელია",
+};
+
+/** Editorial suggestions never become compatibility evidence or inferred included parts. */
+export function EditorialProductInfo({ product, catalog }: { product: Product; catalog: Catalog }) {
+  const targets = new Map(catalog.products.filter(p => p.visible && p.id !== product.id).map(p => [p.id, p]));
+  const seen = new Set<string>();
+  const links = (product.editorial_links ?? []).flatMap(link => {
+    const target = targets.get(link.product_id);
+    if (!target || seen.has(target.id)) return [];
+    seen.add(target.id);
+    return [{ ...link, target }];
+  });
+  return <>
+    {!!product.kit?.length && <section className={styles.related} data-testid="reviewed-kit">
+      <h2 className="text-lg font-semibold">კომპლექტაცია</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5">{product.kit.map((item, i) => <li key={i}>{item}</li>)}</ul>
+    </section>}
+    {!!links.length && <section className={styles.related} data-testid="editorial-links">
+      <h2 className="text-lg font-semibold">დაკავშირებული პროდუქტები</h2>
+      <p className="mt-2 text-sm text-ink-2">შერჩევისას გადაამოწმე კონკრეტული მოდელი, შეერთება და კომპლექტაცია. კავშირი თავისთავად თავსებადობის დადასტურება არ არის.</p>
+      <ul className="mt-3 divide-y divide-line rounded-card border border-line">
+        {links.map(({ kind, target }) => <li key={target.id} className="p-3">
+          <span className="block text-sm text-ink-2">{editorialLabels[kind]}</span>
+          <Link className="font-medium underline" href={"/p/" + target.slug}>{target.name}</Link>
+        </li>)}
+      </ul>
+    </section>}
+  </>;
 }
