@@ -60,98 +60,98 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
 
   // Resolve commerce facts once; the chosen presentation only composes these slots.
   const heading = (<header className={styles.heading + (isLab ? " " + lab.heading + " " + theme.dark : "")}>
-          {isLab && <p className={lab.index}>EQUIPMENT / DATA SHEET</p>}
-          <div className={styles.identity}>
-            {brand && <p className={ui.eyebrow}>{brand}</p>}
-            {p.model && <p>{t("product.model")}: <span>{p.model}</span></p>}
-          </div>
-          {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
-          <Title className={ui.pageTitle}>{p.name}</Title>
-          {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
-          {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
-          {isLab && !preview && <nav className={lab.jumps} aria-label="პროდუქტის ინფორმაცია"><a href="#product-specifications">ტექნიკური მონაცემები ↘</a><a href="#product-choice-help">არჩევის გზები ↘</a></nav>}
-        </header>);
+      {isLab && <p className={lab.index}>EQUIPMENT / DATA SHEET</p>}
+      <div className={styles.identity}>
+        {brand && <p className={ui.eyebrow}>{brand}</p>}
+        {p.model && <p>{t("product.model")}: <span>{p.model}</span></p>}
+      </div>
+      {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
+      <Title className={ui.pageTitle}>{p.name}</Title>
+      {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
+      {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
+      {isLab && !preview && <nav className={lab.jumps} aria-label="პროდუქტის ინფორმაცია"><a href="#product-specifications">ტექნიკური მონაცემები ↘</a><a href="#product-choice-help">არჩევის გზები ↘</a></nav>}
+    </header>);
   const mediaPanel = (<div className={styles.media + (isLab ? " " + lab.media : "")}>
-          <Gallery key={p.id} images={images} alt={p.name} emptyLabel={t("product.no_photo")} />
-        </div>);
+      <Gallery key={p.id} images={images} alt={p.name} emptyLabel={t("product.no_photo")} />
+    </div>);
   const purchase = (<section className={styles.purchase + (isLab ? " " + lab.purchase : "")} aria-label={productCopy.price}>
-          {isLab && <p className={lab.index}>PRICE / AVAILABILITY</p>}
-          <p className={styles.priceLabel}>{productCopy.price}</p>
-          <Price price={p.price} size="lg" />
-          <p className={styles.availability} data-status={p.availability.status}>
-            <span aria-hidden="true" />{t(`product.availability.${p.availability.status}` as MessageKey)}
-          </p>
-          {preview ? <div className={styles.previewAction}>
-            <button className={ui.primaryAction} type="button" disabled>{productCopy.previewAction}</button>
-            <p>{productCopy.previewHint}</p>
-          </div> : <AddToCart key={p.id} disabled={purchaseBlocked}
-            disabledDescriptionId={purchaseBlocked ? `purchase-reason-${p.id}` : undefined}
-            maxQuantity={Math.min(store.maxQuantityPerLine, p.availability.available_to_sell ?? store.maxQuantityPerLine)} item={{
-              productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
-              image: images[0]?.src ?? null,
-            }} />}
-          {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
-          {purchaseBlocked && <div className={styles.purchaseRecovery}>
-            <p id={`purchase-reason-${p.id}`}>{unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
-            <div className={ui.actions}>
-              <Link href={preview ? "/info/contact" : "/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>{preview ? productCopy.contact : stockPending ? productCopy.stockContact : "სრული პირობების დაზუსტება"}</Link>
-              {(unavailable || stockPending) && <Link href={typeHref} className={ui.quietAction}>{productCopy.browseType}</Link>}
-            </div>
-          </div>}
+      {isLab && <p className={lab.index}>PRICE / AVAILABILITY</p>}
+      <p className={styles.priceLabel}>{productCopy.price}</p>
+      <Price price={p.price} size="lg" />
+      <p className={styles.availability} data-status={p.availability.status}>
+        <span aria-hidden="true" />{t(`product.availability.${p.availability.status}` as MessageKey)}
+      </p>
+      {preview ? <div className={styles.previewAction}>
+        <button className={ui.primaryAction} type="button" disabled>{productCopy.previewAction}</button>
+        <p>{productCopy.previewHint}</p>
+      </div> : <AddToCart key={p.id} disabled={purchaseBlocked}
+        disabledDescriptionId={purchaseBlocked ? `purchase-reason-${p.id}` : undefined}
+        maxQuantity={Math.min(store.maxQuantityPerLine, p.availability.available_to_sell ?? store.maxQuantityPerLine)} item={{
+          productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
+          image: images[0]?.src ?? null,
+        }} />}
+      {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
+      {purchaseBlocked && <div className={styles.purchaseRecovery}>
+        <p id={`purchase-reason-${p.id}`}>{unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
+        <div className={ui.actions}>
+          <Link href={preview ? "/info/contact" : "/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>{preview ? productCopy.contact : stockPending ? productCopy.stockContact : "სრული პირობების დაზუსტება"}</Link>
+          {(unavailable || stockPending) && <Link href={typeHref} className={ui.quietAction}>{productCopy.browseType}</Link>}
+        </div>
+      </div>}
 
-          {!preview && !purchaseBlocked && <Link href={"/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>სრული პირობების დაზუსტება</Link>}
-          {(store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
-            <h2>{productCopy.deliveryTitle}</h2>
-            <ul>
-              {store.deliveryMethods.includes("delivery") && <li>{store.deliveryFee === null
-                ? productCopy.deliveryUnknown
-                : store.deliveryFee === 0 ? productCopy.deliveryFree
-                : `${productCopy.deliveryFixed}: ${formatPrice(store.deliveryFee / 100)}.`}</li>}
-              {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
-                {store.contact.pickupAddress && <span className={styles.pickupAddress}>{store.contact.pickupAddress}</span>}
-              </li>}
-            </ul>
-            <Link href="/info/delivery" className={ui.quietAction}>{productCopy.deliveryDetails}</Link>
-          </div>}
-        </section>);
+      {!preview && !purchaseBlocked && <Link href={"/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>სრული პირობების დაზუსტება</Link>}
+      {(store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
+        <h2>{productCopy.deliveryTitle}</h2>
+        <ul>
+          {store.deliveryMethods.includes("delivery") && <li>{store.deliveryFee === null
+            ? productCopy.deliveryUnknown
+            : store.deliveryFee === 0 ? productCopy.deliveryFree
+            : `${productCopy.deliveryFixed}: ${formatPrice(store.deliveryFee / 100)}.`}</li>}
+          {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
+            {store.contact.pickupAddress && <span className={styles.pickupAddress}>{store.contact.pickupAddress}</span>}
+          </li>}
+        </ul>
+        <Link href="/info/delivery" className={ui.quietAction}>{productCopy.deliveryDetails}</Link>
+      </div>}
+    </section>);
   const summary = (highlights.length > 0 || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary + (isLab ? " " + lab.summary : "")}>
-          {(highlights.length > 0 || p.features.length > 0) && <section>
-            {isLab && <p className={lab.index}>KEY FACTS / SPECIFICATIONS</p>}
-            <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
-            {highlights.length > 0 && <dl className={styles.highlights}>
-              {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
-            </dl>}
-            {p.features.length > 0 && <ul className={styles.features}>
-              {p.features.map((feature, index) => <li key={`${index}-${feature}`}><span aria-hidden="true">✓</span><span>{feature}</span></li>)}
-            </ul>}
-          </section>}
-          <Compatibility data={compatibility} productId={p.id} />
-          {store.showReview && <ReviewPanel product={p} catalog={catalog} />}
-        </div>;
+      {(highlights.length > 0 || p.features.length > 0) && <section>
+        {isLab && <p className={lab.index}>KEY FACTS / SPECIFICATIONS</p>}
+        <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
+        {highlights.length > 0 && <dl className={styles.highlights}>
+          {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
+        </dl>}
+        {p.features.length > 0 && <ul className={styles.features}>
+          {p.features.map((feature, index) => <li key={`${index}-${feature}`}><span aria-hidden="true">✓</span><span>{feature}</span></li>)}
+        </ul>}
+      </section>}
+      <Compatibility data={compatibility} productId={p.id} />
+      {store.showReview && <ReviewPanel product={p} catalog={catalog} />}
+    </div>;
   const details = (<div id={isLab && !preview ? "product-specifications" : undefined} className={styles.details + (isLab ? " " + lab.details : "")} data-description={Boolean(p.description.trim())}>
-        <section>
-          <h2 className={ui.sectionTitle}>{t("product.specs")}</h2>
-          <SpecTable product={p} catalog={catalog} />
-        </section>
-        {p.description.trim() && <section>
-          <h2 className={ui.sectionTitle}>{t("product.description")}</h2>
-          {preview ? <Description text={p.description} /> :
-            <DescriptionVisibility key={p.id}><Description text={p.description} /></DescriptionVisibility>}
-        </section>}
+    <section>
+      <h2 className={ui.sectionTitle}>{t("product.specs")}</h2>
+      <SpecTable product={p} catalog={catalog} />
+    </section>
+    {p.description.trim() && <section>
+      <h2 className={ui.sectionTitle}>{t("product.description")}</h2>
+      {preview ? <Description text={p.description} /> :
+        <DescriptionVisibility key={p.id}><Description text={p.description} /></DescriptionVisibility>}
+    </section>}
       </div>);
   const guidance = !preview && <section id={isLab ? "product-choice-help" : undefined} className={ui.panel + (isLab ? " " + lab.guidance : "")} data-testid="product-decision-help">
-        {isLab && <p className={lab.index}>YOUR WORK / YOUR DECISION</p>}
-        <h2 className={ui.sectionTitle}>{isLab ? "შენი სამუშაოსთვის" : "გამოგადგება შენი სამუშაოსთვის?"}</h2>
-        <p className={ui.lead}>{isLab ? "სამუშაოს პირობები, ტექნიკის შესაძლებლობები და თავსებადობა — ინფორმაცია შენი არჩევანისთვის." : "შეამოწმე სამუშაოს პირობები, აუცილებელი მახასიათებლები და თავსებადობა. მხოლოდ ფასი ან ერთი ტექნიკური პარამეტრი საკმარისი არ არის."}</p>
-        <div className={ui.actions}>
-          {tasks.map(task => <Link key={task.id} href={"/choose/" + task.id} className={ui.secondaryAction}>{task.title} — რა გავითვალისწინო?</Link>)}
-          <Link href="/help" className={tasks.length ? ui.quietAction : ui.secondaryAction}>დახმარება არჩევაში</Link>
-        </div>
+    {isLab && <p className={lab.index}>YOUR WORK / YOUR DECISION</p>}
+    <h2 className={ui.sectionTitle}>{isLab ? "შენი სამუშაოსთვის" : "გამოგადგება შენი სამუშაოსთვის?"}</h2>
+    <p className={ui.lead}>{isLab ? "სამუშაოს პირობები, ტექნიკის შესაძლებლობები და თავსებადობა — ინფორმაცია შენი არჩევანისთვის." : "შეამოწმე სამუშაოს პირობები, აუცილებელი მახასიათებლები და თავსებადობა. მხოლოდ ფასი ან ერთი ტექნიკური პარამეტრი საკმარისი არ არის."}</p>
+    <div className={ui.actions}>
+      {tasks.map(task => <Link key={task.id} href={"/choose/" + task.id} className={ui.secondaryAction}>{task.title} — რა გავითვალისწინო?</Link>)}
+      <Link href="/help" className={tasks.length ? ui.quietAction : ui.secondaryAction}>დახმარება არჩევაში</Link>
+    </div>
       </section>;
 
   return (
     <article className={styles.product + (isLab ? " " + lab.product + (preview ? " " + theme.theme : "") : "")}
-      data-product-presentation={presentation} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview && !isLab ? "" : undefined}>
+      data-product-presentation={presentation} data-product-preview={preview ? "" : undefined} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview && !isLab ? "" : undefined}>
       {!preview && <JsonLd data={productLd(p, { brand, images: images.map((i) => i.src), storeName: store.name })} />}
       {!preview && <JsonLd data={breadcrumbLd(crumbs)} />}
       {!preview && <Breadcrumbs items={crumbs} />}
