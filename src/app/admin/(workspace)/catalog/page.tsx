@@ -10,7 +10,7 @@ import { readPairedShowcase } from "@/lib/khidi/showcase";
 import { CatalogInputError } from "@/lib/catalog/publication";
 import { activateShowcaseAction, importAction } from "@/app/actions/catalog";
 import { button, field } from "./styles";
-import { priceText } from "./format";
+import { priceText, stockText } from "./format";
 
 export const metadata = { title: "კატალოგის მართვა", robots: { index: false, follow: false } };
 
@@ -31,6 +31,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   const q = typeof sp.q === "string" ? sp.q.trim().toLocaleLowerCase().slice(0, 100) : "";
   const status = typeof sp.status === "string" ? sp.status : "";
   const rows = row.published.products.filter(p => {
+    if (status === "in-stock" && !(p.availability.available_to_sell && p.availability.available_to_sell > 0)) return false;
     const sale = row.saleWindows[p.id];
     if (status === "sales" && (!sale || sale.end <= checkedAt)) return false;
     const draft = edits.get(p.id)?.draft;
@@ -52,7 +53,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
       {candidate && <form action={activateShowcaseAction} className="mt-3 space-y-2">
         <p>ვიტრინაზე ჩანს {currentIds.size} · ხიდიდან გამოჩნდება {nextIds.size} · დაემატება {[...nextIds].filter(id => !currentIds.has(id)).length} · ამოიღება {removed.length}</p>
         {removed.length > 0 && <details><summary>ამოსაღები პროდუქტები</summary><ul>{removed.map(p => <li key={p.id}>{p.name} · {p.id}</li>)}</ul></details>}
-        <p>მარაგი დაუდასტურებელია. სატესტო ვიტრინაზე შეძენა გათიშულია.</p>
+        <p>დადებითი ონლაინ ნაშთი აქვს {candidate.input.source.products.filter(p => (p.availability.available_to_sell ?? 0) > 0).length} პროდუქტს.</p>
         <input type="hidden" name="digest" value={candidate.input.digest}/>
         <input type="hidden" name="version" value={row.published.generated_at}/>
         <input type="hidden" name="binding" value={candidate.binding}/>
@@ -67,13 +68,14 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
       <label className="min-w-48 flex-1 text-sm">ძიება<input name="q" defaultValue={q} placeholder="სახელი, SKU ან მოდელი" className={field}/></label>
       <label className="text-sm">მდგომარეობა<select name="status" defaultValue={status} className={field}>
         <option value="">ყველა</option><option value="draft">მონახაზით</option><option value="visible">საიტზე ჩანს</option>
-        <option value="sales">მაღაზიის მიმდინარე და დაგეგმილი აქციები</option><option value="hidden">დამალულია</option></select></label><button className={button}>ძებნა</button>
+        <option value="in-stock">დადასტურებული დადებითი ნაშთით</option><option value="sales">მაღაზიის მიმდინარე და დაგეგმილი აქციები</option><option value="hidden">დამალულია</option></select></label><button className={button}>ძებნა</button>
     </form>
     <div className="rounded-card border border-line bg-surface">
       <p className="border-b border-line px-4 py-2 text-sm text-ink-2">ნაპოვნია {rows.length} პროდუქტი</p>
       <ul className="divide-y divide-line">{rows.slice((page-1)*30, page*30).map(p => <li key={p.id}>
         <Link prefetch={false} href={"/admin/catalog/" + p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-bg">
           <span><span className="block font-medium">{p.name}</span><span className="text-sm text-ink-2">{p.id} · {p.model}</span></span>
+          <span className="text-sm">ონლაინ მარაგი · {stockText(p.availability)}</span>
           <span className="text-sm">{priceText(salePrice(p.price, row.saleWindows[p.id], checkedAt).promo ?? p.price.base)} · {edits.get(p.id)?.draft ? "მონახაზი" : p.visible ? "გამოქვეყნებულია" : "დამალულია"}</span>
         </Link></li>)}</ul>
     </div>

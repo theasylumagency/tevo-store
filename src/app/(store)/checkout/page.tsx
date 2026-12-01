@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import { availablePaymentMethods, paymentsMode } from "@/lib/payments/providers";
-import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { readPublication } from "@/lib/catalog/published";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { PurchaseLoading } from "@/components/cart/PurchaseStates";
@@ -17,13 +17,17 @@ export const metadata: Metadata = { title: t("checkout.title"), robots: { index:
 /** Payment options depend on runtime configuration (bank credentials), so they are read per request. */
 async function Form() {
   await connection();
-  if (isShowcaseCatalog(await readPublication())) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
+  const catalog = await readPublication();
+  const manual = hasStaffReservations(catalog);
+  if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
+  const deliveryMethods = manual && store.deliveryFee === null && store.deliveryMethods.includes("pickup")
+    ? ["pickup" as const, ...store.deliveryMethods.filter(method => method !== "pickup")] : store.deliveryMethods;
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
-    <CheckoutForm paymentMethods={availablePaymentMethods(store.id, store.paymentMethods)}
-                  deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
-                  testMode={paymentsMode() === "test"} /></>
+    <CheckoutForm paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash")}
+                  deliveryMethods={deliveryMethods} regions={GEORGIA_REGIONS}
+                  testMode={!manual && paymentsMode() === "test"} /></>
   );
 }
 

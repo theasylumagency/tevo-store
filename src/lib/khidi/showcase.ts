@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "@/lib/catalog/bootstrap";
 import { CatalogInputError } from "@/lib/catalog/publication";
-import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import type { Tx } from "@/lib/catalog/lock";
 import { unseal } from "./credentials";
 
@@ -23,10 +23,14 @@ export async function readPairedShowcase() {
     if (!res.ok) throw new CatalogInputError("ხიდის სატესტო კატალოგი მიუწვდომელია (HTTP " + res.status + ").");
     return res.json();
   } });
-  if (!isShowcaseCatalog(input.source) || input.source.products.some(p => !p.visible || p.availability.status !== "confirm_with_store")) {
+  if (!isShowcaseCatalog(input.source) || input.source.products.some(p => {
+    const qty = p.availability.available_to_sell;
+    const expected = qty == null ? "confirm_with_store" : qty > 0 ? "in_stock" : "out_of_stock";
+    return !p.visible || p.availability.status !== expected || (qty != null && !hasStaffReservations(input.source));
+  })) {
     throw new CatalogInputError("ხიდის პასუხი სატესტო ვიტრინის პირობებს არ შეესაბამება.");
   }
-  return { input, binding: active.id };
+  return { input, binding: active.id, storeKey: active.storeKey };
 }
 
 export async function verifyShowcaseBinding(tx: Tx, storeId: string, binding: string) {

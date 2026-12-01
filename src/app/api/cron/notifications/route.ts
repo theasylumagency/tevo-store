@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { importCatalog } from "@/lib/catalog/editorial";
 import { purgeSearchSamples } from "@/lib/analytics/search-report";
+import { expireDueShowcaseHolds, reconcileShowcase } from "@/lib/orders/showcase";
 import { dispatch } from "@/lib/messaging/outbox";
 import { hasBearer } from "@/lib/auth/bearer";
 
@@ -8,8 +9,9 @@ import { hasBearer } from "@/lib/auth/bearer";
 let checkAfter = 0;
 async function refreshActiveShowcase() {
   if (Date.now() < checkAfter) return;
-  checkAfter = Date.now() + 5 * 60_000;
+  checkAfter = Date.now() + 55_000;
   try {
+    await expireDueShowcaseHolds().catch(() => console.error("Showcase reservation expiry unavailable"));
     if (await importCatalog(undefined, true)) revalidateTag("catalog", { expire: 0 });
   } catch {
     console.error("Showcase refresh unavailable; keeping the local publication");
@@ -22,6 +24,6 @@ async function refreshActiveShowcase() {
  */
 export async function POST(req: Request) {
   if (!hasBearer(req, "CRON_TOKEN")) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), purgeSearchSamples().catch(() => console.error("search retention unavailable"))]);
+  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable"))]);
   return Response.json(result);
 }

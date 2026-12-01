@@ -9,7 +9,7 @@ import { restoreAction } from "@/app/actions/catalog";
 import { salePrice } from "@/lib/catalog/sale-model";
 import { SalePanel } from "./SalePanel";
 import { EditForm } from "../controls";
-import { dateText, priceText, ruleText } from "../format";
+import { dateText, priceText, ruleText, stockText } from "../format";
 import { button } from "../styles";
 
 export const metadata = { title: "პროდუქტის რედაქტირება", robots: { index: false, follow: false } };
@@ -34,6 +34,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
       <aside className="space-y-3 rounded-card border border-line bg-surface p-4 text-sm">
         <h2 className="text-base font-semibold">მაღაზიის მდგომარეობა</h2>
         <dl className="space-y-2">
+          <div><dt className="text-ink-2">ხელმისაწვდომი ონლაინ მარაგი</dt><dd>{stockText(published.availability)}</dd></div>
           <div><dt className="text-ink-2">წყაროს ფასი</dt><dd>{priceText(source.price.promo ?? source.price.base)}</dd></div>
           <div><dt className="text-ink-2">გამოქვეყნებული ფასი</dt><dd>{priceText(effective.promo ?? effective.base)}</dd></div>
           <div><dt className="text-ink-2">გამოყენებული წესი</dt><dd>{{product:"პროდუქტის დანამატი",store:"მაღაზიის დანამატი",source:"წყაროს ფასი"}[applied.origin]} · {ruleText(applied.rule)}</dd></div>

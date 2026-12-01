@@ -165,6 +165,7 @@ export type Payment = typeof payments.$inferSelect;
 
 /** Upstream input, pricing provenance and the already-prepared public read model. */
 export const storeCatalogs = pgTable("store_catalogs", {
+  pairedStoreKey: text("paired_store_key"),
   storeId: text("store_id").primaryKey(),
   digest: text("digest").notNull(),
   source: jsonb("source").$type<Catalog>().notNull(),
@@ -369,4 +370,18 @@ export const khidiConnections = pgTable("khidi_connections", {
   storeId: text("store_id").primaryKey(),
   active: jsonb("active").$type<PairedStore>(),
   application: jsonb("application").$type<PairingApplication>(),
+});
+
+export const showcaseCheckouts = pgTable("showcase_checkouts", {
+  hubKey: uuid("hub_key").notNull().unique().defaultRandom(),
+  id: uuid("id").primaryKey(),
+  storeId: text("store_id").notNull(),
+  storeKey: text("store_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  state: text("state").notNull(),
+  payload: jsonb("payload").$type<import("../lib/orders/showcase").FrozenCheckout>(),
+  confirmBy: timestamp("confirm_by", { withTimezone: true }).notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  orderId: uuid("order_id").unique().references(() => orders.id),
+  fulfillmentId: uuid("fulfillment_id"),
 });

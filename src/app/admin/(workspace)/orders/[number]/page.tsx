@@ -16,13 +16,14 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 
 const dt = new Intl.DateTimeFormat("ka-GE", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Tbilisi" });
 
-async function Detail({ params }: PageProps<"/admin/orders/[number]">) {
+async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number]">) {
   await connection();
   if (!(await isAdmin())) redirect("/admin/login");
   const { number } = await params;
   const data = await getOrderAdmin(number);
   if (!data) notFound();
   const { order, items, payments, events } = data;
+  const sp = await searchParams;
   const notes = await notificationsForOrder(order.id);
   const next = TRANSITIONS[order.status as OrderStatus] ?? [];
 
@@ -36,6 +37,7 @@ async function Detail({ params }: PageProps<"/admin/orders/[number]">) {
         <span className="text-sm text-ink-2">{dt.format(order.createdAt)}</span>
       </div>
 
+      {sp.stock === "check" && <p role="alert">გადაამოწმეთ ჯავშანი ხიდში. მომზადება და გაცემა საწყობის თანამშრომელმა უნდა დაადასტუროს.</p>}
       <section className="rounded-card border border-line bg-surface p-4">
         <h2 className="mb-3 font-semibold">{t("admin.change_status")}</h2>
         {next.length === 0 ? <p className="text-sm text-ink-2">{t("admin.no_transitions")}</p> : (

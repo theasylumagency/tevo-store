@@ -15,6 +15,7 @@ export interface QuoteLine {
   image: string | null;
   unitPrice: number;   // tetri
   qty: number;
+  maxQuantity?: number;
   lineTotal: number;   // tetri
 }
 
@@ -53,13 +54,14 @@ export function quotePublication(input: CartInputLine[], catalog: Catalog): Quot
     if (p.availability.status === "confirm_with_store") problems.push({ productId, kind: "stock_unconfirmed" });
     const price = p.price.promo ?? p.price.base;
     if (price === null || price <= 0) { problems.push({ productId, kind: "no_price" }); continue; }
-    const qty = Math.min(wanted, store.maxQuantityPerLine);
+    const maxQuantity = Math.min(store.maxQuantityPerLine, p.availability.available_to_sell ?? store.maxQuantityPerLine);
+    const qty = Math.min(wanted, maxQuantity);
     if (qty !== wanted) problems.push({ productId, kind: "qty_clamped" });
     const unitPrice = toTetri(price);
     const img = mainImage(p);
     lines.push({
       productId, slug: p.slug, name: p.name, model: p.model, brand: p.brand ? brands.get(p.brand) ?? null : null,
-      image: img ? `/media/${img.file}` : null, unitPrice, qty, lineTotal: unitPrice * qty,
+      image: img ? `/media/${img.file}` : null, unitPrice, qty, maxQuantity, lineTotal: unitPrice * qty,
     });
   }
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);

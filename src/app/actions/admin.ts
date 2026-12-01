@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, setStaffSession, requireAdmin } from "@/lib/auth/admin";
 import { loginRole } from "@/lib/auth/session";
 import { hasStaff, authenticateStaff } from "@/lib/auth/staff";
+import { ReservationFailure } from "@/lib/orders/showcase";
 import { addNote, changeStatus } from "@/lib/orders/service";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/orders/status";
 
@@ -42,7 +43,11 @@ export async function changeStatusAction(form: FormData) {
   const number = String(form.get("number") ?? "");
   const to = String(form.get("to") ?? "") as OrderStatus;
   if (!ORDER_STATUSES.includes(to)) throw new Error("bad status");
-  await changeStatus(number, to, String(form.get("note") ?? "").trim().slice(0, 2000) || null, actor.label);
+  try { await changeStatus(number, to, String(form.get("note") ?? "").trim().slice(0, 2000) || null, actor.label); }
+  catch (error) {
+    if (error instanceof ReservationFailure) redirect("/admin/orders/" + encodeURIComponent(number) + "?stock=check");
+    throw error;
+  }
   updateTag("home-sales");
   redirect(`/admin/orders/${number}`);
 }
