@@ -6,7 +6,9 @@ import { requireCatalogRole } from "@/lib/auth/admin";
 import { adminCatalog } from "@/lib/catalog/editorial";
 import { salePrice } from "@/lib/catalog/sale-model";
 import { isShowcaseCatalog } from "@/lib/catalog/types";
-import { readPairedShowcase } from "@/lib/khidi/showcase";
+import { readPairedShowcase, readPairedCanonicalCatalog } from "@/lib/khidi/showcase";
+import { compareCanonicalCatalog } from "@/lib/khidi/catalog-readiness";
+import { getAvailableMedia } from "@/lib/media";
 import { CatalogInputError } from "@/lib/catalog/publication";
 import { activateShowcaseAction, importAction } from "@/app/actions/catalog";
 import { button, field } from "./styles";
@@ -24,6 +26,18 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   if (role === "admin" && sp.showcase === "preview") {
     try { candidate = await readPairedShowcase(); }
     catch (error) { previewError = error instanceof CatalogInputError ? error.message : "ხიდის კატალოგის წაკითხვა ვერ მოხერხდა."; }
+  }
+  let canonical: ReturnType<typeof compareCanonicalCatalog> | undefined;
+  let canonicalAt: string | undefined;
+  let canonicalError: string | undefined;
+  if (role === "admin" && sp.canonical === "preview") {
+    try {
+      const [result, files] = await Promise.all([readPairedCanonicalCatalog(), getAvailableMedia()]);
+      canonical = compareCanonicalCatalog(row.source, result.input.source, new Set(files));
+      canonicalAt = result.input.source.generated_at;
+    } catch (error) {
+      canonicalError = error instanceof CatalogInputError ? error.message : "ხიდის სრული კატალოგის წაკითხვა ვერ მოხერხდა.";
+    }
   }
   const currentIds = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
   const nextIds = new Set(candidate?.input.source.products.map(p => p.id));
@@ -45,7 +59,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
     <header><p className="text-sm text-ink-2">{getStore().name}</p><h1 className="text-2xl font-bold">პროდუქტების მართვა</h1></header>
     {typeof sp.error === "string" && <p role="alert" className="text-warn">{sp.error}</p>}
     {sp.imported && <p role="status" className="text-accent">კატალოგი წყაროსთან სინქრონიზებულია.</p>}
-    {role === "admin" && <details open={sp.showcase === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
+    {role === "admin" && <details open={sp.showcase === "preview" || sp.canonical === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">კატალოგის წყარო</summary>
       <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის სატესტო კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
       <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/catalog?showcase=preview">ხიდის სატესტო კატალოგის შედარება</Link>
@@ -59,6 +73,45 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
         <input type="hidden" name="binding" value={candidate.binding}/>
         <button disabled={!nextIds.size} className={button}>{showcase ? "შედარებული ვერსიის განახლება" : "ვიტრინის ხიდზე გადაყვანა"}</button>
       </form>}
+      <section className="mt-4 space-y-3 border-t border-line pt-4">
+        <h2 className="font-medium">სრული კატალოგისთვის მზადყოფნა</h2>
+        <p className="text-sm text-ink-2">შედარება მხოლოდ წაკითხვის რეჟიმშია. მაღაზიის მოქმედ კატალოგს, ფასებსა და შეკვეთებს არ ცვლის.</p>
+        <Link prefetch={false} className="inline-block underline" href="/admin/catalog?canonical=preview">სრული კატალოგის შედარება</Link>
+        {canonicalError && <p role="alert" className="text-warn">{canonicalError}</p>}
+        {canonical && <div className="space-y-3 text-sm">
+          <p className="text-ink-2">წყაროს ვერსია: {canonicalAt}</p>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[
+              ["მოქმედი", canonical.activeCount],
+              ["სრულ წყაროში", canonical.canonicalCount],
+              ["რჩება", canonical.retainedCount],
+              ["სრულ წყაროში ჯერ არ არის", canonical.absent.length],
+              ["დაემატებოდა", canonical.added.length],
+              ["ადგილობრივი მთავარი ფოტო აკლია", canonical.missingMain.length],
+            ].map(([label, count]) => <div key={label} className="rounded-card border border-line p-3"><dt>{label}</dt><dd className="mt-1 text-xl font-bold">{count}</dd></div>)}
+          </dl>
+          {canonical.canonicalCount === 0 && <p role="status" className="text-warn">სრული წყარო ცარიელია. მოქმედი ვიტრინა უცვლელია.</p>}
+          {([
+            ["სრულ კატალოგში არ მოხვდა", canonical.absent],
+            ["ახალი სრული წყაროსთვის", canonical.added],
+            ["ფასი არ არის", canonical.missingPrice],
+            ["მარაგი დასადასტურებელია", canonical.stockUnconfirmed],
+            ["მთავარი ფოტო ადგილობრივად მიუწვდომელია", canonical.missingMain],
+          ] as const).map(([label, items]) => <details key={label}><summary className="cursor-pointer">{label} · {items.length}</summary>
+            <ul className="mt-2 space-y-1 pl-4">{items.map(p => <li key={p.id}>{p.name} · {p.id}</li>)}</ul>
+          </details>)}
+          <details><summary className="cursor-pointer">წყაროს ფასის ცვლილებები · {canonical.changedPrices.length}</summary>
+            <ul className="mt-2 space-y-1 pl-4">{canonical.changedPrices.map(p => <li key={p.id}>{p.name} · {priceText(p.before)} → {priceText(p.after)}</li>)}</ul>
+          </details>
+          <details><summary className="cursor-pointer">პროდუქტის მისამართის ცვლილებები · {canonical.changedSlugs.length}</summary>
+            <ul className="mt-2 space-y-1 pl-4">{canonical.changedSlugs.map(p => <li key={p.id}>{p.name} · {p.before} → {p.slug}</li>)}</ul>
+          </details>
+          <details><summary className="cursor-pointer">ადგილობრივ ინდექსში არმყოფი ფოტოები · {canonical.missingMedia.length}</summary>
+            <ul className="mt-2 space-y-1 break-all pl-4">{canonical.missingMedia.map(file => <li key={file}>{file}</li>)}</ul>
+          </details>
+          <p className="text-ink-2">შედარებულია წყაროს ფასები, მაღაზიის დანამატებისა და აქციების გარეშე. არმყოფი პროდუქტის მიზეზი შეიძლება იყოს READY, გამოქვეყნების ან კონტენტის მოთხოვნა. ფოტოების სია ეყრდნობა მაღაზიის ადგილობრივ ინდექსს.</p>
+        </div>}
+      </section>
       <form action={importAction} className="mt-3 space-y-2">
         <p className="text-sm text-ink-2">იმპორტის შემდეგ მაღაზიის საკუთარი ტექსტები, დანამატები და მონახაზები შენარჩუნდება.</p>
         <button className={button}>იმპორტის გაშვება</button>

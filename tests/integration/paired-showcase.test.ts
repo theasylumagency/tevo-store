@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { getDb, schema } from "../../src/db";
 import { seal } from "../../src/lib/khidi/credentials";
-import { readPairedShowcase } from "../../src/lib/khidi/showcase";
+import { readPairedShowcase, readPairedCanonicalCatalog } from "../../src/lib/khidi/showcase";
+import { compareCanonicalCatalog } from "../../src/lib/khidi/catalog-readiness";
 import { importCatalog } from "../../src/lib/catalog/editorial";
 import { readPublication } from "../../src/lib/catalog/published";
 import { checkoutReceipt, expireDueShowcaseHolds, reconcileShowcase } from "../../src/lib/orders/showcase";
@@ -28,7 +29,7 @@ test("preview, select and refresh the paired historical catalog without creating
   let status = 200, available = 1, loseReply = true, expired = false;
   const holds = new Map<string, string>();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    assert.equal(url, "https://api.khidi.app/api/v1/storefront/store-42/showcase");
+    assert.ok(["https://api.khidi.app/api/v1/storefront/store-42/showcase", "https://api.khidi.app/api/v1/storefront/store-42/catalog"].includes(url));
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
     assert.equal(init.redirect, "error");
     if (init.method === "POST") {
@@ -48,6 +49,7 @@ test("preview, select and refresh the paired historical catalog without creating
       if (body.action === "cancel") { available++; return Response.json({ status: "CANCELLED" }); }
       return Response.json({status: expired ? "CANCELLED" : "REQUESTED"});
     }
+    if (url.endsWith("/catalog")) return Response.json({ ...data, source: { kind: "khidi_api" }, products: [] }, { status });
     return Response.json(data, { status });
   });
   const selected = await readPairedShowcase();
@@ -60,6 +62,13 @@ test("preview, select and refresh the paired historical catalog without creating
   const fresh = await readPairedShowcase();
   assert.equal(await importCatalog({ ...preview, digest: fresh.input.digest }), true);
   const active = await readPublication();
+  const canonical = await readPairedCanonicalCatalog();
+  assert.equal(canonical.binding, id);
+  const report = compareCanonicalCatalog(active, canonical.input.source, new Set());
+  assert.equal(report.activeCount, 2);
+  assert.equal(report.canonicalCount, 0);
+  assert.equal(report.absent.length, 2);
+  assert.deepEqual(await readPublication(), active);
   assert.equal(active.source.mode, "showcase");
   assert.equal(active.products.length, 2);
   await assert.rejects(createOrder({ items: [{ productId: data.products[0].id, qty: 1 }], name: "test", phone: "599000000",
