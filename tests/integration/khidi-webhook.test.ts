@@ -20,7 +20,7 @@ test("signed webhook receipts coalesce, reject cross-store events and survive an
   await db.insert(schema.khidiConnections).values({ storeId: "rodo", active: { id: binding, storeKey: "store-42",
     sealedBearer: seal(bearer, "rodo", binding + ":bearer") } });
   const data: Catalog = JSON.parse(await readFile("data/catalog.json", "utf8"));
-  data.source = { kind: "khidi_api", mode: "showcase", orders: "staff_reservation" };
+  data.source = { kind: "khidi_api", mode: "showcase", transition: "canonical_v1", canonical_activated_ids: [], orders: "staff_reservation" };
   data.products = data.products.filter(p => p.visible).slice(0, 1);
   data.products[0].price = { currency: "GEL", base: 100, promo: null };
   data.products[0].availability = { status: "in_stock", available_to_sell: 3 };
@@ -28,7 +28,7 @@ test("signed webhook receipts coalesce, reject cross-store events and survive an
   const invalidate = () => { invalidations++; };
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     fetches++;
-    assert.equal(url, "https://api.khidi.app/api/v1/storefront/store-42/showcase");
+    assert.equal(url, "https://api.khidi.app/api/v1/storefront/store-42/showcase?mode=hybrid");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
     return Response.json(data, { status: offline ? 503 : 200 });
   });
