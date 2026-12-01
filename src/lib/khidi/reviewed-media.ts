@@ -44,7 +44,7 @@ async function boundedBody(response: Response) {
   return Buffer.concat(chunks, bytes);
 }
 
-export async function ensureReviewedPhoto(digest: string, load: () => Promise<Response>) {
+async function downloadReviewedPhoto(digest: string, load: () => Promise<Response>) {
   const filename = digest + ".webp";
   if (!filenamePattern.test(filename)) throw new Error("Invalid photo digest");
   if (await readReviewedPhoto(filename)) return true;
@@ -66,6 +66,16 @@ export async function ensureReviewedPhoto(digest: string, load: () => Promise<Re
     await rename(temp, path.join(directory(), filename));
   } finally { await rm(temp, { force: true }); }
   return true;
+}
+
+const inFlight = new Map<string, Promise<boolean>>();
+export async function ensureReviewedPhoto(digest: string, load: () => Promise<Response>) {
+  const existing = inFlight.get(digest);
+  if (existing) return existing;
+  const task = downloadReviewedPhoto(digest, load);
+  inFlight.set(digest, task);
+  try { return await task; }
+  finally { if (inFlight.get(digest) === task) inFlight.delete(digest); }
 }
 
 type PhotoLoader = (productId: string, digest: string) => Promise<Response>;
@@ -103,6 +113,17 @@ export async function materializeReviewedGalleries(source: Catalog, previous: Ca
     }));
   }
   const old = new Map(previous?.products.map(p => [p.id, p]) ?? []);
+  const fallback = new Map<string, Catalog["products"][number]["media"]>();
+  for (const p of source.products) {
+    if (!p.photo_selection_pending && !p.reviewed_gallery?.length) continue;
+    const prior = old.get(p.id)?.media;
+    if (!prior) continue;
+    const checks = await Promise.all(prior.map(async photo => {
+      const digest = referencePattern.exec(photo.file)?.[1];
+      return !digest || !!await readReviewedPhoto(digest + ".webp");
+    }));
+    if (checks.every(Boolean)) fallback.set(p.id, prior);
+  }
   return { ...source, products: source.products.map(p => {
     const { reviewed_gallery: desired, ...product } = p;
     if (desired?.length && desired.every(photo => {
@@ -112,7 +133,7 @@ export async function materializeReviewedGalleries(source: Catalog, previous: Ca
       return { ...product, media: desired, photo_selection_pending: false };
     }
     if (product.photo_selection_pending || desired?.length) {
-      return { ...product, media: old.get(p.id)?.media ?? p.media, photo_selection_pending: true };
+      return { ...product, media: fallback.get(p.id) ?? p.media, photo_selection_pending: true };
     }
     return product;
   }) };
