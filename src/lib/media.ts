@@ -11,7 +11,7 @@ export async function getAvailableMedia(): Promise<string[]> {
   cacheLife("hours");
   cacheTag("media");   // photos live on a volume next to the app: refreshed via POST /api/revalidate?tag=media
   cacheTag("catalog"); // publishing a complete reviewed gallery invalidates the available-file list
-  const uploaded = [...await homeMediaFiles(), ...await reviewedMediaFiles()];
+  const uploaded = [...await homeMediaFiles(), ...await reviewedMediaFiles(), ...await reviewedMediaFiles("canonical")];
   try {
     const dir = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "media", "originals");
     return [...(await readdir(dir)).map((f) => `originals/${f}`), ...uploaded];

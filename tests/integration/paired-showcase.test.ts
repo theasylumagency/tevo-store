@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { getDb, schema } from "../../src/db";
 import { seal } from "../../src/lib/khidi/credentials";
-import { readPairedShowcase, readPairedCanonicalCatalog } from "../../src/lib/khidi/showcase";
+import { readPairedShowcase, readPairedCanonicalCatalog, readPairedCanonicalPhoto } from "../../src/lib/khidi/showcase";
 import { compareCanonicalCatalog } from "../../src/lib/khidi/catalog-readiness";
 import { importCatalog } from "../../src/lib/catalog/editorial";
 import { readPublication } from "../../src/lib/catalog/published";
@@ -32,7 +32,14 @@ test("preview, select and refresh the paired historical catalog without creating
   data.products[0].specs = [{ key:"power_hp", label:"სიმძლავრე", value:"8 ცხ.ძ.", source:"editorial" }];
   let status = 200, available = 1, loseReply = true, expired = false;
   const holds = new Map<string, string>();
+  let canonicalProducts: Catalog["products"] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("/catalog?")) {
+      assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
+      assert.equal(init.redirect,"error");
+      assert.equal(url,"https://api.khidi.app/api/v1/storefront/store-42/catalog?product=p-"+"a".repeat(32)+"&photo="+"b".repeat(64));
+      return new Response("test");
+    }
     assert.ok(["https://api.khidi.app/api/v1/storefront/store-42/showcase", "https://api.khidi.app/api/v1/storefront/store-42/catalog"].includes(url));
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
     assert.equal(init.redirect, "error");
@@ -53,7 +60,7 @@ test("preview, select and refresh the paired historical catalog without creating
       if (body.action === "cancel") { available++; return Response.json({ status: "CANCELLED" }); }
       return Response.json({status: expired ? "CANCELLED" : "REQUESTED"});
     }
-    if (url.endsWith("/catalog")) return Response.json({ ...data, source: { kind: "khidi_api" }, products: [] }, { status });
+    if (url.endsWith("/catalog")) return Response.json({ ...data, source: { kind: "khidi_api" }, products: canonicalProducts }, { status });
     return Response.json(data, { status });
   });
   const selected = await readPairedShowcase();
@@ -72,6 +79,19 @@ test("preview, select and refresh the paired historical catalog without creating
   assert.equal(report.activeCount, 2);
   assert.equal(report.canonicalCount, 0);
   assert.equal(report.absent.length, 2);
+  const nativeId = "p-"+"a".repeat(32), digest = "b".repeat(64);
+  canonicalProducts = [{...data.products[0], id:nativeId, legacy_wp_id:null,
+    canonical_gallery:[{file:"canonical/"+digest+".webp",role:"main",position:1,width:1600}]}];
+  const expanded = await readPairedCanonicalCatalog();
+  const readiness = compareCanonicalCatalog(active,expanded.input.source,new Set(["canonical/"+digest+".webp"]));
+  assert.equal(readiness.nativeCount,1);
+  assert.equal(readiness.added[0].id,nativeId);
+  assert.equal(readiness.slugConflicts[0].id,nativeId);
+  assert.equal(readiness.missingDeliveryPlan.length,0);
+  assert.equal(readiness.missingMain.length,0);
+  assert.equal((await readPairedCanonicalPhoto(id,"store-42",nativeId,digest)).status,200);
+  await assert.rejects(readPairedCanonicalPhoto(randomUUID(),"store-42",nativeId,digest));
+  assert.deepEqual(await readPublication(),active);
   assert.deepEqual(await readPublication(), active);
   assert.equal(active.source.mode, "showcase");
   assert.equal(active.products.length, 2);

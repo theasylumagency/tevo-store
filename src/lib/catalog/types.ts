@@ -68,6 +68,8 @@ export interface Product {
   photo_selection_pending?: boolean;
   /** Upstream delivery plan; resolved before public publication. */
   reviewed_gallery?: MediaItem[];
+  /** Canonical delivery plan; digest-addressed, already published Hub derivatives. */
+  canonical_gallery?: MediaItem[];
   description: string;
   compatibility: Compatibility | null;
   relations: Relation[];

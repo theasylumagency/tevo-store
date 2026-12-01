@@ -9,9 +9,14 @@ export function compareCanonicalCatalog(current: Catalog, canonical: Catalog, lo
   const active = new Map(current.products.filter(p => p.visible).map(p => [p.id, p]));
   const next = new Map(canonical.products.filter(p => p.visible).map(p => [p.id, p]));
   const retained = [...next.values()].filter(p => active.has(p.id));
+  const bySlug = new Map([...active.values()].map(p=>[p.slug,p.id]));
+  const deliveryFiles = (p: Product) => p.canonical_gallery ?? p.media;
   return {
     activeCount: active.size,
     canonicalCount: next.size,
+    nativeCount: [...next.values()].filter(p=>p.legacy_wp_id===null && /^p-[a-f0-9]{32}$/.test(p.id)).length,
+    missingDeliveryPlan: [...next.values()].filter(p=>!p.canonical_gallery?.length).map(entry),
+    slugConflicts: [...next.values()].filter(p=>bySlug.has(p.slug) && bySlug.get(p.slug)!==p.id).map(entry),
     retainedCount: retained.length,
     absent: [...active.values()].filter(p => !next.has(p.id)).map(entry),
     added: [...next.values()].filter(p => !active.has(p.id)).map(entry),
@@ -26,9 +31,9 @@ export function compareCanonicalCatalog(current: Catalog, canonical: Catalog, lo
     missingPrice: [...next.values()].filter(p => p.price.base === null).map(entry),
     stockUnconfirmed: [...next.values()].filter(p => p.availability.status === "confirm_with_store").map(entry),
     missingMain: [...next.values()].filter(p => {
-      const main = mainImage(p);
+      const main = mainImage({...p,media:deliveryFiles(p)});
       return !main || !localFiles.has(main.file);
     }).map(entry),
-    missingMedia: [...new Set([...next.values()].flatMap(p => p.media.map(m => m.file)).filter(file => !localFiles.has(file)))].sort(),
+    missingMedia: [...new Set([...next.values()].flatMap(p => deliveryFiles(p).map(m => m.file)).filter(file => !localFiles.has(file)))].sort(),
   };
 }
