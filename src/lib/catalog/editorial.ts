@@ -6,10 +6,10 @@ import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
 import { samePrice } from "./pricing";
-import { isShowcaseCatalog, type Product } from "./types";
+import { canonicalActivationIds, isShowcaseCatalog, type Product } from "./types";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
+import { materializeCanonicalGalleries, materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
 import { readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
 import { recordDebuts } from "./debuts";
@@ -54,9 +54,16 @@ export async function importCatalog(selection?: ShowcaseSelection, onlyActiveSho
   const upstream = paired?.input ?? await readCatalogInput();
   let input = upstream;
   if (paired) {
-    const source = await materializeReviewedGalleries(upstream.source,
+    if (active && observed.pairedStoreKey===paired.storeKey) {
+      const incoming=new Set(canonicalActivationIds(upstream.source));
+      if(canonicalActivationIds(observed.source).some(id=>!incoming.has(id))) {
+        throw new CatalogInputError("ხიდის კანონიკური გადასვლის ისტორია შეიცვალა. ძველი მონაცემები არ აღდგება.");
+      }
+    }
+    const reviewed = await materializeReviewedGalleries(upstream.source,
       observed.pairedStoreKey === paired.storeKey && active ? observed.source : null,
       (productId, digest) => readPairedReviewPhoto(paired.binding, paired.storeKey, productId, digest));
+    const source=await materializeCanonicalGalleries(reviewed);
     input = { source, digest: createHash("sha256").update(JSON.stringify(source)).digest("hex") };
   }
   return db.transaction(async tx => {
