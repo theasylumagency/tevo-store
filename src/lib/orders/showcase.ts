@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getStore } from "@/config/store";
@@ -54,7 +54,7 @@ export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) 
 
 const statusSchema = z.object({status: z.enum(["REQUESTED","PICKING","PICKED","ACTION_REQUIRED","CANCELLED","HANDED_OVER"])});
 const receiptSchema = z.object({status: z.literal("REQUESTED"), fulfillmentRequestId: z.uuid()});
-async function command(tx: Tx, attempt: Attempt, body: Record<string, unknown>) {
+async function command(tx: Tx, attempt: Pick<Attempt, "storeId" | "storeKey" | "hubKey">, body: Record<string, unknown>) {
   const active = await connection(tx, attempt.storeId);
   if (active.storeKey !== attempt.storeKey) throw new ReservationFailure("pending");
   const token = unseal(active.sealedBearer, attempt.storeId, active.id + ":bearer");
@@ -159,4 +159,14 @@ export async function checkoutReceipt(id: string) {
     .from(attempts).leftJoin(orders, eq(orders.id, attempts.orderId))
     .where(and(eq(attempts.id, id), eq(attempts.storeId, getStore().id)));
   return {state:row?.state ?? "missing", url:row?.number && row.token ? "/order/" + row.number + "?t=" + row.token : null};
+}
+
+export async function expireDueShowcaseHolds() {
+  const db = await getDb(), storeId = getStore().id;
+  await db.transaction(async tx => {
+    const [catalog] = await tx.select({key:schema.storeCatalogs.pairedStoreKey}).from(schema.storeCatalogs)
+      .where(and(eq(schema.storeCatalogs.storeId, storeId),
+        sql`${schema.storeCatalogs.source}->'source'->>'orders' = 'staff_reservation'`));
+    if (catalog?.key) await command(tx, {storeId, storeKey:catalog.key, hubKey:randomUUID()}, {action:"expire_due"});
+  });
 }

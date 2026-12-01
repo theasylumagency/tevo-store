@@ -7,7 +7,7 @@ import { seal } from "../../src/lib/khidi/credentials";
 import { readPairedShowcase } from "../../src/lib/khidi/showcase";
 import { importCatalog } from "../../src/lib/catalog/editorial";
 import { readPublication } from "../../src/lib/catalog/published";
-import { checkoutReceipt } from "../../src/lib/orders/showcase";
+import { checkoutReceipt, expireDueShowcaseHolds, reconcileShowcase } from "../../src/lib/orders/showcase";
 import { quotePublication } from "../../src/lib/orders/quote";
 import { changeStatus, createOrder } from "../../src/lib/orders/service";
 import type { Catalog } from "../../src/lib/catalog/types";
@@ -25,7 +25,7 @@ test("preview, select and refresh the paired historical catalog without creating
   const data: Catalog = JSON.parse(await readFile("data/catalog.json","utf8"));
   data.source = { kind: "khidi_api", mode: "showcase" };
   data.products = data.products.filter(p => p.visible).slice(0,2);
-  let status = 200, available = 1, loseReply = true;
+  let status = 200, available = 1, loseReply = true, expired = false;
   const holds = new Map<string, string>();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(url, "https://api.khidi.app/api/v1/storefront/store-42/showcase");
@@ -35,6 +35,7 @@ test("preview, select and refresh the paired historical catalog without creating
       const key = new Headers(init.headers).get("Idempotency-Key")!;
       const body = JSON.parse(String(init.body));
       assert.doesNotMatch(String(init.body), /599000000|customer|address|phone|checkoutId/);
+      if (body.action === "expire_due") { expired = true; available = 1; return Response.json({checked: 1}); }
       if (body.action === "reserve") {
         if (!holds.has(key)) {
           if (!available) return Response.json({error:"PRECONDITION_FAILED"}, {status:409});
@@ -45,7 +46,7 @@ test("preview, select and refresh the paired historical catalog without creating
         return Response.json({ status: "REQUESTED", fulfillmentRequestId: holds.get(key) });
       }
       if (body.action === "cancel") { available++; return Response.json({ status: "CANCELLED" }); }
-      return Response.json({status: "REQUESTED"});
+      return Response.json({status: expired ? "CANCELLED" : "REQUESTED"});
     }
     return Response.json(data, { status });
   });
@@ -97,4 +98,10 @@ test("preview, select and refresh the paired historical catalog without creating
   assert.equal((await db.select().from(schema.orders)).length, 1);
   await changeStatus(first.order.number!, "cancelled", null);
   assert.equal(available, 1);
+  const next = await createOrder({...input, checkoutId:randomUUID()});
+  assert.equal(available, 0);
+  await expireDueShowcaseHolds();
+  await reconcileShowcase();
+  assert.equal(available, 1);
+  assert.equal((await db.select().from(schema.orders)).find(o => o.id === next.order.id)?.status, "cancelled");
 });

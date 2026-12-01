@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { importCatalog } from "@/lib/catalog/editorial";
 import { purgeSearchSamples } from "@/lib/analytics/search-report";
-import { reconcileShowcase } from "@/lib/orders/showcase";
+import { expireDueShowcaseHolds, reconcileShowcase } from "@/lib/orders/showcase";
 import { dispatch } from "@/lib/messaging/outbox";
 import { hasBearer } from "@/lib/auth/bearer";
 
@@ -11,6 +11,7 @@ async function refreshActiveShowcase() {
   if (Date.now() < checkAfter) return;
   checkAfter = Date.now() + 55_000;
   try {
+    await expireDueShowcaseHolds().catch(() => console.error("Showcase reservation expiry unavailable"));
     if (await importCatalog(undefined, true)) revalidateTag("catalog", { expire: 0 });
   } catch {
     console.error("Showcase refresh unavailable; keeping the local publication");
