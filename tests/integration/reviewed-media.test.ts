@@ -94,3 +94,38 @@ test("canonical prefetch stores verified high-resolution bytes separately withou
   assert.equal(downloads,1);
   assert.deepEqual(data,snapshot);
 });
+
+test("a full batch of unavailable canonical photos cannot block later files", async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), "canonical-queue-"));
+  const previousDir = process.env.REVIEWED_MEDIA_DIR;
+  process.env.REVIEWED_MEDIA_DIR = dir;
+  t.after(async () => {
+    if (previousDir === undefined) delete process.env.REVIEWED_MEDIA_DIR;
+    else process.env.REVIEWED_MEDIA_DIR = previousDir;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const data: Catalog = JSON.parse(await readFile("data/catalog.json", "utf8"));
+  const bytes = await sharp({ create: { width: 400, height: 400, channels: 3, background: "green" } }).webp().toBuffer();
+  const available = createHash("sha256").update(bytes).digest("hex");
+  const unavailable = Array.from({ length: 6 }, (_, i) => createHash("sha256").update("offline-" + i).digest("hex"));
+  data.products = data.products.filter(p => p.visible).slice(0, 7);
+  data.products.forEach((product, i) => {
+    product.canonical_gallery = [{ file: "canonical/" + (unavailable[i] ?? available) + ".webp", role: "main", position: 1, width: 400 }];
+  });
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const attempts: string[] = [];
+  const load = async (_id: string, digest: string) => {
+    attempts.push(digest);
+    return digest === available
+      ? new Response(new Uint8Array(bytes), { headers: { "Content-Type": "image/webp" } })
+      : new Response(null, { status: 503 });
+  };
+  assert.equal(await prefetchCanonicalGalleries(data, load), 0);
+  assert.deepEqual(attempts.sort(), [...unavailable].sort());
+  now += 5 * 60_000;
+  attempts.length = 0;
+  assert.equal(await prefetchCanonicalGalleries(data, load), 1);
+  assert.ok(attempts.length <= 6);
+  assert.deepEqual(await readReviewedPhoto(available + ".webp", "canonical"), bytes);
+});

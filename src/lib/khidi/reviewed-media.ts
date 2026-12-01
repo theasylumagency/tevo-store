@@ -146,21 +146,31 @@ export async function materializeReviewedGalleries(source: Catalog, previous: Ca
 }
 
 
-const canonicalFailures = new Map<string,number>();
+const canonicalFailures = new Map<string, number>();
+let lastCanonicalAttempt: string | undefined;
 /** Prefetch only; it cannot change the published assortment or make an item purchasable. */
 export async function prefetchCanonicalGalleries(source: Catalog, load: PhotoLoader) {
   const now=Date.now();
   for(const [digest,until] of canonicalFailures) if(until<=now) canonicalFailures.delete(digest);
-  const pending=new Map<string,string>();
-  for(const p of source.products) {
-    if(!p.visible) continue;
-    for(const photo of p.canonical_gallery??[]) {
-      const digest=/^canonical\/([a-f0-9]{64})\.webp$/.exec(photo.file)?.[1];
-      if(!digest || pending.has(digest) || canonicalFailures.has(digest) || pending.size>=6) continue;
-      if(!await readReviewedPhoto(digest+".webp","canonical")) pending.set(digest,p.id);
+  const owners = new Map<string, string>();
+  for (const product of source.products) {
+    if (!product.visible) continue;
+    for (const photo of product.canonical_gallery ?? []) {
+      const digest = /^canonical\/([a-f0-9]{64})\.webp$/.exec(photo.file)?.[1];
+      if (digest && !owners.has(digest)) owners.set(digest, product.id);
     }
   }
-  const jobs=[...pending];
+  const entries = [...owners];
+  // Continue after the last attempt so unavailable files cannot monopolize the next poll.
+  const start = entries.findIndex(([digest]) => digest === lastCanonicalAttempt) + 1;
+  const jobs: [string, string][] = [];
+  for (let offset = 0; offset < entries.length && jobs.length < 6; offset++) {
+    const entry = entries[(start + offset) % entries.length];
+    const [digest] = entry;
+    if (canonicalFailures.has(digest) || await readReviewedPhoto(digest + ".webp", "canonical")) continue;
+    jobs.push(entry);
+    lastCanonicalAttempt = digest;
+  }
   let completed=0;
   for(let i=0;i<jobs.length;i+=3) {
     await Promise.all(jobs.slice(i,i+3).map(async ([digest,id])=>{
