@@ -17,7 +17,7 @@ export function LabProductCard({ p, brand, available, review, badge, image, deta
   return <article className={css.card} data-product-card={p.id} data-card-presentation="asylum-lab">
     <Link href={`/p/${p.slug}`} className={css.link}>
       <div className={css.identity}>
-        <span>{brand || "—"}</span>
+        <span>{brand || (p.model ? "მოდელი" : "ტექნიკა")}</span>
         {p.model && <span><span className="sr-only">მოდელი: </span>{p.model}</span>}
       </div>
       <ProductImage item={image} alt={p.name} available={!!image && available.has(image.file)}
