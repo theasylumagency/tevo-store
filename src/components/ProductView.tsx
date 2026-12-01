@@ -26,6 +26,10 @@ import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, productLd } from "@/lib/structured-data";
 import ui from "./storefront/foundation.module.css";
 import styles from "./product.module.css";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { LabProductOverview } from "@/presentations/asylum-lab/Product";
+import lab from "@/presentations/asylum-lab/product.module.css";
+import theme from "@/presentations/asylum-lab/theme.module.css";
 
 export async function ProductView({ product: p, preview = false }: { product: Product; preview?: boolean }) {
   const [{ catalog, types, categories }, media, related, brand, store, badges] = await Promise.all([
@@ -51,16 +55,12 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const compatibility = productCompatibility(p, catalog);
   const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
   const Title = preview ? "h2" : "h1";
+  const presentation = getStorefrontPresentation();
+  const isLab = presentation === "asylum-lab";
 
-  return (
-    <article className={styles.product} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview ? "" : undefined}>
-      {!preview && <JsonLd data={productLd(p, { brand, images: images.map((i) => i.src), storeName: store.name })} />}
-      {!preview && <JsonLd data={breadcrumbLd(crumbs)} />}
-      {!preview && <Breadcrumbs items={crumbs} />}
-      {!preview && <DecisionSignals key={p.id} events={["product_view", ...(stockPending ? ["product_stock_unknown" as const] : []),
-        ...(noPrice ? ["product_price_unknown" as const] : []), ...(unavailable ? ["product_out_of_stock" as const] : [])]} />}
-      <div className={styles.overview}>
-        <header className={styles.heading}>
+  // Resolve commerce facts once; the chosen presentation only composes these slots.
+  const heading = (<header className={styles.heading + (isLab ? " " + lab.heading + " " + theme.dark : "")}>
+          {isLab && <p className={lab.index}>EQUIPMENT / DATA SHEET</p>}
           <div className={styles.identity}>
             {brand && <p className={ui.eyebrow}>{brand}</p>}
             {p.model && <p>{t("product.model")}: <span>{p.model}</span></p>}
@@ -69,13 +69,13 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           <Title className={ui.pageTitle}>{p.name}</Title>
           {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
           {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
-        </header>
-
-        <div className={styles.media}>
+          {isLab && !preview && <nav className={lab.jumps} aria-label="პროდუქტის ინფორმაცია"><a href="#product-specifications">ტექნიკური მონაცემები ↘</a><a href="#product-choice-help">არჩევის გზები ↘</a></nav>}
+        </header>);
+  const mediaPanel = (<div className={styles.media + (isLab ? " " + lab.media : "")}>
           <Gallery key={p.id} images={images} alt={p.name} emptyLabel={t("product.no_photo")} />
-        </div>
-
-        <section className={styles.purchase} aria-label={productCopy.price}>
+        </div>);
+  const purchase = (<section className={styles.purchase + (isLab ? " " + lab.purchase : "")} aria-label={productCopy.price}>
+          {isLab && <p className={lab.index}>PRICE / AVAILABILITY</p>}
           <p className={styles.priceLabel}>{productCopy.price}</p>
           <Price price={p.price} size="lg" />
           <p className={styles.availability} data-status={p.availability.status}>
@@ -113,10 +113,10 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             </ul>
             <Link href="/info/delivery" className={ui.quietAction}>{productCopy.deliveryDetails}</Link>
           </div>}
-        </section>
-
-        {(highlights.length > 0 || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary}>
+        </section>);
+  const summary = (highlights.length > 0 || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary + (isLab ? " " + lab.summary : "")}>
           {(highlights.length > 0 || p.features.length > 0) && <section>
+            {isLab && <p className={lab.index}>KEY FACTS / SPECIFICATIONS</p>}
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
             {highlights.length > 0 && <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
@@ -127,10 +127,8 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </section>}
           <Compatibility data={compatibility} productId={p.id} />
           {store.showReview && <ReviewPanel product={p} catalog={catalog} />}
-        </div>}
-      </div>
-
-      <div className={styles.details} data-description={Boolean(p.description.trim())}>
+        </div>;
+  const details = (<div id={isLab && !preview ? "product-specifications" : undefined} className={styles.details + (isLab ? " " + lab.details : "")} data-description={Boolean(p.description.trim())}>
         <section>
           <h2 className={ui.sectionTitle}>{t("product.specs")}</h2>
           <SpecTable product={p} catalog={catalog} />
@@ -140,16 +138,29 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           {preview ? <Description text={p.description} /> :
             <DescriptionVisibility key={p.id}><Description text={p.description} /></DescriptionVisibility>}
         </section>}
-      </div>
-
-      {!preview && <section className={ui.panel} data-testid="product-decision-help">
-        <h2 className={ui.sectionTitle}>გამოგადგება შენი სამუშაოსთვის?</h2>
-        <p className={ui.lead}>შეამოწმე სამუშაოს პირობები, აუცილებელი მახასიათებლები და თავსებადობა. მხოლოდ ფასი ან ერთი ტექნიკური პარამეტრი საკმარისი არ არის.</p>
+      </div>);
+  const guidance = !preview && <section id={isLab ? "product-choice-help" : undefined} className={ui.panel + (isLab ? " " + lab.guidance : "")} data-testid="product-decision-help">
+        {isLab && <p className={lab.index}>YOUR WORK / YOUR DECISION</p>}
+        <h2 className={ui.sectionTitle}>{isLab ? "შენი სამუშაოსთვის" : "გამოგადგება შენი სამუშაოსთვის?"}</h2>
+        <p className={ui.lead}>{isLab ? "სამუშაოს პირობები, ტექნიკის შესაძლებლობები და თავსებადობა — ინფორმაცია შენი არჩევანისთვის." : "შეამოწმე სამუშაოს პირობები, აუცილებელი მახასიათებლები და თავსებადობა. მხოლოდ ფასი ან ერთი ტექნიკური პარამეტრი საკმარისი არ არის."}</p>
         <div className={ui.actions}>
           {tasks.map(task => <Link key={task.id} href={"/choose/" + task.id} className={ui.secondaryAction}>{task.title} — რა გავითვალისწინო?</Link>)}
           <Link href="/help" className={tasks.length ? ui.quietAction : ui.secondaryAction}>დახმარება არჩევაში</Link>
         </div>
-      </section>}
+      </section>;
+
+  return (
+    <article className={styles.product + (isLab ? " " + lab.product + (preview ? " " + theme.theme : "") : "")}
+      data-product-presentation={presentation} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview && !isLab ? "" : undefined}>
+      {!preview && <JsonLd data={productLd(p, { brand, images: images.map((i) => i.src), storeName: store.name })} />}
+      {!preview && <JsonLd data={breadcrumbLd(crumbs)} />}
+      {!preview && <Breadcrumbs items={crumbs} />}
+      {!preview && <DecisionSignals key={p.id} events={["product_view", ...(stockPending ? ["product_stock_unknown" as const] : []),
+        ...(noPrice ? ["product_price_unknown" as const] : []), ...(unavailable ? ["product_out_of_stock" as const] : [])]} />}
+      {isLab ? <LabProductOverview heading={heading} media={mediaPanel} purchase={purchase} summary={summary}/>
+        : <div className={styles.overview}>{heading}{mediaPanel}{purchase}{summary}</div>}
+      {isLab ? <>{guidance}{details}</> : <>{details}{guidance}</>}
+
       {!preview && <DecisionFeedback key={p.id} area="product" />}
       {p.videos.length > 0 && <section className={styles.related}>
         <h2 className={ui.sectionTitle}>{t("product.videos")}</h2>
