@@ -1,10 +1,11 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "@/lib/catalog/bootstrap";
 import { CatalogInputError } from "@/lib/catalog/publication";
-import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
+import { canonicalActivationIds, hasStaffReservations, isShowcaseCatalog, type Product } from "@/lib/catalog/types";
 import type { Tx } from "@/lib/catalog/lock";
 import { unseal } from "./credentials";
 
@@ -15,7 +16,7 @@ async function readPairedResource(resource: "showcase" | "catalog") {
     .where(eq(schema.khidiConnections.storeId, storeId));
   const active = row?.active;
   if (!active || !/^[a-z0-9-]{2,64}$/.test(active.storeKey)) throw new CatalogInputError("ჯერ დააკავშირეთ მაღაზია ხიდთან.");
-  const url = "https://api.khidi.app/api/v1/storefront/" + active.storeKey + "/" + resource;
+  const url = "https://api.khidi.app/api/v1/storefront/" + active.storeKey + "/" + resource + (resource === "showcase" ? "?mode=hybrid" : "");
   const input = await readCatalogInput({ async load() {
     const token = unseal(active.sealedBearer, storeId, active.id + ":bearer");
     const res = await fetch(url, { headers: { Authorization: "Bearer " + token },
@@ -29,10 +30,19 @@ async function readPairedResource(resource: "showcase" | "catalog") {
 export async function readPairedShowcase() {
   const result = await readPairedResource("showcase");
   const { input } = result;
-  if (!isShowcaseCatalog(input.source) || input.source.products.some(p => {
+  const activated = canonicalActivationIds(input.source);
+  const ids = new Set(activated);
+  const rawIds = input.source.source.canonical_activated_ids;
+  if (!isShowcaseCatalog(input.source) || input.source.source.transition !== "canonical_v1" ||
+      !Array.isArray(rawIds) || rawIds.length !== ids.size || activated.some(id=>!/^(?:at-[1-9]\d*|p-[a-f0-9]{32})$/.test(id)) ||
+      input.source.products.some(p => {
     const qty = p.availability.available_to_sell;
     const expected = qty == null ? "confirm_with_store" : qty > 0 ? "in_stock" : "out_of_stock";
-    return !/^at-\d+$/.test(p.id) || !p.visible || p.availability.status !== expected || (qty != null && !hasStaffReservations(input.source));
+    const canonical=p.catalog_origin==="canonical";
+    const invalidOrigin=canonical
+      ? !ids.has(p.id) || p.canonical_active!==true || !p.canonical_gallery?.length || !!p.reviewed_gallery
+      : ids.has(p.id) || !/^at-\d+$/.test(p.id) || !!p.canonical_gallery || !!p.canonical_active;
+    return invalidOrigin || !p.visible || p.availability.status !== expected || (qty != null && !hasStaffReservations(input.source));
   })) {
     throw new CatalogInputError("ხიდის პასუხი სატესტო ვიტრინის პირობებს არ შეესაბამება.");
   }
@@ -88,4 +98,29 @@ export async function readPairedCanonicalPhoto(binding: string, storeKey: string
   const url = "https://api.khidi.app/api/v1/storefront/" + storeKey + "/catalog?product=" + productId + "&photo=" + digest;
   return fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
     signal: AbortSignal.timeout(5000) });
+}
+
+
+/** Acknowledge only a complete local plan for the currently active paired catalog. */
+export async function activatePairedCanonical(binding:string,storeKey:string,product:Product) {
+  if (!product.canonical_gallery?.length || !/^(?:at-[1-9]\d{0,15}|p-[a-f0-9]{32})$/.test(product.id)) return false;
+  const db=await getDb(), storeId=getStore().id;
+  return db.transaction(async tx=>{
+    const [catalog]=await tx.select({key:schema.storeCatalogs.pairedStoreKey,source:schema.storeCatalogs.source})
+      .from(schema.storeCatalogs).where(eq(schema.storeCatalogs.storeId,storeId)).for("share");
+    if(catalog?.key!==storeKey || !isShowcaseCatalog(catalog.source) || catalog.source.source.transition!=="canonical_v1") return false;
+    const [row]=await tx.select({active:schema.khidiConnections.active}).from(schema.khidiConnections)
+      .where(eq(schema.khidiConnections.storeId,storeId)).for("share");
+    const active=row?.active;
+    if(!active || active.id!==binding || active.storeKey!==storeKey || !/^[a-z0-9-]{2,64}$/.test(storeKey)) return false;
+    const token=unseal(active.sealedBearer,storeId,active.id+":bearer");
+    const res=await fetch("https://api.khidi.app/api/v1/storefront/"+storeKey+"/showcase",{
+      method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","Idempotency-Key":randomUUID()},
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000),
+      body:JSON.stringify({action:"activate_canonical",productId:product.id,gallery:product.canonical_gallery!.map(m=>m.file)})
+    });
+    if(res.status===409) return false;
+    if(!res.ok) throw new Error("Canonical activation unavailable");
+    return (await res.json())?.activated===true;
+  });
 }
