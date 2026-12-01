@@ -63,7 +63,7 @@ const product = z.looseObject({
   category: text, product_type: text, visible: z.boolean(), description: text, features: strings,
   price: z.object({ currency: z.literal("GEL"), base: positivePrice, promo: positivePrice.default(null) })
     .refine(p => p.promo === null || (p.base !== null && p.promo <= p.base)),
-  availability: z.looseObject({ status: z.enum(["in_stock","low_stock","out_of_stock","confirm_with_store"]) }),
+  availability: z.looseObject({ status: z.enum(["in_stock","low_stock","out_of_stock","confirm_with_store"]), available_to_sell: z.number().int().min(0).max(2147483647).nullable().optional() }),
   codes: z.record(text, text), attributes: z.record(text, z.union([text, z.boolean()])),
   specs: z.array(z.looseObject({ key: text, label: text, value: text, unit: text.optional(), num: z.number().optional() })),
   media: z.array(z.looseObject({ file: text.min(1).refine(path => !path.startsWith("/") && !/[\\?#]/.test(path) && !path.split("/").includes("..")), role: z.enum(["main","gallery"]), position: z.number().int() })),

@@ -1,4 +1,4 @@
-import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { ProductBadge } from "./badges/ProductBadge";
 import { badgeView } from "@/lib/badges/public";
 import Link from "next/link";
@@ -46,7 +46,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const stockPending = p.availability.status === "confirm_with_store";
   const noPrice = p.price.base === null;
   const showcase = isShowcaseCatalog(catalog);
-  const purchaseBlocked = showcase || unavailable || stockPending || noPrice;
+  const purchaseBlocked = (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
   const highlights = productHighlights(p, 2);
   const compatibility = productCompatibility(p, catalog);
   const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
@@ -86,13 +86,13 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             <p>{productCopy.previewHint}</p>
           </div> : <AddToCart key={p.id} disabled={purchaseBlocked}
             disabledDescriptionId={purchaseBlocked ? `purchase-reason-${p.id}` : undefined}
-            maxQuantity={store.maxQuantityPerLine} item={{
+            maxQuantity={Math.min(store.maxQuantityPerLine, p.availability.available_to_sell ?? store.maxQuantityPerLine)} item={{
               productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
               image: images[0]?.src ?? null,
             }} />}
           {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
           {purchaseBlocked && <div className={styles.purchaseRecovery}>
-            <p id={`purchase-reason-${p.id}`}>{showcase ? "ეს სატესტო კატალოგია. შეძენა გამორთულია." : unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
+            <p id={`purchase-reason-${p.id}`}>{unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
             <div className={ui.actions}>
               <Link href={preview ? "/info/contact" : "/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>{preview ? productCopy.contact : stockPending ? productCopy.stockContact : "სრული პირობების დაზუსტება"}</Link>
               {(unavailable || stockPending) && <Link href={typeHref} className={ui.quietAction}>{productCopy.browseType}</Link>}

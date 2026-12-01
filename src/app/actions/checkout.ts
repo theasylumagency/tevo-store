@@ -6,6 +6,7 @@ import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import { quoteCart, type Quote } from "@/lib/orders/quote";
 import { applyPaymentResult, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
+import { ReservationFailure } from "@/lib/orders/showcase";
 import { paymentsMode } from "@/lib/payments/providers";
 import type { MessageKey } from "@/i18n";
 import { normalizePhone } from "@/lib/phone";
@@ -47,6 +48,7 @@ function deliveryErrors(v: Record<string, string>) {
 
 export interface CheckoutState {
   ok?: boolean;
+  resetAttempt?: boolean;
   redirectUrl?: string;
   formError?: MessageKey;
   fieldErrors?: Partial<Record<string, MessageKey>>;
@@ -82,10 +84,15 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   }
 
   try {
-    const { redirectUrl } = await createOrder({ ...parsed.data, items: cart.data, displayedPrices, email: parsed.data.email || null,
+    const { redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices, email: parsed.data.email || null,
                                                 termsVersion: getStore().termsVersion });
     return { ok: true, redirectUrl };
   } catch (e) {
+    if (e instanceof ReservationFailure) {
+      const pending = e.reason === "pending";
+      return { formError: pending ? "checkout.error.reservation_pending" : e.reason === "changed" ? "checkout.error.attempt_changed" : "checkout.error.stock_unconfirmed",
+        resetAttempt: e.reason === "declined", values };
+    }
     if (e instanceof CheckoutError) {
       const quote = e.code === "cart_changed" || e.code === "stock_unconfirmed" ? await quoteCart(cart.data) : undefined;
       return { formError: `checkout.error.${e.code}` as MessageKey, quote, values };

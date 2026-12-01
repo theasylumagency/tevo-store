@@ -27,6 +27,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
   const formRef = useRef<HTMLFormElement>(null);
+  const attemptRef = useRef<HTMLInputElement>(null);
   const v = state.values ?? {};
   const [delivery, setDelivery] = useState<DeliveryMethod>((v.deliveryMethod as DeliveryMethod) || deliveryMethods[0]);
   const [payment, setPayment] = useState<PaymentMethod>((v.paymentMethod as PaymentMethod) || paymentMethods[0]);
@@ -34,6 +35,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
 
   useEffect(() => {
     if (state.ok && state.redirectUrl) {
+      try { sessionStorage.removeItem("checkout-attempt"); } catch { /* storage unavailable */ }
       cart.clear();
       window.location.assign(state.redirectUrl);   // may be the bank's domain
     }
@@ -41,6 +43,10 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   }, [state.ok, state.redirectUrl]);
 
   useEffect(() => {
+    if (state.resetAttempt) {
+      try { sessionStorage.removeItem("checkout-attempt"); } catch { /* storage unavailable */ }
+      if (attemptRef.current) attemptRef.current.value = "";
+    }
     if (state.fieldErrors) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     else if (state.formError) formRef.current?.querySelector<HTMLElement>("#checkout-error")?.focus();
   }, [state]);
@@ -69,11 +75,20 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
 
   return (
     <form ref={formRef} action={action}
-      onSubmit={(event) => { if (blocked) event.preventDefault(); else void reportDecisionEvent("checkout_submit"); }}
+      onSubmit={(event) => {
+        if (blocked) { event.preventDefault(); return; }
+        if (attemptRef.current && !attemptRef.current.value) {
+          let id = crypto.randomUUID() as string;
+          try { id = sessionStorage.getItem("checkout-attempt") || id; sessionStorage.setItem("checkout-attempt", id); } catch { /* in-memory retry */ }
+          attemptRef.current.value = id;
+        }
+        void reportDecisionEvent("checkout_submit");
+      }}
       // A resolved Action also resets native radios after validation errors. Keep the draft and
       // checked controls aligned with React state; successful checkout clears the cart and redirects.
       onReset={(event) => event.preventDefault()}
       className={styles.checkoutGrid} noValidate aria-busy={pending}>
+      <input type="hidden" name="checkoutId" ref={attemptRef} />
       <input type="hidden" name="prices" value={JSON.stringify(Object.fromEntries((quote?.lines ?? []).map(l => [l.productId, l.unitPrice])))} />
       <input type="hidden" name="items" value={JSON.stringify(cart.items.map((i) => ({ productId: i.productId, qty: i.qty })))} />
       <div className={styles.formSections}>

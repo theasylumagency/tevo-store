@@ -145,6 +145,7 @@ export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
     requestAnimationFrame(() => productLinks.current.get(item.productId)?.focus());
   }
 
+  const limitFor = (id: string) => quote?.lines.find(line => line.productId === id)?.maxQuantity ?? maxQuantity;
   if (!cart.ready) return <PurchaseLoading />;
 
   return (
@@ -177,9 +178,9 @@ export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
                 </div>
                 <div className={styles.quantity} role="group" aria-label={`${t("cart.qty")}: ${item.name}`}>
                   <button type="button" aria-disabled={item.qty <= 1} onClick={() => { if (item.qty > 1) cart.setQty(item.productId, item.qty - 1); }} aria-label={`რაოდენობის შემცირება: ${item.name}`}>−</button>
-                  <input type="number" inputMode="numeric" min={1} max={maxQuantity} step={1} value={item.qty} aria-label={`${t("cart.qty")}: ${item.name}`}
-                    onChange={(event) => cart.setQty(item.productId, Math.max(1, Math.min(maxQuantity, Math.trunc(Number(event.target.value)) || 1)))} />
-                  <button type="button" aria-disabled={item.qty >= maxQuantity} onClick={() => { if (item.qty < maxQuantity) cart.setQty(item.productId, item.qty + 1); }} aria-label={`რაოდენობის გაზრდა: ${item.name}`}>+</button>
+                  <input type="number" inputMode="numeric" min={1} max={limitFor(item.productId)} step={1} value={item.qty} aria-label={`${t("cart.qty")}: ${item.name}`}
+                    onChange={(event) => cart.setQty(item.productId, Math.max(1, Math.min(limitFor(item.productId), Math.trunc(Number(event.target.value)) || 1)))} />
+                  <button type="button" aria-disabled={item.qty >= limitFor(item.productId)} onClick={() => { if (item.qty < limitFor(item.productId)) cart.setQty(item.productId, item.qty + 1); }} aria-label={`რაოდენობის გაზრდა: ${item.name}`}>+</button>
                 </div>
                 <p className={styles.lineTotal}><span className={styles.lineTotalLabel}>პროდუქტის ჯამი</span>{item.price !== null ? formatTetri(toTetri(item.price) * item.qty) : "დასაზუსტებელია"}</p>
                 <button type="button" onClick={() => remove(item, index)} aria-label={`${t("cart.remove")}: ${item.name}`} className={styles.remove}>{t("cart.remove")}</button>

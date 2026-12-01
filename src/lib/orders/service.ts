@@ -1,4 +1,4 @@
-import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
 import { siteUrl } from "@/lib/site";
 import "server-only";
@@ -12,11 +12,13 @@ import { providerById, providerFor } from "@/lib/payments/providers";
 import type { OnlineMethod, PaymentOutcome } from "@/lib/payments/types";
 import { quotePublication, type CartInputLine, type QuoteProblem } from "./quote";
 import { canTransition, type OrderStatus } from "./status";
+import { checkStaffTransition, existingAttempt, finishAttempt, stageAttempt } from "./showcase";
 import { insertValidatedOrder } from "./persist";
 
 const { orders, orderItems, orderEvents, payments } = schema;
 
 export interface CheckoutInput {
+  checkoutId?: string;
   items: CartInputLine[];
   displayedPrices?: Record<string, number>;
   name: string;
@@ -31,7 +33,7 @@ export interface CheckoutInput {
 }
 
 export class CheckoutError extends Error {
-  constructor(public code: "empty_cart" | "cart_changed" | "method_unavailable" | "stock_unconfirmed" | "delivery_unconfirmed", public problems: QuoteProblem[] = []) {
+  constructor(public code: "empty_cart" | "cart_changed" | "method_unavailable" | "stock_unconfirmed" | "delivery_unconfirmed" | "reservation_pending", public problems: QuoteProblem[] = []) {
     super(code);
   }
 }
@@ -50,10 +52,14 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
   if (online && !providerFor(input.paymentMethod as OnlineMethod, store.id)) throw new CheckoutError("method_unavailable");
 
   const db = await getDb();
-  const order = await db.transaction(async (tx) => {
+  const id = input.checkoutId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.checkoutId) ? input.checkoutId : undefined;
+  const outcome = await db.transaction(async (tx) => {
+    if (id && await existingAttempt(tx, id, input)) return { attemptId: id };
     const catalog = await lockedPublication(tx, store.id);
     if (!catalog) throw new CheckoutError("empty_cart");
-    if (isShowcaseCatalog(catalog)) throw new CheckoutError("stock_unconfirmed");
+    const manual = hasStaffReservations(catalog);
+    if (isShowcaseCatalog(catalog) && !manual) throw new CheckoutError("stock_unconfirmed");
+    if (manual && online) throw new CheckoutError("method_unavailable");
     const quote = quotePublication(input.items, catalog);
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
@@ -62,8 +68,18 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const deliveryFee = input.deliveryMethod === "delivery" ? quote.deliveryFee : 0;
     // Unknown delivery is not free; an ordinary order requires complete terms.
     if (deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
-    return insertValidatedOrder(tx, store, input, quote, deliveryFee);
+    if (manual) {
+      if (!id || !input.displayedPrices || quote.problems.length) throw new CheckoutError("cart_changed", quote.problems);
+      await stageAttempt(tx, id, { input, quote, deliveryFee });
+      return { attemptId: id };
+    }
+    return { order: await insertValidatedOrder(tx, store, input, quote, deliveryFee) };
   });
+  if (outcome.attemptId) {
+    const order = await finishAttempt(outcome.attemptId);
+    return { order, redirectUrl: orderUrl(order) };
+  }
+  const order = outcome.order!;
 
   await notify("order_created", order);
   const redirectUrl = online ? await startPayment(order, input.paymentMethod as OnlineMethod) : orderUrl(order);
@@ -205,6 +221,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
     const [o] = await tx.select().from(orders).where(eq(orders.number, number)).for("update");
     if (!o) throw new Error("not_found");
     if (!canTransition(o.status, to)) throw new Error("bad_transition");
+    await checkStaffTransition(tx, o.id, to);
     const [u] = await tx.update(orders).set({ status: to, updatedAt: new Date() }).where(eq(orders.id, o.id)).returning();
     await tx.insert(orderEvents).values({ orderId: o.id, type: "status", fromStatus: o.status, toStatus: to,
                                           note: note || null, actor });
