@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { MediaItem } from "@/lib/catalog";
+import { editorialPhotoLabel } from "@/lib/catalog/product-presentation";
 import { t } from "@/i18n";
 import css from "./storefront/media.module.css";
 
@@ -19,10 +20,12 @@ export function ProductImage({ item, alt, available, sizes, priority, className 
       </div>
     );
   }
+  const label = editorialPhotoLabel(item);
   return (
     <div className={`${css.frame} ${className}`}>
-      <Image src={`/media/${item.file}`} alt={alt} fill sizes={sizes}
+      <Image src={`/media/${item.file}`} alt={label ? `${alt} — ${label}` : alt} fill sizes={sizes}
              loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} className={css.image} />
+      {label && <span className="absolute bottom-1 left-1 z-10 rounded bg-white px-2 py-1 text-xs text-black">{label}</span>}
     </div>
   );
 }
