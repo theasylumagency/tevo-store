@@ -1,4 +1,4 @@
-import type { Catalog, Product } from "../catalog/types";
+import { canonicalActivationIds, type Catalog, type Product } from "../catalog/types";
 import { mainImage } from "../catalog/product-media";
 
 type Entry = { id: string; name: string; slug: string };
@@ -13,6 +13,10 @@ export function compareCanonicalCatalog(current: Catalog, canonical: Catalog, lo
   const deliveryFiles = (p: Product) => p.canonical_gallery ?? p.media;
   return {
     activeCount: active.size,
+    activeCanonicalCount: [...active.values()].filter(p=>p.catalog_origin==="canonical").length,
+    legacyCount: [...active.values()].filter(p=>p.catalog_origin!=="canonical").length,
+    activatedCount: canonicalActivationIds(current).length,
+    activatedUnavailable: canonicalActivationIds(current).filter(id=>active.get(id)?.catalog_origin!=="canonical").length,
     canonicalCount: next.size,
     nativeCount: [...next.values()].filter(p=>p.legacy_wp_id===null && /^p-[a-f0-9]{32}$/.test(p.id)).length,
     missingDeliveryPlan: [...next.values()].filter(p=>!p.canonical_gallery?.length).map(entry),
