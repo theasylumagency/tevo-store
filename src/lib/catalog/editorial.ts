@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { catalogEdits, catalogHistory, priceHistory, storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
