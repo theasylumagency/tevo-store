@@ -32,7 +32,8 @@ test("paired hybrid publication requires complete media, preserves IDs, accepts 
   const file="canonical/"+digest+".webp", nativeId="p-"+"a".repeat(32);
   const mapped:Product={...legacy[0],description:"Canonical mapped",canonical_gallery:[{file,role:"main",position:1,width:800}]};
   const native:Product={...mapped,id:nativeId,legacy_wp_id:null,slug:"native-fixture-product",name:"Native fixture"};
-  let activated:string[]=[], withdrawn=false, regress=false;
+  const activated: string[] = [];
+  let withdrawn = false, regress = false;
   let reserved:unknown=null;
   const fulfillment=randomUUID();
   const endpoint="https://api.khidi.app/api/v1/storefront/"+storeKey;
