@@ -8,7 +8,7 @@ import { productCopy } from "@/i18n/product";
 import ui from "./storefront/foundation.module.css";
 import styles from "./product.module.css";
 
-export function Gallery({ images, alt, emptyLabel }: { images: { src: string }[]; alt: string; emptyLabel: string }) {
+export function Gallery({ images, alt, emptyLabel }: { images: { src: string; label?: string }[]; alt: string; emptyLabel: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
@@ -48,11 +48,12 @@ export function Gallery({ images, alt, emptyLabel }: { images: { src: string }[]
       <div className={styles.imageFrame}>
         {failedImage ? fallback : <button type="button" className={styles.imageButton} aria-haspopup="dialog"
           aria-label={`${productCopy.galleryOpen}: ${alt}`} onClick={(event) => { event.currentTarget.focus(); setOpen(true); }}>
-          <Image key={`${current.src}-${attempt}`} src={current.src} alt={alt} fill loading="eager" fetchPriority={index === 0 ? "high" : "auto"}
+          <Image key={`${current.src}-${attempt}`} src={current.src} alt={current.label ? `${alt} — ${current.label}` : alt} fill loading="eager" fetchPriority={index === 0 ? "high" : "auto"}
             sizes="(min-width:1280px) 620px, (min-width:1024px) 50vw, 100vw" className={styles.image} onError={imageFailed} />
           <span className={styles.enlargeLabel} aria-hidden="true"><span>＋</span>{productCopy.galleryOpen}</span>
         </button>}
       </div>
+      {current.label && <p className="mt-1 text-sm text-ink-2" role="status">{current.label}</p>}
       {images.length > 1 && <div className={styles.thumbnails} role="group" aria-label={productCopy.gallery}>
         {images.map((image, imageIndex) => <button key={image.src} type="button" onClick={() => setSelected(image.src)}
           aria-label={`${productCopy.galleryPhoto} ${imageIndex + 1}: ${alt}`} aria-pressed={imageIndex === index}
@@ -64,7 +65,7 @@ export function Gallery({ images, alt, emptyLabel }: { images: { src: string }[]
       <OverlayDialog open={open} onClose={() => setOpen(false)} labelledBy={labelId} className={styles.lightbox}>
         <div className={styles.lightboxContent} onKeyDown={onKeyDown}>
           <header className={styles.lightboxHeader}>
-            <p id={labelId}>{alt}</p>
+            <p id={labelId}>{alt}{current.label ? ` — ${current.label}` : ""}</p>
             <button type="button" onClick={() => setOpen(false)} data-dialog-autofocus className={styles.galleryControl} aria-label={productCopy.galleryClose}><CloseIcon /></button>
           </header>
           <div className={styles.lightboxImage}>
