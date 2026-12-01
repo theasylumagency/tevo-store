@@ -24,7 +24,7 @@ test("preview, select and refresh the paired historical catalog without creating
   await db.insert(schema.khidiConnections).values({ storeId: "rodo", active: { id, storeKey: "store-42",
     sealedBearer: seal(bearer, "rodo", id + ":bearer") } });
   const data: Catalog = JSON.parse(await readFile("data/catalog.json","utf8"));
-  data.source = { kind: "khidi_api", mode: "showcase" };
+  data.source = { kind: "khidi_api", mode: "showcase", transition: "canonical_v1", canonical_activated_ids: [] };
   data.products = data.products.filter(p => p.visible).slice(0,2);
   data.products[0].kit = ["საბურავი"];
   data.products[0].editorial_links = [{kind:"compare", product_id:data.products[1].id}];
@@ -40,7 +40,7 @@ test("preview, select and refresh the paired historical catalog without creating
       assert.equal(url,"https://api.khidi.app/api/v1/storefront/store-42/catalog?product=p-"+"a".repeat(32)+"&photo="+"b".repeat(64));
       return new Response("test");
     }
-    assert.ok(["https://api.khidi.app/api/v1/storefront/store-42/showcase", "https://api.khidi.app/api/v1/storefront/store-42/catalog"].includes(url));
+    assert.ok(["https://api.khidi.app/api/v1/storefront/store-42/showcase", "https://api.khidi.app/api/v1/storefront/store-42/showcase?mode=hybrid", "https://api.khidi.app/api/v1/storefront/store-42/catalog"].includes(url));
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
     assert.equal(init.redirect, "error");
     if (init.method === "POST") {

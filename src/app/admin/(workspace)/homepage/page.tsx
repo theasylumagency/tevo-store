@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { catalogRole } from "@/lib/auth/admin";
+import { catalogProductIdPattern } from "@/lib/catalog/types";
 import { getIndex } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { readEditor } from "@/lib/homepage/service";
@@ -33,7 +34,7 @@ async function Editor({ searchParams }: PageProps<"/admin/homepage">) {
   const photos = media.filter(file => /\.(avif|webp|jpe?g|png)$/i.test(file)).map(value => ({
     value, label: mediaNames.get(value) ?? (value.startsWith("homepage/") ? "ატვირთული ფოტო · " : "") + value.replace(/^(originals|homepage)\//, ""),
   })).sort((a, b) => a.label.localeCompare(b.label, "ka"));
-  const feature = typeof sp.feature === "string" && /^at-\d+$/.test(sp.feature) ? sp.feature : undefined;
+  const feature = typeof sp.feature === "string" && catalogProductIdPattern.test(sp.feature) ? sp.feature : undefined;
   return <div className="mx-auto max-w-6xl space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">მთავარი გვერდი</h1>
       <p className="mt-1 text-sm text-ink-2">ახლა ჩანს · {presetNames[live.document.preset]}{live.source === "campaign" ? " · კამპანია" : " · ძირითადი ვერსია"}</p>

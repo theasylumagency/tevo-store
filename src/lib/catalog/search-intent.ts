@@ -2,6 +2,7 @@ import { DECISION_TASKS, getDecisionTask } from "../decisions/tasks";
 import type { CatalogSearchIndex } from "./search";
 
 export const SEARCH_VERSION = "ka-5";
+export const searchProductIdPattern = /^(?:at-\d{1,12}|p-[a-f0-9]{32})$/;
 export const MAX_QUERY = 240;
 export const intents = [...DECISION_TASKS.map(t => t.id), "thick", "thin", "plough", "compare"] as const;
 export const isIntent = (value: unknown): value is string => typeof value === "string" && intents.includes(value);
@@ -48,7 +49,7 @@ export function intentProducts(index: CatalogSearchIndex, id: string, query: str
 }
 
 export function contextIds(raw?: string) {
-  return [...new Set((raw ?? "").split(",").filter(id => /^at-\d{1,12}$/.test(id)))].slice(0, 250);
+  return [...new Set((raw ?? "").split(",").filter(id => searchProductIdPattern.test(id)))].slice(0, 250);
 }
 
 export function canAskModel(query: string) {

@@ -3,6 +3,8 @@
  * Today a file produces it; later the Khidi API returns exactly this shape.
  */
 
+export const catalogProductIdPattern = /^(?:at-\d+|p-[a-f0-9]{32})$/;
+
 export type RelationType = "spare_part" | "accessory" | "consumable" | "fits" | "variant" | "same_size";
 
 export interface Spec {
@@ -70,6 +72,8 @@ export interface Product {
   reviewed_gallery?: MediaItem[];
   /** Canonical delivery plan; digest-addressed, already published Hub derivatives. */
   canonical_gallery?: MediaItem[];
+  canonical_active?: boolean;
+  catalog_origin?: "canonical";
   description: string;
   compatibility: Compatibility | null;
   relations: Relation[];
@@ -133,4 +137,10 @@ export function isShowcaseCatalog(catalog: Pick<Catalog, "source">) {
 
 export function hasStaffReservations(catalog: Pick<Catalog, "source">) {
   return isShowcaseCatalog(catalog) && catalog.source.orders === "staff_reservation";
+}
+
+
+export function canonicalActivationIds(catalog: Pick<Catalog,"source">): string[] {
+  const ids = catalog.source.canonical_activated_ids;
+  return Array.isArray(ids) ? ids.filter((id):id is string=>typeof id==="string") : [];
 }

@@ -2,8 +2,8 @@ import { revalidateTag } from "next/cache";
 import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
 import { eq } from "drizzle-orm";
-import { readPairedCanonicalCatalog, readPairedCanonicalPhoto } from "@/lib/khidi/showcase";
-import { prefetchCanonicalGalleries } from "@/lib/khidi/reviewed-media";
+import { activatePairedCanonical, readPairedCanonicalCatalog, readPairedCanonicalPhoto } from "@/lib/khidi/showcase";
+import { canonicalGalleryReady, prefetchCanonicalGalleries } from "@/lib/khidi/reviewed-media";
 import { importCatalog } from "@/lib/catalog/editorial";
 import { purgeSearchSamples } from "@/lib/analytics/search-report";
 import { expireDueShowcaseHolds, reconcileShowcase } from "@/lib/orders/showcase";
@@ -24,9 +24,10 @@ async function refreshActiveShowcase() {
   }
 }
 
-// Independent, bounded cache warming. Never activate the canonical source from this job.
+// Prepare and acknowledge individual canonical galleries, never replace the whole catalog.
 let canonicalCheckAfter = 0;
 let canonicalRunning = false;
+let lastActivationAttempt: string | undefined;
 async function refreshCanonicalPhotos() {
   if (canonicalRunning || Date.now() < canonicalCheckAfter) return;
   canonicalRunning = true;
@@ -42,8 +43,20 @@ async function refreshCanonicalPhotos() {
       (product,digest)=>readPairedCanonicalPhoto(paired.binding,paired.storeKey,product,digest))) {
       revalidateTag("media",{expire:0});
     }
+    const candidates=paired.input.source.products.filter(p=>p.visible && !p.canonical_active && p.canonical_gallery?.length);
+    const start=candidates.findIndex(p=>p.id===lastActivationAttempt)+1;
+    let attempted=0;
+    for(let offset=0;offset<candidates.length && attempted<4;offset++) {
+      const product=candidates[(start+offset)%candidates.length]!;
+      if(!await canonicalGalleryReady(product)) continue;
+      lastActivationAttempt=product.id;
+      attempted++;
+      // Hub rechecks the current plan and stores a durable activation. The webhook or
+      // the regular one-minute fallback imports the new hybrid snapshot.
+      await activatePairedCanonical(paired.binding,paired.storeKey,product);
+    }
   } catch {
-    console.error("Canonical photo preparation unavailable; active catalog unchanged");
+    console.error("Canonical photo preparation or handover unavailable; regular refresh remains active");
   } finally { canonicalRunning = false; }
 }
 

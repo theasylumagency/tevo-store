@@ -5,11 +5,12 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireCatalogRole } from "@/lib/auth/admin";
 import { changeProduct, importCatalog, setGlobalRule } from "@/lib/catalog/editorial";
+import { catalogProductIdPattern } from "@/lib/catalog/types";
 import { CatalogInputError, parseRule, type ProductEdits } from "@/lib/catalog/publication";
 
 const input = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const key = (form: FormData) => ({
-  id: z.string().regex(/^at-\d+$/).parse(input(form, "id")), token: input(form, "token"),
+  id: z.string().regex(catalogProductIdPattern).parse(input(form, "id")), token: input(form, "token"),
 });
 const ruleFromForm = (form: FormData) => parseRule(input(form, "kind"), input(form, "amount"));
 const editsSchema = z.object({

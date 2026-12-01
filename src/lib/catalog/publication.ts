@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Catalog, Product } from "./types";
+import { catalogProductIdPattern, type Catalog, type Product } from "./types";
 import { toTetri } from "../money";
 
 export type PriceRule = { kind: "percent" | "fixed"; amount: number }; // basis points or tetri
@@ -57,7 +57,7 @@ const strings = z.array(text);
 const optionalText = text.nullable().default(null);
 const positivePrice = z.number().positive().max(21_474_836.47).nullable();
 const product = z.looseObject({
-  id: text.regex(/^(?:at-\d+|p-[a-f0-9]{32})$/), slug: text.regex(/^[a-z0-9-]+$/), name: text.min(1),
+  id: text.regex(catalogProductIdPattern), slug: text.regex(/^[a-z0-9-]+$/), name: text.min(1),
   subtitle: optionalText, name_legacy: optionalText, model: optionalText, brand: optionalText,
   legacy_wp_id: z.number().int().nullable().default(null), variant_group: optionalText,
   category: text, product_type: text, visible: z.boolean(), description: text, features: strings,
@@ -65,7 +65,7 @@ const product = z.looseObject({
     .refine(p => p.promo === null || (p.base !== null && p.promo <= p.base)),
   availability: z.looseObject({ status: z.enum(["in_stock","low_stock","out_of_stock","confirm_with_store"]), available_to_sell: z.number().int().min(0).max(2147483647).nullable().optional() }),
   kit: z.array(text.min(1).max(300)).max(32).optional(),
-  editorial_links: z.array(z.object({ kind: z.enum(["compare","alternative","attachment","part","kit","supply","fits"]), product_id: text.regex(/^at-\d+$/) })).max(32).optional(),
+  editorial_links: z.array(z.object({ kind: z.enum(["compare","alternative","attachment","part","kit","supply","fits"]), product_id: text.regex(catalogProductIdPattern) })).max(32).optional(),
   photo_selection_pending: z.boolean().optional(),
   reviewed_gallery: z.array(z.object({
     file: text.regex(/^reviewed\/[a-f0-9]{64}\.webp$/),
@@ -73,6 +73,8 @@ const product = z.looseObject({
     status: z.enum(["editorial_illustration","editorial_ai_edit"]).optional(),
   })).min(1).max(32).refine(items => items.every((item, i) =>
     item.position === i + 1 && item.role === (i === 0 ? "main" : "gallery"))).optional(),
+  canonical_active: z.boolean().optional(),
+  catalog_origin: z.literal("canonical").optional(),
   canonical_gallery: z.array(z.object({
     file: text.regex(/^canonical\/[a-f0-9]{64}\.webp$/),
     role: z.enum(["main","gallery"]), position: z.number().int().positive(),
