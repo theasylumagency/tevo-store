@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Catalog } from "@/lib/catalog/types";
+import type { Catalog, Product } from "@/lib/catalog/types";
 
 const filenamePattern = /^[a-f0-9]{64}\.webp$/;
 const referencePattern = /^reviewed\/([a-f0-9]{64})\.webp$/;
@@ -179,4 +179,29 @@ export async function prefetchCanonicalGalleries(source: Catalog, load: PhotoLoa
     }));
   }
   return completed;
+}
+
+
+/** Validate exact immutable files, not just the directory listing. */
+export async function canonicalGalleryReady(product:Product) {
+  if (!product.canonical_gallery?.length) return false;
+  for(const photo of product.canonical_gallery) {
+    const file=/^canonical\/([a-f0-9]{64}\.webp)$/.exec(photo.file)?.[1];
+    if(!file || !await readReviewedPhoto(file,"canonical")) return false;
+  }
+  return true;
+}
+
+/** Never publish a partially received canonical gallery or use a historical fallback. */
+export async function materializeCanonicalGalleries(source:Catalog):Promise<Catalog> {
+  const products:Product[]=[];
+  for(const p of source.products) {
+    if(p.catalog_origin!=="canonical") { products.push(p); continue; }
+    if(!await canonicalGalleryReady(p)) continue;
+    const {canonical_gallery,...product}=p;
+    products.push({...product,media:canonical_gallery!,photo_selection_pending:false});
+  }
+  const visible=new Set(products.filter(p=>p.visible).map(p=>p.id));
+  return {...source,products:products.map(p=>({...p,relations:p.relations.filter(r=>visible.has(r.product_id)),
+    ...(p.editorial_links ? {editorial_links:p.editorial_links.filter(r=>visible.has(r.product_id))}: {})}))};
 }
