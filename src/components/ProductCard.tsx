@@ -9,6 +9,8 @@ import { ProductChoiceActions } from "./choices/ProductChoiceActions";
 import { t } from "@/i18n";
 import { formatSpec, productHighlights } from "@/lib/catalog/product-presentation";
 import css from "./storefront/catalog.module.css";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { LabProductCard } from "@/presentations/asylum-lab/ProductCard";
 
 export function ProductCard({ p, brand, available, review, badge }: {
   p: Product;
@@ -20,8 +22,9 @@ export function ProductCard({ p, brand, available, review, badge }: {
 }) {
   const img = mainImage(p);
   const details = productHighlights(p);
+  if (getStorefrontPresentation() === "asylum-lab") return <LabProductCard p={p} brand={brand} available={available} review={review} badge={badge} image={img} details={details}/>;
   return (
-    <article className={css.card} data-product-card={p.id}>
+    <article className={css.card} data-product-card={p.id} data-card-presentation="standard">
       <Link href={`/p/${p.slug}`} className={css.cardLink}>
       <ProductImage item={img} alt={p.name} available={!!img && available.has(img.file)}
                     sizes="(min-width:1280px) 290px, (min-width:1024px) 25vw, (min-width:720px) 32vw, (min-width:384px) 46vw, 92vw" className={css.photo} />
