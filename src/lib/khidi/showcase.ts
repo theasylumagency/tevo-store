@@ -54,3 +54,21 @@ export async function verifyShowcaseBinding(tx: Tx, storeId: string, binding: st
     .where(eq(schema.khidiConnections.storeId, storeId)).for("share");
   if (row?.active?.id !== binding) throw new CatalogInputError("ხიდთან კავშირი შეიცვალა. თავიდან შეამოწმეთ კატალოგი.");
 }
+
+
+/** Same bound store/credential as the catalog; no URL supplied by the feed is followed. */
+export async function readPairedReviewPhoto(binding: string, storeKey: string, productId: string, digest: string) {
+  if (!/^[a-z0-9-]{2,64}$/.test(storeKey) || !/^at-[1-9]\d{0,15}$/.test(productId) || !/^[a-f0-9]{64}$/.test(digest)) {
+    throw new Error("Invalid reviewed photo reference");
+  }
+  const storeId = getStore().id;
+  const db = await getDb();
+  const [row] = await db.select({ active: schema.khidiConnections.active }).from(schema.khidiConnections)
+    .where(eq(schema.khidiConnections.storeId, storeId));
+  const active = row?.active;
+  if (!active || active.id !== binding || active.storeKey !== storeKey) throw new Error("Photo binding changed");
+  const token = unseal(active.sealedBearer, storeId, active.id + ":bearer");
+  const url = "https://api.khidi.app/api/v1/storefront/" + storeKey + "/showcase?product=" + productId + "&photo=" + digest;
+  return fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
+    signal: AbortSignal.timeout(4000) });
+}
