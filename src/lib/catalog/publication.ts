@@ -57,7 +57,7 @@ const strings = z.array(text);
 const optionalText = text.nullable().default(null);
 const positivePrice = z.number().positive().max(21_474_836.47).nullable();
 const product = z.looseObject({
-  id: text.regex(/^at-\d+$/), slug: text.regex(/^[a-z0-9-]+$/), name: text.min(1),
+  id: text.regex(/^(?:at-\d+|p-[a-f0-9]{32})$/), slug: text.regex(/^[a-z0-9-]+$/), name: text.min(1),
   subtitle: optionalText, name_legacy: optionalText, model: optionalText, brand: optionalText,
   legacy_wp_id: z.number().int().nullable().default(null), variant_group: optionalText,
   category: text, product_type: text, visible: z.boolean(), description: text, features: strings,
@@ -73,6 +73,12 @@ const product = z.looseObject({
     status: z.enum(["editorial_illustration","editorial_ai_edit"]).optional(),
   })).min(1).max(32).refine(items => items.every((item, i) =>
     item.position === i + 1 && item.role === (i === 0 ? "main" : "gallery"))).optional(),
+  canonical_gallery: z.array(z.object({
+    file: text.regex(/^canonical\/[a-f0-9]{64}\.webp$/),
+    role: z.enum(["main","gallery"]), position: z.number().int().positive(),
+    width: z.union([z.literal(400),z.literal(800),z.literal(1600)]),
+  })).min(1).max(32).refine(items => items.every((item,i) =>
+    item.position === i+1 && item.role === (i===0 ? "main" : "gallery"))).optional(),
   codes: z.record(text, text), attributes: z.record(text, z.union([text, z.boolean()])),
   specs: z.array(z.looseObject({ key: text, label: text, value: text, unit: text.optional(), num: z.number().optional() })),
   media: z.array(z.looseObject({ file: text.min(1).refine(path => !path.startsWith("/") && !/[\\?#]/.test(path) && !path.split("/").includes("..")), role: z.enum(["main","gallery"]), position: z.number().int() })),
