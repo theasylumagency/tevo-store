@@ -385,3 +385,14 @@ export const showcaseCheckouts = pgTable("showcase_checkouts", {
   orderId: uuid("order_id").unique().references(() => orders.id),
   fulfillmentId: uuid("fulfillment_id"),
 });
+
+
+/** Signed Hub event receipts. Only identity and processing state are retained, never the payload. */
+export const khidiWebhookEvents = pgTable("khidi_webhook_events", {
+  storeId: text("store_id").notNull(),
+  bindingId: uuid("binding_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+}, t => [primaryKey({ columns: [t.storeId, t.bindingId, t.eventId] }),
+  index("khidi_webhook_pending_idx").on(t.storeId, t.bindingId, t.processedAt, t.receivedAt)]);
