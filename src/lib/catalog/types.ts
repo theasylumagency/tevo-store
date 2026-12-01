@@ -3,6 +3,8 @@
  * Today a file produces it; later the Khidi API returns exactly this shape.
  */
 
+export const catalogProductIdPattern = /^(?:at-\d+|p-[a-f0-9]{32})$/;
+
 export type RelationType = "spare_part" | "accessory" | "consumable" | "fits" | "variant" | "same_size";
 
 export interface Spec {

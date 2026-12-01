@@ -143,3 +143,15 @@ test("an unfinished editorial shortcut autosaves and falls back to real catalog 
   assert.equal(draft.guide.tasks[0].type, "");
   assert.ok(assessHome(draft, catalog([product(1)])).warnings.some(e => e.code === "unavailable_tasks"));
 });
+
+test("a native product can be featured and linked from the homepage", () => {
+  const id = "p-" + "1".repeat(32);
+  const draft = initialHome();
+  draft.intro.target = { kind: "product", value: id, label: "" };
+  draft.offer.product = id;
+  draft.picks.ids = [id];
+  const parsed = parseHome(draft);
+  assert.equal(parsed.intro.target.value, id);
+  assert.equal(parsed.offer.product, id);
+  assert.deepEqual(parsed.picks.ids, [id]);
+});

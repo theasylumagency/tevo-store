@@ -2,12 +2,12 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
-import { intents, SEARCH_VERSION } from "@/lib/catalog/search-intent";
+import { intents, searchProductIdPattern, SEARCH_VERSION } from "@/lib/catalog/search-intent";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
 import { modelMisses, scrubPhrase, searchOrigins, searchOutcomes } from "@/lib/analytics/search-sample";
 
 const id = z.uuid();
-const sku = z.string().regex(/^at-\d{1,12}$/);
+const sku = z.string().regex(searchProductIdPattern);
 const items = z.array(sku).max(12);
 const phrase = z.string().max(240).transform(scrubPhrase);
 const record = z.object({ action: z.literal("record"), id, version: z.enum(["ka-1", "ka-2", "ka-3", "ka-4", SEARCH_VERSION]),

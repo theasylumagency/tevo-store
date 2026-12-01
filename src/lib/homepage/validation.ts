@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { catalogProductIdPattern } from "../catalog/types";
 import { blocks, collectionSortNames, initialHome, localTime, presets, serviceNames, type HomeDocument } from "./model";
 
 export class HomeInputError extends Error {}
@@ -9,7 +10,7 @@ const photo = z.string().max(255).refine(v => !v ||
   /^originals\/[^/\\?#\x00-\x1f]+\.(?:avif|webp|jpe?g|png)$/i.test(v) ||
   /^homepage\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.webp$/.test(v));
 const type = z.string().max(90).regex(/^[A-Z0-9_]*$/);
-const sku = z.string().regex(/^at-\d+$/);
+const sku = z.string().regex(catalogProductIdPattern);
 const date = z.string().refine(v => !v || Number.isFinite(localTime(v)));
 const layout = z.array(z.enum(blocks)).min(1).max(blocks.length).refine(v => new Set(v).size === v.length && v.includes("catalog"));
 const defaults = initialHome();
@@ -17,7 +18,7 @@ const target = z.object({
   kind: z.enum(["none", "catalog", "category", "type", "product"]),
   value: z.string().max(90), label: z.string().trim().max(80),
 }).refine(v => v.value === "" ||
-  (v.kind === "product" ? /^at-\d+$/.test(v.value) :
+  (v.kind === "product" ? catalogProductIdPattern.test(v.value) :
     v.kind === "type" || v.kind === "category" ? /^[A-Z0-9_]+$/.test(v.value) : false));
 const media = {
   photo, mobilePhoto: photo.default(""),
