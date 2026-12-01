@@ -8,6 +8,7 @@ import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type
 import { samePrice } from "./pricing";
 import { isShowcaseCatalog, type Product } from "./types";
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
 import { readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
@@ -65,7 +66,11 @@ export async function importCatalog(selection?: ShowcaseSelection, onlyActiveSho
         paired?.binding !== selection.binding || row.published.generated_at !== selection.version)) {
       throw new CatalogInputError("კატალოგი შეიცვალა ან ცარიელია. ხელახლა ნახეთ შედარება.");
     }
-    if (input.digest === row.digest && (paired?.storeKey ?? null) === row.pairedStoreKey) return false;
+    if ((paired?.storeKey ?? null) === row.pairedStoreKey) {
+      if (input.digest === row.digest) return false;
+      // A retained gallery comes from jsonb, which can reorder object keys. Photo order still matters.
+      if (paired && isDeepStrictEqual(input.source, row.source)) return false;
+    }
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);
     const previous = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
