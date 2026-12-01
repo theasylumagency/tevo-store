@@ -73,6 +73,8 @@ const product = z.looseObject({
     status: z.enum(["editorial_illustration","editorial_ai_edit"]).optional(),
   })).min(1).max(32).refine(items => items.every((item, i) =>
     item.position === i + 1 && item.role === (i === 0 ? "main" : "gallery"))).optional(),
+  canonical_active: z.boolean().optional(),
+  catalog_origin: z.literal("canonical").optional(),
   canonical_gallery: z.array(z.object({
     file: text.regex(/^canonical\/[a-f0-9]{64}\.webp$/),
     role: z.enum(["main","gallery"]), position: z.number().int().positive(),
