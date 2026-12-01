@@ -112,6 +112,9 @@ try {
   await visible(mobile.getByRole("button", { name: "შენახვა და წინასწარი ნახვა" })).click();
   await mobile.waitForURL("**/preview");
   assert.equal(await mobile.locator("article h2:visible").first().innerText(), title);
+  const draftPreview = visible(mobile.locator("article[data-product-presentation]"));
+  assert.equal(await draftPreview.getAttribute("data-product-presentation"), process.env.STOREFRONT_PRESENTATION ?? "standard", "draft preview uses the active product presentation");
+  assert.equal(await draftPreview.getByTestId("add-to-cart").count(), 0, "preview cannot purchase");
   assert.equal(await mobile.getByRole("button", { name: "მონახაზის გამოქვეყნება" }).count(), 0);
   assert.equal(await publicName(), initial);
   await mobile.goto(base + "/admin/settings/khidi");
