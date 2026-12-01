@@ -33,6 +33,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
       <EditForm key={token} id={id} token={token} source={copy(source)} published={copy(published)} edits={edit?.draft ?? edit?.live ?? {}} />
       <aside className="space-y-3 rounded-card border border-line bg-surface p-4 text-sm">
         <h2 className="text-base font-semibold">მაღაზიის მდგომარეობა</h2>
+        {source.photo_selection_pending && <p role="status" className="text-sm text-warn">Review-ში შერჩეული ფოტოები სრულად ჯერ არ არის გადატანილი. მოქმედი გალერეა დროებით შენარჩუნებულია.</p>}
         <dl className="space-y-2">
           <div><dt className="text-ink-2">ხელმისაწვდომი ონლაინ მარაგი</dt><dd>{stockText(published.availability)}</dd></div>
           <div><dt className="text-ink-2">წყაროს ფასი</dt><dd>{priceText(source.price.promo ?? source.price.base)}</dd></div>
