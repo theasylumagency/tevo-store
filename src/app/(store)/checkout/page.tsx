@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import { availablePaymentMethods, paymentsMode } from "@/lib/payments/providers";
+import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { readPublication } from "@/lib/catalog/published";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { PurchaseLoading } from "@/components/cart/PurchaseStates";
 import { t } from "@/i18n";
@@ -15,11 +17,13 @@ export const metadata: Metadata = { title: t("checkout.title"), robots: { index:
 /** Payment options depend on runtime configuration (bank credentials), so they are read per request. */
 async function Form() {
   await connection();
+  if (isShowcaseCatalog(await readPublication())) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
   return (
+    <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
     <CheckoutForm paymentMethods={availablePaymentMethods(store.id, store.paymentMethods)}
                   deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
-                  testMode={paymentsMode() === "test"} />
+                  testMode={paymentsMode() === "test"} /></>
   );
 }
 
@@ -29,7 +33,6 @@ export default function CheckoutPage() {
       <header className={styles.pageHead}>
         <Link href="/cart" className={`${ui.quietAction} ${styles.continueLink}`}>კალათაში დაბრუნება</Link>
         <h1 className={ui.pageTitle}>{t("checkout.title")}</h1>
-        <p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
       </header>
       <Suspense fallback={<PurchaseLoading checkout />}><Form /></Suspense>
     </>

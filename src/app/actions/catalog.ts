@@ -90,3 +90,16 @@ export async function importAction() {
   updateTag("catalog");
   redirect("/admin/catalog?imported=1");
 }
+
+export async function activateShowcaseAction(form: FormData) {
+  await requireAdmin();
+  try {
+    await importCatalog({ digest: input(form, "digest"), version: input(form, "version"), binding: input(form, "binding") });
+  } catch (error) {
+    const message = error instanceof CatalogInputError ? error.message : "ხიდის კატალოგის წაკითხვა ვერ მოხერხდა.";
+    redirect("/admin/catalog?error=" + encodeURIComponent(message));
+  }
+  updateTag("catalog");
+  revalidatePath("/admin/catalog", "layout");
+  redirect("/admin/catalog?imported=1");
+}
