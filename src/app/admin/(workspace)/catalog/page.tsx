@@ -5,7 +5,10 @@ import { getStore } from "@/config/store";
 import { requireCatalogRole } from "@/lib/auth/admin";
 import { adminCatalog } from "@/lib/catalog/editorial";
 import { salePrice } from "@/lib/catalog/sale-model";
-import { importAction } from "@/app/actions/catalog";
+import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { readPairedShowcase } from "@/lib/khidi/showcase";
+import { CatalogInputError } from "@/lib/catalog/publication";
+import { activateShowcaseAction, importAction } from "@/app/actions/catalog";
 import { button, field } from "./styles";
 import { priceText } from "./format";
 
@@ -15,6 +18,16 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   await connection();
   const role = await requireCatalogRole();
   const [{ row, edits, checkedAt }, sp] = await Promise.all([adminCatalog(), searchParams]);
+  const showcase = isShowcaseCatalog(row.published);
+  let candidate: Awaited<ReturnType<typeof readPairedShowcase>> | undefined;
+  let previewError: string | undefined;
+  if (role === "admin" && sp.showcase === "preview") {
+    try { candidate = await readPairedShowcase(); }
+    catch (error) { previewError = error instanceof CatalogInputError ? error.message : "ხიდის კატალოგის წაკითხვა ვერ მოხერხდა."; }
+  }
+  const currentIds = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
+  const nextIds = new Set(candidate?.input.source.products.map(p => p.id));
+  const removed = candidate ? row.published.products.filter(p => p.visible && !nextIds.has(p.id)) : [];
   const q = typeof sp.q === "string" ? sp.q.trim().toLocaleLowerCase().slice(0, 100) : "";
   const status = typeof sp.status === "string" ? sp.status : "";
   const rows = row.published.products.filter(p => {
@@ -31,8 +44,20 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
     <header><p className="text-sm text-ink-2">{getStore().name}</p><h1 className="text-2xl font-bold">პროდუქტების მართვა</h1></header>
     {typeof sp.error === "string" && <p role="alert" className="text-warn">{sp.error}</p>}
     {sp.imported && <p role="status" className="text-accent">კატალოგი წყაროსთან სინქრონიზებულია.</p>}
-    {role === "admin" && <details className="rounded-card border border-line bg-surface p-4">
+    {role === "admin" && <details open={sp.showcase === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">კატალოგის წყარო</summary>
+      <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის სატესტო კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
+      <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/catalog?showcase=preview">ხიდის სატესტო კატალოგის შედარება</Link>
+      {previewError && <p role="alert">{previewError}</p>}
+      {candidate && <form action={activateShowcaseAction} className="mt-3 space-y-2">
+        <p>ვიტრინაზე ჩანს {currentIds.size} · ხიდიდან გამოჩნდება {nextIds.size} · დაემატება {[...nextIds].filter(id => !currentIds.has(id)).length} · ამოიღება {removed.length}</p>
+        {removed.length > 0 && <details><summary>ამოსაღები პროდუქტები</summary><ul>{removed.map(p => <li key={p.id}>{p.name} · {p.id}</li>)}</ul></details>}
+        <p>მარაგი დაუდასტურებელია. სატესტო ვიტრინაზე შეძენა გათიშულია.</p>
+        <input type="hidden" name="digest" value={candidate.input.digest}/>
+        <input type="hidden" name="version" value={row.published.generated_at}/>
+        <input type="hidden" name="binding" value={candidate.binding}/>
+        <button disabled={!nextIds.size} className={button}>{showcase ? "შედარებული ვერსიის განახლება" : "ვიტრინის ხიდზე გადაყვანა"}</button>
+      </form>}
       <form action={importAction} className="mt-3 space-y-2">
         <p className="text-sm text-ink-2">იმპორტის შემდეგ მაღაზიის საკუთარი ტექსტები, დანამატები და მონახაზები შენარჩუნდება.</p>
         <button className={button}>იმპორტის გაშვება</button>

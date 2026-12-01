@@ -116,3 +116,7 @@ export interface Catalog {
   quality_issue_labels: Record<string, string>;
   products: Product[];
 }
+
+export function isShowcaseCatalog(catalog: Pick<Catalog, "source">) {
+  return catalog.source.kind === "khidi_api" && catalog.source.mode === "showcase";
+}

@@ -1,12 +1,13 @@
 import "server-only";
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { catalogEdits, catalogHistory, priceHistory, storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
 import { samePrice } from "./pricing";
-import type { Product } from "./types";
+import { isShowcaseCatalog, type Catalog, type Product } from "./types";
+import { readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
 import { recordDebuts } from "./debuts";
 import { reconcileSales } from "./sales";
@@ -39,12 +40,22 @@ async function recordPrices(tx: Tx, storeId: string, before: Product[], after: P
   }
 }
 
-export async function importCatalog() {
+type ShowcaseSelection = { digest: string; version: string; binding: string };
+export async function importCatalog(selection?: ShowcaseSelection, onlyActiveShowcase = false) {
   const db = await getDb();
-  const [observed] = await db.select({ digest: storeCatalogs.digest }).from(storeCatalogs).where(forStore());
-  const input = await readCatalogInput();
+  const [observed] = await db.select({ digest: storeCatalogs.digest, source: sql<Catalog["source"]>`${storeCatalogs.source}->'source'` })
+    .from(storeCatalogs).where(forStore());
+  const active = isShowcaseCatalog(observed);
+  if (onlyActiveShowcase && !active) return false;
+  const paired = selection || active ? await readPairedShowcase() : null;
+  const input = paired?.input ?? await readCatalogInput();
   return db.transaction(async tx => {
     const row = await lockedCatalog(tx);
+    if (paired) await verifyShowcaseBinding(tx, row.storeId, paired.binding);
+    if (selection && (!input.source.products.length || input.digest !== selection.digest ||
+        paired?.binding !== selection.binding || row.published.generated_at !== selection.version)) {
+      throw new CatalogInputError("კატალოგი შეიცვალა ან ცარიელია. ხელახლა ნახეთ შედარება.");
+    }
     if (input.digest === row.digest) return false;
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);

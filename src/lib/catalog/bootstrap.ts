@@ -6,10 +6,10 @@ import { storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { prepareCatalog, validateImport } from "./publication";
 import { recordDebuts } from "./debuts";
-import { createCatalogSource } from "./source";
+import { createCatalogSource, type CatalogSource } from "./source";
 
-export async function readCatalogInput() {
-  const source = validateImport(await createCatalogSource().load());
+export async function readCatalogInput(input: CatalogSource = createCatalogSource()) {
+  const source = validateImport(await input.load());
   const digest = createHash("sha256").update(JSON.stringify(source)).digest("hex");
   return { source, digest };
 }

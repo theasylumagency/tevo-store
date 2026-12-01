@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { getDb, schema } from "../../src/db";
+import { seal } from "../../src/lib/khidi/credentials";
+import { readPairedShowcase } from "../../src/lib/khidi/showcase";
+import { importCatalog } from "../../src/lib/catalog/editorial";
+import { readPublication } from "../../src/lib/catalog/published";
+import { createOrder } from "../../src/lib/orders/service";
+import type { Catalog } from "../../src/lib/catalog/types";
+
+test("preview, select and refresh the paired historical catalog without creating orders", async t => {
+  Object.assign(process.env, { STORE_ID: "rodo", DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file",
+    SESSION_SECRET: "local-showcase-test-secret" });
+  const db = await getDb();
+  const before = await readPublication();
+  assert.equal(await importCatalog(undefined, true), false);
+  await assert.rejects(readPairedShowcase());
+  const id = randomUUID(), bearer = "local-showcase-fixture";
+  await db.insert(schema.khidiConnections).values({ storeId: "rodo", active: { id, storeKey: "store-42",
+    sealedBearer: seal(bearer, "rodo", id + ":bearer") } });
+  const data: Catalog = JSON.parse(await readFile("data/catalog.json","utf8"));
+  data.source = { kind: "khidi_api", mode: "showcase" };
+  data.products = data.products.filter(p => p.visible).slice(0,2);
+  let status = 200;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "https://api.khidi.app/api/v1/storefront/store-42/showcase");
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
+    assert.equal(init.redirect, "error");
+    return Response.json(data, { status });
+  });
+  const selected = await readPairedShowcase();
+  assert.deepEqual(await readPublication(), before);
+  const preview = { version: before.generated_at, digest: selected.input.digest, binding: id };
+  await assert.rejects(importCatalog({ ...preview, binding: randomUUID() }));
+  await assert.rejects(importCatalog({ ...preview, version: "stale" }));
+  data.products[0].description = "changed since preview";
+  await assert.rejects(importCatalog(preview));
+  const fresh = await readPairedShowcase();
+  assert.equal(await importCatalog({ ...preview, digest: fresh.input.digest }), true);
+  const active = await readPublication();
+  assert.equal(active.source.mode, "showcase");
+  assert.equal(active.products.length, 2);
+  await assert.rejects(createOrder({ items: [{ productId: data.products[0].id, qty: 1 }], name: "test", phone: "599000000",
+    paymentMethod: "cash", deliveryMethod: "pickup", termsVersion: "test" }), /stock_unconfirmed/);
+  assert.equal((await db.select().from(schema.orders)).length, 0);
+  assert.equal(await importCatalog(undefined, true), false);
+  status = 503;
+  await assert.rejects(importCatalog());
+  assert.deepEqual(await readPublication(), active);
+  status = 200;
+  data.products[0].availability.status = "in_stock";
+  await assert.rejects(importCatalog());
+  assert.deepEqual(await readPublication(), active);
+  data.products.shift();
+  assert.equal(await importCatalog(), true);
+  assert.equal((await readPublication()).products.length, 1);
+});

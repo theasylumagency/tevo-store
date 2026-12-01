@@ -1,3 +1,4 @@
+import { isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
 import { siteUrl } from "@/lib/site";
 import "server-only";
@@ -52,6 +53,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
   const order = await db.transaction(async (tx) => {
     const catalog = await lockedPublication(tx, store.id);
     if (!catalog) throw new CheckoutError("empty_cart");
+    if (isShowcaseCatalog(catalog)) throw new CheckoutError("stock_unconfirmed");
     const quote = quotePublication(input.items, catalog);
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
