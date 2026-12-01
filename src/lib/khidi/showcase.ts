@@ -8,6 +8,7 @@ import { CatalogInputError } from "@/lib/catalog/publication";
 import { canonicalActivationIds, hasStaffReservations, isShowcaseCatalog, type Product } from "@/lib/catalog/types";
 import type { Tx } from "@/lib/catalog/lock";
 import { unseal } from "./credentials";
+import { canonicalGalleryReady } from "./reviewed-media";
 
 async function readPairedResource(resource: "showcase" | "catalog") {
   const db = await getDb();
@@ -103,7 +104,7 @@ export async function readPairedCanonicalPhoto(binding: string, storeKey: string
 
 /** Acknowledge only a complete local plan for the currently active paired catalog. */
 export async function activatePairedCanonical(binding:string,storeKey:string,product:Product) {
-  if (!product.canonical_gallery?.length || !/^(?:at-[1-9]\d{0,15}|p-[a-f0-9]{32})$/.test(product.id)) return false;
+  if (!/^(?:at-[1-9]\d{0,15}|p-[a-f0-9]{32})$/.test(product.id) || !await canonicalGalleryReady(product)) return false;
   const db=await getDb(), storeId=getStore().id;
   return db.transaction(async tx=>{
     const [catalog]=await tx.select({key:schema.storeCatalogs.pairedStoreKey,source:schema.storeCatalogs.source})
