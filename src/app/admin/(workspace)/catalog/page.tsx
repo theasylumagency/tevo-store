@@ -90,10 +90,13 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
             {[
               ["მოქმედი", canonical.activeCount],
               ["სრულ წყაროში", canonical.canonicalCount],
+              ["ხიდში ახლად შექმნილი", canonical.nativeCount],
               ["რჩება", canonical.retainedCount],
               ["სრულ წყაროში ჯერ არ არის", canonical.absent.length],
               ["დაემატებოდა", canonical.added.length],
               ["ადგილობრივი მთავარი ფოტო აკლია", canonical.missingMain.length],
+              ["ფოტოების მიწოდების გეგმა აკლია", canonical.missingDeliveryPlan.length],
+              ["მისამართების კონფლიქტი", canonical.slugConflicts.length],
             ].map(([label, count]) => <div key={label} className="rounded-card border border-line p-3"><dt>{label}</dt><dd className="mt-1 text-xl font-bold">{count}</dd></div>)}
           </dl>
           {canonical.canonicalCount === 0 && <p role="status" className="text-warn">სრული წყარო ცარიელია. მოქმედი ვიტრინა უცვლელია.</p>}
@@ -103,6 +106,8 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
             ["ფასი არ არის", canonical.missingPrice],
             ["მარაგი დასადასტურებელია", canonical.stockUnconfirmed],
             ["მთავარი ფოტო ადგილობრივად მიუწვდომელია", canonical.missingMain],
+            ["კანონიკური ფოტოების მიწოდების გეგმა აკლია", canonical.missingDeliveryPlan],
+            ["მისამართი სხვა მოქმედ პროდუქტს ეკუთვნის", canonical.slugConflicts],
           ] as const).map(([label, items]) => <details key={label}><summary className="cursor-pointer">{label} · {items.length}</summary>
             <ul className="mt-2 space-y-1 pl-4">{items.map(p => <li key={p.id}>{p.name} · {p.id}</li>)}</ul>
           </details>)}
