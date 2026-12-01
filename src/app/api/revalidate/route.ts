@@ -15,20 +15,14 @@ export async function POST(req: Request) {
   const tag = new URL(req.url).searchParams.get("tag");
   const tags = tag ? TAGS.filter((x) => x === tag) : [...TAGS];
   if (!tags.length) return Response.json({ error: "unknown tag" }, { status: 400 });
-  const scheduled = new URL(req.url).searchParams.get("source") === "showcase" && tag === "catalog";
   try {
-    if (scheduled) {
-      const changed = await importCatalog(undefined, true);
-      if (changed) revalidateTag("catalog", { expire: 0 });
-      return Response.json({ changed });
-    }
     if (tags.includes("catalog")) await importCatalog();
   } catch (err) {
     console.error("Catalog refresh failed; keeping the last publication", err);
     return Response.json({ error: "catalog_import_failed" }, { status: 422 });
   } finally {
     // A deploy must also expire build-time pages when the external input is unavailable.
-    if (!scheduled) for (const x of tags) revalidateTag(x, { expire: 0 });
+    for (const x of tags) revalidateTag(x, { expire: 0 });
   }
   return Response.json({ revalidated: tags });
 }

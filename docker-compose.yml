@@ -58,10 +58,6 @@ services:
             sleep 15
           done) &
         fi
-        (while true; do
-          sleep 300
-          curl -fsS --max-time 45 -X POST -H "Authorization: Bearer $$CRON_TOKEN" 'http://app:3000/api/revalidate?tag=catalog&source=showcase' >/dev/null || echo "showcase refresh unavailable"
-        done) &
         sleep 30
         curl -fsS -X POST -H "Authorization: Bearer $$CRON_TOKEN" http://app:3000/api/revalidate >/dev/null || true
         while true; do
