@@ -1,0 +1,46 @@
+/* Industrial product dossier. Commerce state and controls are shared. */
+.product[data-product-presentation="asylum-lab"] {
+  --store-title-size: clamp(1.75rem, 4.1cqi, 3.7rem);
+  --store-heading-size: clamp(1.35rem, 2.6cqi, 1.95rem);
+  --store-section-gap: clamp(2rem, 4.5cqi, 3.5rem);
+  color: var(--ink);
+  min-width: 0;
+}
+.overview {
+  display: grid; grid-template-areas: "heading" "media" "purchase" "summary";
+  grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start;
+}
+.overview .heading {
+  min-width: 0; padding: clamp(1rem, 3.3cqi, 2.5rem);
+  background: var(--bg); color: var(--ink);
+  border-inline-start: 5px solid var(--lab-orange);
+}
+.heading > .index { margin: 0 0 .9rem; color: var(--lab-orange); }
+.heading h1, .heading h2 { max-width: 32ch; margin-block: .8rem; line-height: 1.18; text-wrap: pretty; }
+.index {
+  font: 700 .7rem/1.5 ui-monospace, monospace; letter-spacing: .07em;
+  color: var(--accent); overflow-wrap: anywhere;
+}
+.jumps { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: 1rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.jumps a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-size: .875rem; text-decoration: underline; text-underline-offset: .25em; }
+.jumps a:hover { color: var(--lab-orange); }
+.overview .media { position: static; }
+.overview .purchase {
+  border-radius: 0; border-top: 5px solid var(--lab-orange);
+  padding: clamp(1rem,2.8cqi,2rem); background: var(--surface);
+}
+.purchase > .index { margin-bottom: .9rem; }
+.purchase > a { margin-top: .75rem; width: 100%; }
+.overview .summary { padding: clamp(1rem,2.5cqi,1.75rem); background: var(--surface); border: 1px solid var(--line); }
+.summary .index { margin-bottom: .45rem; }
+.product .guidance { margin-top: var(--store-section-gap); display: grid; gap: .85rem; border-inline-start: 5px solid var(--lab-orange); }
+.product .details { scroll-margin-top: 1rem; }
+.guidance { scroll-margin-top: 1rem; }
+@container product (min-width: 48rem) {
+  .overview { grid-template-columns: minmax(0,1.18fr) minmax(0,.82fr); grid-template-areas: "heading heading" "media purchase" "summary purchase"; gap: 1.25rem; }
+}
+@container product (min-width: 64rem) {
+  .overview { gap: 1.5rem; }
+}
+
+.product[data-product-preview] { background: var(--bg); padding: clamp(.75rem,2.5vw,1.5rem); }

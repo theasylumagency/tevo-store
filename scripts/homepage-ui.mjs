@@ -116,6 +116,39 @@ async function homePresentationMetrics(home) {
   assert.ok(metrics, "heading and shared product grid are available for preview comparison");
   return metrics;
 }
+async function assertProductPresentation(page, presentation) {
+  const article = visible(page.locator("main article[data-product-presentation]"));
+  await article.waitFor();
+  assert.equal(await article.getAttribute("data-product-presentation"), presentation);
+  assert.equal(await article.locator("h1").count(), 1, "one product title");
+  assert.equal(await article.getByTestId("add-to-cart").count(), 1, "one real purchase control");
+  assert.equal(await article.locator(':scope [data-choice-actions]').filter({ visible: true }).count() > 0, true, "choice actions remain available");
+  const help = article.getByTestId("product-decision-help");
+  assert.ok(await help.locator('a[href="/help"]').count(), "help remains actionable");
+  if (presentation === "asylum-lab") {
+    const overview = article.getByTestId("lab-product-overview");
+    assert.equal(await overview.count(), 1);
+    const facts = await article.evaluate(el => {
+      const heading = el.querySelector('[data-testid="lab-product-overview"] > header');
+      const help = el.querySelector("#product-choice-help");
+      const specs = el.querySelector("#product-specifications");
+      return { title: heading?.querySelector("h1")?.textContent,
+        palette: heading ? getComputedStyle(heading).backgroundColor : null,
+        headerPalette: getComputedStyle(document.querySelector("[data-storefront-header]")).backgroundColor,
+        helpBeforeSpecs: !!(help && specs && help.compareDocumentPosition(specs) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    assert.ok(facts.title?.trim());
+    assert.equal(facts.palette, facts.headerPalette, "product and shell use the same industrial dark surface");
+    assert.ok(facts.helpBeforeSpecs, "optional choice guidance precedes the full specifications");
+    for (const id of ["product-specifications", "product-choice-help"]) {
+      assert.equal(await article.locator('a[href="#' + id + '"]').count(), 1, "direct access to " + id);
+      assert.equal(await article.locator("#" + id).count(), 1, "real section target " + id);
+    }
+  } else {
+    assert.equal(await article.getByTestId("lab-product-overview").count(), 0, "reference product keeps its layout");
+  }
+  await assertShell(page, "inner");
+}
 /** The presentation is a deployment concern, not a design-selection admin feature. */
 async function testPublicCatalogDesign({ customer, base }) {
   const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
@@ -129,6 +162,7 @@ async function testPublicCatalogDesign({ customer, base }) {
     await visible(shopper.locator("main a[href=\"/search\"]")).click();
     await shopper.waitForURL(url => url.pathname === "/search");
     await assertShell(shopper, "inner");
+    if (presentation === "asylum-lab") await visible(shopper.locator('[data-search-presentation="asylum-lab"]')).waitFor();
     const categoryLink = visible(shopper.locator('section[aria-labelledby="search-directory-title"] a[href^="/catalog/"]'));
     await categoryLink.waitFor();
     const category = await categoryLink.getAttribute("href");
@@ -157,10 +191,23 @@ async function testPublicCatalogDesign({ customer, base }) {
     assert.ok(pageWidth.scroll <= pageWidth.client + 1, "public type page does not overflow");
     await assertShell(shopper, "inner");
     await capture(shopper, "catalog-type-public-mobile.png");
+    const card = visible(shopper.locator("[data-product-card]"));
+    assert.equal(await card.getAttribute("data-card-presentation"), presentation, "catalog card matches the selected presentation");
+    assert.equal(await card.locator("[data-choice-actions]").count(), 1, "one set of card actions");
+    const productLink = card.locator('a[href^="/p/"]').first();
+    const productPath = await productLink.getAttribute("href");
+    assert.ok(productPath);
+    await productLink.click();
+    await shopper.waitForURL(url => url.pathname === productPath);
+    await assertProductPresentation(shopper, presentation);
+    await capture(shopper, "product-public-mobile.png");
+    await shopper.setViewportSize({ width: 1280, height: 900 });
+    await assertProductPresentation(shopper, presentation);
+    await capture(shopper, "product-public-desktop.png");
     await visible(shopper.locator("[data-store-wordmark]")).click();
     await shopper.waitForURL(url => url.pathname === "/");
     await assertShell(shopper, "home");
-    console.log("Public category/type presentation, navigation and mobile width verified.");
+    console.log("Public catalog/card/product presentation, decision paths, navigation and mobile width verified.");
   } finally {
     await context.close();
   }
