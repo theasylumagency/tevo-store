@@ -11,7 +11,7 @@ import { productCompatibility } from "@/lib/catalog/compatibility";
 import { Breadcrumbs } from "@/components/Header";
 import { Gallery } from "@/components/Gallery";
 import { Price } from "@/components/Price";
-import { Description, ReviewPanel, SpecTable } from "@/components/ProductDetails";
+import { Description, EditorialProductInfo, ReviewPanel, SpecTable } from "@/components/ProductDetails";
 import { DescriptionVisibility } from "@/components/DescriptionVisibility";
 import { DecisionSignals } from "@/components/analytics/DecisionSignals";
 import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
@@ -141,6 +141,8 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             <DescriptionVisibility key={p.id}><Description text={p.description} /></DescriptionVisibility>}
         </section>}
       </div>
+
+      <EditorialProductInfo product={p} catalog={catalog} />
 
       {!preview && <section className={ui.panel} data-testid="product-decision-help">
         <h2 className={ui.sectionTitle}>გამოგადგება შენი სამუშაოსთვის?</h2>
