@@ -13,6 +13,7 @@ import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
 import type { StorefrontPresentation } from "@/config/presentation";
 import { selectCollection } from "@/lib/homepage/selection";
+import { ironEligible, selectIronProducts, type IronSelection } from "@/lib/homepage/iron";
 import { button, field, primary } from "../catalog/styles";
 import { Choice, PhotoSettings, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
 import { clearHomeRecovery, readHomeRecovery, writeHomeRecovery, type HomeRecovery } from "./draft-recovery";
@@ -52,6 +53,40 @@ function LayoutSample({ preset, lab }: { preset: HomeDocument["preset"]; lab: bo
     <span className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map(n => <span key={n} className="rounded bg-line"/>)}</span>
     <span className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map(n => <span key={n} className="rounded border border-line"/>)}</span>
   </div>;
+}
+
+function IronFields({ selection, products, photos, onChange }: {
+  selection: IronSelection; products: Product[]; photos: Set<string>; onChange: (next: IronSelection) => void;
+}) {
+  const eligible = products.filter(ironEligible);
+  const selected = selectIronProducts(selection, products);
+  const shown = new Set(selected.map(p => p.id));
+  return <section className={panel} aria-labelledby="home-iron-heading" data-testid="home-iron-settings">
+    <header><h2 id="home-iron-heading" className="font-semibold">რკინა ციფრებში</h2>
+      <p className="mt-1 text-sm text-ink-2">დამოუკიდებელი სექცია ტექნიკის მონაცემებით. აირჩიე მაქსიმუმ ოთხი პროდუქტი, ან დატოვე ავტომატური რეჟიმი. ფასს, მარაგსა და მახასიათებლებს მოქმედი კატალოგი განსაზღვრავს; დიზაინი უცვლელია.</p></header>
+    <Choice label="რკინა ციფრებში — შერჩევა" value={selection.mode} options={[
+      { value: "auto", label: "ავტომატური — ოთხი ტიპი" }, { value: "manual", label: "თავად შევარჩევ" }, { value: "hidden", label: "დამალვა" },
+    ]} onChange={mode => onChange({ mode: mode as IronSelection["mode"], ids: mode === "manual" && !selection.ids.length && selection.mode === "auto" ? selected.map(p => p.id) : selection.ids })}/>
+    {selection.mode === "manual" && <>
+      <ol className="space-y-2">{selection.ids.map((id, index) => {
+        const product = products.find(p => p.id === id);
+        return <li key={id} className="rounded-card border border-line p-3" data-iron-selected={id}>
+          <div className="flex items-center gap-3">{product ? <ProductSummary product={product} photos={photos}/> : <span>{id} · აღარ არის გამოქვეყნებული</span>}</div>
+          {!shown.has(id) && <p className="mt-2 text-xs text-warn">ამჟამად არ გამოჩნდება · საჭიროა შესაბამისი ტიპი, ფასი, ხელმისაწვდომობა და მინიმუმ ორი რიცხვითი მახასიათებელი.</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={button} disabled={!index} aria-label="რკინა ციფრებში — პროდუქტი ზემოთ" onClick={() => onChange({ ...selection, ids: move(selection.ids, index, -1) })}>↑</button>
+            <button type="button" className={button} disabled={index === selection.ids.length - 1} aria-label="რკინა ციფრებში — პროდუქტი ქვემოთ" onClick={() => onChange({ ...selection, ids: move(selection.ids, index, 1) })}>↓</button>
+            <button type="button" className={button} onClick={() => onChange({ ...selection, ids: selection.ids.filter(value => value !== id) })}>ამოღება</button>
+          </div>
+        </li>;
+      })}</ol>
+      {selection.ids.length < 4 && <ProductPicker label="რკინა ციფრებში — პროდუქტის დამატება" products={eligible} photos={photos} exclude={selection.ids}
+        onChange={id => { if (eligible.some(p => p.id === id) && !selection.ids.includes(id)) onChange({ ...selection, ids: [...selection.ids, id].slice(0,4) }); }}/>}
+    </>}
+    {selection.mode === "auto" && <ol className="space-y-2">{selected.map(product => <li key={product.id} className="flex items-center gap-3 rounded-card border border-line p-2"><ProductSummary product={product} photos={photos}/></li>)}</ol>}
+    <p className="text-sm text-ink-2">{selection.mode === "hidden" ? "სექცია არ გამოჩნდება." : selected.length ? `გამოჩნდება ${selected.length} პროდუქტი. დაუდასტურებელი მარაგი დასაზუსტებლად დარჩება.` : "შესაბამისი პროდუქტი არ არის — სექცია არ გამოჩნდება."}</p>
+    <p className="text-xs text-ink-2">ამ ეტაპზე სქემები ოთხი ტიპისთვისაა: მოტობლოკი, მარცვლეულის საფქვავი, შემასხურებელი, კვადროციკლი. ცვლილება ინახება მონახაზში და საჯარო გახდება ჩვეულებრივი გამოქვეყნების შემდეგ.</p>
+  </section>;
 }
 
 function CollectionFields({ collectionKey, collection, products, allProducts, types, photoSet, onChange, onAdd }: {
@@ -461,6 +496,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         </>}
       </section>
     </div>
+    {lab && <IronFields selection={doc.iron} products={products} photos={photoSet} onChange={value => update("iron", value)}/>}
     <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">გამოქვეყნების შემოწმება</h2>
       <p className="mt-1 text-sm text-ink-2">ვერსია {currentRevision} · {changes.length ? `${changes.length} ცვლილების ჯგუფი` : "ძირითად ვერსიას ემთხვევა"}</p></div>
       <button type="button" className={primary} disabled={busy || state === "conflict"} onClick={preview}>შენახვა და წინასწარი ნახვა</button></div>
