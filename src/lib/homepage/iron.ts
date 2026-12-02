@@ -22,11 +22,12 @@ const priority: Record<IronType, string[][]> = {
   SPRAYER: [["capacity_l"], ["x_sheskhurebis-maksimaluri-motsuloba"], power, ["weight_kg"], ["dimensions"], ["displacement_cc"], ["rpm"], ["fuel_tank_l"]],
   ATV: [["displacement_cc"], ["max_speed_kmh"], ["max_load_kg"], ["weight_kg"], power, ["fuel_tank_l"]],
 };
-const callouts: Record<IronType, string[]> = {
-  MOTOBLOCK: ["working_width_cm", "working_depth_cm"],
-  FEED_MILL: ["voltage_v", "rpm"],
-  SPRAYER: ["capacity_l", "dimensions", "x_sheskhurebis-maksimaluri-motsuloba"],
-  ATV: ["max_load_kg", "max_speed_kmh"],
+// The exhibition is a visual invitation, not a second product dossier.
+const calloutPriority: Record<IronType, string[][]> = {
+  MOTOBLOCK: [["working_width_cm"], ["working_depth_cm"], power, ["weight_kg"]],
+  FEED_MILL: [power, ["rpm"], ["voltage_v"], ["throughput"]],
+  SPRAYER: [["capacity_l", "x_sheskhurebis-maksimaluri-motsuloba"], power, ["weight_kg"], ["dimensions"]],
+  ATV: [["max_load_kg"], ["max_speed_kmh"], ["displacement_cc"], ["weight_kg"]],
 };
 
 function isIronType(type: string): type is IronType {
@@ -83,14 +84,22 @@ export function buildIronCards(selection: IronSelection, catalog: Catalog): Iron
     const type = product.product_type;
     if (!isIronType(type)) return [];
     const facts = ironFacts(product);
-    const annotated = callouts[type].flatMap(key => {
-      const spec = product.specs.find(s => s.key === key && publishedFact(s));
+    const preferredFacts = calloutPriority[type].flatMap(keys => {
+      const spec = keys.map(key => product.specs.find(s => s.key === key && publishedFact(s))).find(publishedFact);
       return spec ? [spec] : [];
-    }).slice(0, 2);
+    });
+    // Fill a missing preferred value with another real fact. Do not repeat a
+    // field or show the same power in two different units.
+    const annotated: Spec[] = [];
+    for (const spec of [...preferredFacts, ...facts]) {
+      if (annotated.some(s => s.key === spec.key || (power.includes(s.key) && power.includes(spec.key)))) continue;
+      annotated.push(spec);
+      if (annotated.length === 2) break;
+    }
     const notes = ["warranty_months", "country"].flatMap(key => {
       const spec = product.specs.find(s => s.key === key && s.label.trim() && s.value.trim());
       return spec ? [spec] : [];
     });
-    return [{ product, type, typeLabel: labels.get(type) ?? type, facts, callouts: annotated.length ? annotated : facts.slice(0, 2), notes }];
+    return [{ product, type, typeLabel: labels.get(type) ?? type, facts, callouts: annotated, notes }];
   });
 }
