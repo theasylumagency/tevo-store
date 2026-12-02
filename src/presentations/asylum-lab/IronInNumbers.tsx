@@ -60,9 +60,8 @@ function Schematic({ type }: { type: IronType }) {
         <rect x="124" y="97" width="46" height="34" rx="4"/><path d="M134 97v34M142 97v34"/>
       </g>
     </>}
-    <g stroke="var(--lab-mutation)" strokeWidth="1.5">
-      <path d="M18 187v-5M18 187H302M302 182v5" opacity=".85"/>
-      <path d="M18 187v6M302 187v6"/>
+    <g stroke="var(--ink-2)" strokeWidth="1" opacity=".65">
+      <path d="M18 187H302M18 182v10M302 182v10" strokeDasharray="3 4"/>
     </g>
   </svg>;
 }
@@ -76,7 +75,7 @@ function IronCard({ card, index }: { card: IronCardModel; index: number }) {
         <span className={css.stock} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</span>
       </div>
       <Schematic type={type}/>
-      <div className={css.callouts} aria-hidden="true">{callouts.map(spec => <div key={spec.key}>
+      <div className={css.callouts}>{callouts.map(spec => <div key={spec.key}>
         <span>{spec.label}</span><strong>{ironValue(spec)}</strong>
       </div>)}</div>
       <figcaption className={css.figcaption}>ტიპის სქემა · არა კონკრეტული მოდელის ნახაზი</figcaption>
