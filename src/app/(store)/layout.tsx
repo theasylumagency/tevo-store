@@ -2,6 +2,7 @@ import { EquipmentSelection } from "@/components/badges/EquipmentSelection";
 import { BadgeRefresh } from "@/components/badges/BadgeRefresh";
 import { badgeView } from "@/lib/badges/public";
 import { Suspense } from "react";
+import { DecisionLinkSignals } from "@/components/analytics/DecisionLinkSignals";
 import { Footer, Header } from "@/components/Header";
 import { getStore } from "@/config/store";
 import { getStorefrontPresentation } from "@/config/presentation";
@@ -27,6 +28,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     <CartProvider storeId={store.id}>
       <ChoiceProvider storeId={store.id} products={visible.map((p) => ({ id: p.id, productType: p.product_type }))}>
       <EquipmentSelection storeId={store.id}><CatalogPanelProvider>
+      <DecisionLinkSignals />
       <Suspense><ScheduledRefresh/></Suspense>
       <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<Suspense><Header /></Suspense>} footer={<Footer />}>{children}</Shell>
       </CatalogPanelProvider></EquipmentSelection>
