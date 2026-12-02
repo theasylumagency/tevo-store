@@ -45,6 +45,14 @@ export async function testAnalytics({ browser, admin, editor, base, productUrl }
     const productSignal = visitor.waitForResponse(r => metricResponse(r, "product_view"));
     await visitor.goto(base + productUrl);
     assert.equal((await productSignal).status(), 204);
+    const requestClick = visitor.waitForResponse(r => metricResponse(r, "request_open_click"));
+    await visible(visitor.locator('a[href^="/request?product="]')).click();
+    assert.equal((await requestClick).status(), 204);
+    await visitor.waitForURL(u => u.pathname === "/request");
+    const cartClick = visitor.waitForResponse(r => metricResponse(r, "cart_open_click"));
+    await visible(visitor.locator('a[href="/cart"]')).click();
+    assert.equal((await cartClick).status(), 204);
+    await visitor.waitForURL(u => u.pathname === "/cart");
     await editor.goto(base + "/admin/analytics");
     await editor.waitForURL(u => u.pathname === "/admin/login");
     await admin.goto(base + "/admin/analytics?days=7&mode=review");

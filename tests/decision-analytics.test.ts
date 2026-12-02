@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { feedbackCounts, isDecisionEvent, searchSignals, summarizeRows } from "../src/lib/analytics/model";
+import { decisionLinkEvent, feedbackCounts, isDecisionEvent, searchSignals, summarizeRows } from "../src/lib/analytics/model";
 
 test("search outcome is mutually exclusive, and correction is an independent signal", () => {
   assert.deepEqual(searchSignals(0, 0, false), ["search_no_results"]);
@@ -20,4 +20,17 @@ test("summaries count events, not users, and never interpret absent feedback as 
   assert.deepEqual(feedbackCounts(totals, "compare"), { yes: 0, partly: 0, no: 0, total: 0 });
   assert.equal(days[0].day, "2026-11-28");
   assert.equal(isDecisionEvent("private query"), false);
+});
+
+test("storefront links produce fixed action events, not destination payloads", () => {
+  const origin = "https://store.example";
+  assert.equal(decisionLinkEvent("tel:+995599000000", origin), "phone_click");
+  assert.equal(decisionLinkEvent("TEL:+995599000000", origin), "phone_click");
+  assert.equal(decisionLinkEvent("tel:", origin), undefined);
+  assert.equal(decisionLinkEvent("/request?product=private-fixture", origin), "request_open_click");
+  assert.equal(decisionLinkEvent(origin + "/cart/", origin), "cart_open_click");
+  for (const href of ["/request/private", "/cart/other", "/info/contact", "/checkout", "mailto:a@example.com", "https://else.example/cart", "javascript:void(0)", "http://["]) {
+    assert.equal(decisionLinkEvent(href, origin), undefined, href);
+  }
+  for (const event of ["phone_click", "request_open_click", "cart_open_click"]) assert.ok(isDecisionEvent(event));
 });

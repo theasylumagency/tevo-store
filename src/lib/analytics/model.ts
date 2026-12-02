@@ -8,6 +8,7 @@ export const DECISION_EVENTS = [
   "product_view", "product_stock_unknown", "product_price_unknown", "product_out_of_stock",
   "saved_add", "compare_add", "compare_block_type", "compare_block_limit", "compare_block_unknown",
   "compare_ready", "compare_differences", "compare_lookup_failed",
+  "cart_open_click", "phone_click", "request_open_click",
   "cart_add", "cart_stock_unknown", "cart_price_unknown", "cart_unavailable", "cart_price_changed", "cart_qty_adjusted", "cart_quote_failed",
   "checkout_view", "checkout_delivery_unknown", "checkout_method_unavailable", "checkout_submit", "checkout_validation_error", "checkout_server_error",
   "request_form_view", "request_submit", "request_error",
@@ -49,4 +50,17 @@ export function summarizeRows(rows: readonly { day: string; event: string; count
     days.set(row.day, counts);
   }
   return { totals, days: Array.from(days, ([day, counts]) => ({ day, counts })).sort((a, b) => b.day.localeCompare(a.day)) };
+}
+
+/** Only classify deliberate storefront link activation; never transmit the URL or phone number. */
+export function decisionLinkEvent(href: string, origin: string): DecisionEvent | undefined {
+  try {
+    const url = new URL(href, origin);
+    if (url.protocol === "tel:" && url.pathname.length > 0) return "phone_click";
+    if (url.origin !== origin || !["http:", "https:"].includes(url.protocol)) return undefined;
+    const path = url.pathname.replace(/\/$/, "");
+    if (path === "/request") return "request_open_click";
+    if (path === "/cart") return "cart_open_click";
+  } catch { /* Ignore malformed links. */ }
+  return undefined;
 }

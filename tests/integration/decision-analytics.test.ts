@@ -37,6 +37,14 @@ test("decision analytics has a closed vocabulary, atomic counters, privacy signa
   ]);
   assert.equal((await decisionSummary(7)).totals.search_results, 8);
   assert.equal((await decisionSummary(30)).totals.search_results, 8);
+  for (const event of ["phone_click", "request_open_click", "cart_open_click"]) {
+    assert.equal((await send(event)).status, 204);
+    assert.equal((await send(event, { dnt: "1" })).status, 204);
+  }
+  const clickTotals = (await decisionSummary()).totals;
+  assert.equal(clickTotals.phone_click, 1);
+  assert.equal(clickTotals.request_open_click, 1);
+  assert.equal(clickTotals.cart_open_click, 1);
   process.env.REVIEW_MODE = "1";
   await send("search_results");
   assert.equal((await decisionSummary()).totals.search_results, 1);
