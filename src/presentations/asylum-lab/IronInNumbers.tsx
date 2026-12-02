@@ -112,9 +112,9 @@ export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
     <div className={css.grid} data-count={cards.length}>
       {cards.map((card, index) => <IronCard key={card.product.id} card={card} index={index}/>)}
     </div>
-    <footer className={css.legend}>
+    <div className={css.legend}>
       <div className={css.legendItems}><span><i className={css.orange}/>სქემის აქცენტი</span><span><i className={css.lime}/>კატალოგის მონაცემი</span><span><i className={css.dashed}/>საორიენტაციო ხაზი</span></div>
       <p>წყარო: მაღაზიის მოქმედი კატალოგი. სქემები პირობითია, ზომები არ არის მასშტაბში.</p>
-    </footer>
+    </div>
   </section>;
 }
