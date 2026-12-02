@@ -166,6 +166,32 @@ async function testPublicCatalogDesign({ customer, base }) {
   }
 }
 
+async function assertIronComposition(root, columns) {
+  const iron = root.getByTestId("iron-in-numbers");
+  await iron.waitFor();
+  const layout = await iron.evaluate(section => {
+    const grid = section.querySelector("[data-iron-grid]");
+    const cards = Array.from(grid.querySelectorAll("[data-iron-product]"));
+    return {
+      columns: getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length,
+      cards: cards.map(card => ({
+        facts: Array.from(card.querySelectorAll("[data-iron-spec]")).map(s => s.getAttribute("data-iron-spec")),
+        figures: card.querySelectorAll("[data-iron-drawing] svg").length,
+        width: card.clientWidth, scroll: card.scrollWidth,
+        links: card.querySelectorAll('a[href^="/p/"]').length,
+      })),
+    };
+  });
+  assert.equal(layout.columns, columns, "iron exhibition uses the intended column count");
+  for (const card of layout.cards) {
+    assert.equal(card.facts.length, 2, "only two visible technical facts");
+    assert.equal(new Set(card.facts).size, 2, "no repeated fact");
+    assert.equal(card.figures, 1);
+    assert.equal(card.links, 1);
+    assert.ok(card.scroll <= card.width + 1, "iron card fits its available width");
+  }
+}
+
 async function ironIds(root) {
   const section = root.getByTestId("iron-in-numbers");
   await section.waitFor({ state: "visible" });
@@ -189,6 +215,7 @@ export async function testHomepage({ page, customer, editor, base }) {
     assert.equal(await iron.locator('[data-iron-product="at-7936"] [data-iron-spec="max_speed_kmh"] dd').innerText(), "65 კმ/სთ");
     assert.equal(await iron.locator('[data-iron-product="at-7193"] [data-iron-spec="capacity_l"]').count(), 0, "absent structured specs are not invented");
     assert.equal(await iron.locator('[data-iron-product="at-7171"] a[href="/p/motobloki-hiromiki-mq170gs"]').count(), 1);
+    await assertIronComposition(home, 2);
   } else {
     assert.equal(await home.getByTestId("iron-in-numbers").count(), 0, "reference storefront stays unchanged");
   }
@@ -204,6 +231,7 @@ export async function testHomepage({ page, customer, editor, base }) {
       const width = await iron.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       assert.ok(width.scroll <= width.client + 1, "mobile iron cards do not overflow");
       assert.deepEqual(await ironIds(home), initialIron);
+      await assertIronComposition(home, 1);
     }
     await capture(customer, "homepage-public-mobile.png");
   } finally {

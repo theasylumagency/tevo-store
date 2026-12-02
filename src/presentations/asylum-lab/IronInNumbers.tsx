@@ -38,16 +38,19 @@ function Schematic({ type }: { type: IronType }) {
     </>}
     {type === "SPRAYER" && <>
       <g stroke="var(--ink)" strokeWidth="2">
-        <rect x="98" y="53" width="115" height="83" rx="17"/>
-        <rect x="140" y="43" width="31" height="10" rx="2"/>
-        <path d="M98 112H80V153H220V136M80 153H58M220 153H247"/>
-        <path d="M213 110C265 113 279 85 262 55L282 30"/>
-        <circle cx="256" cy="96" r="19"/><circle cx="256" cy="96" r="6"/>
+        <circle cx="18" cy="142" r="4"/>
+        <path d="M22 142H96" strokeWidth="3"/>
+        <path d="M40 142V172M33 172H47"/>
+        <rect x="96" y="130" width="170" height="10"/>
+        <rect x="128" y="74" width="92" height="56" rx="14"/>
+        <rect x="161" y="66" width="26" height="8" rx="2"/>
+        <path d="M232 130V96M252 130V96"/>
+        <circle cx="188" cy="159" r="18"/><circle cx="188" cy="159" r="6"/>
       </g>
       <g stroke="var(--lab-orange)" strokeWidth="2">
-        <rect x="111" y="106" width="42" height="27" rx="3"/>
-        <path d="M286 25l10 7M288 22 304 17M294 28l15 1M295 36l12 8"/>
-        <path d="M111 90H200" strokeDasharray="4 5"/>
+        <rect x="100" y="100" width="24" height="30" rx="3"/><circle cx="112" cy="92" r="5"/>
+        <circle cx="242" cy="92" r="22"/><circle cx="242" cy="92" r="8"/>
+        <path d="M264 92Q292 96 290 128M286 128L296 138"/>
       </g>
     </>}
     {type === "ATV" && <>
@@ -66,29 +69,30 @@ function Schematic({ type }: { type: IronType }) {
   </svg>;
 }
 
+/** A single pair of catalog facts shares the canvas with the drawing. */
 function IronCard({ card, index }: { card: IronCardModel; index: number }) {
-  const { product: p, type, typeLabel, facts, callouts, notes } = card;
+  const { product: p, type, callouts } = card;
   return <article className={css.card} data-iron-product={p.id}>
     <figure className={css.figure}>
-      <div className={css.figureHead}>
-        <span className={css.mono}>FIG. {String(index + 4).padStart(3, "0")} / {type.replaceAll("_", " ")}</span>
-        <span className={css.stock} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</span>
+      <figcaption className={css.figureHead}>
+        <span className={css.mono}>FIG. {String(index + 4).padStart(3, "0")}</span>
+        <span className={css.figcaption}>ტიპის სქემა · არა მასშტაბში</span>
+      </figcaption>
+      <div className={css.drawing} data-iron-drawing="">
+        <Schematic type={type}/>
+        <dl className={css.callouts}>
+          {callouts.map(spec => <div key={spec.key} data-iron-spec={spec.key}>
+            <dt>{spec.label}</dt><dd>{ironValue(spec)}</dd>
+          </div>)}
+        </dl>
       </div>
-      <Schematic type={type}/>
-      <div className={css.callouts}>{callouts.map(spec => <div key={spec.key}>
-        <span>{spec.label}</span><strong>{ironValue(spec)}</strong>
-      </div>)}</div>
-      <figcaption className={css.figcaption}>ტიპის სქემა · არა კონკრეტული მოდელის ნახაზი</figcaption>
     </figure>
     <div className={css.body}>
-      <div className={css.identity}>
-        <h3>{p.name}</h3><p>{typeLabel}{p.subtitle ? " · " + p.subtitle : ""}</p>
+      <h3>{p.name}</h3>
+      <div className={css.commerce}>
+        <div className={css.price}><Price price={p.price}/></div>
+        <p className={css.stock} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</p>
       </div>
-      <div className={css.price}><Price price={p.price} size="lg"/></div>
-      <dl className={css.specs}>
-        {facts.map(spec => <div key={spec.key} data-iron-spec={spec.key}><dt>{spec.label}</dt><dd>{ironValue(spec)}</dd></div>)}
-      </dl>
-      {notes.length > 0 && <p className={css.notes}>{notes.map(spec => spec.label + ": " + ironValue(spec)).join(" · ")}</p>}
       <Link href={`/p/${p.slug}`} className={css.cta}><span>მონაცემები და ფოტოები</span><span aria-hidden="true">↗</span></Link>
     </div>
   </article>;
@@ -96,25 +100,20 @@ function IronCard({ card, index }: { card: IronCardModel; index: number }) {
 
 export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
   if (!cards.length) return null;
-  const last = String(cards.length + 3).padStart(3, "0");
   return <section className={`${theme.dark} ${css.section}`} aria-labelledby="iron-title" data-testid="iron-in-numbers">
     <header className={css.header}>
       <div className={css.copy}>
-        <p className={css.mono}>FIG. {cards.length === 1 ? "004" : "004–" + last} / SPEC SHEET</p>
+        <p className={css.mono}>SPEC / EXHIBITION</p>
         <h2 id="iron-title">რკინა <span>ციფრებში.</span></h2>
-        <p>ზომა, ძალა და ფასი. კონკრეტული ტექნიკის მონაცემები კატალოგიდან — თავად მანქანა პროდუქტის გვერდზე.</p>
       </div>
       <div className={css.headerAside}>
         <span className={css.stamp} aria-hidden="true">NO GLOSS.<br/>ONLY IRON.</span>
         <Link href="/search" className={css.catalogLink}>სრული კატალოგი ↗</Link>
       </div>
     </header>
-    <div className={css.grid} data-count={cards.length}>
+    <div className={css.grid} data-iron-grid="" data-count={cards.length}>
       {cards.map((card, index) => <IronCard key={card.product.id} card={card} index={index}/>)}
     </div>
-    <div className={css.legend}>
-      <div className={css.legendItems}><span><i className={css.orange}/>სქემის აქცენტი</span><span><i className={css.lime}/>კატალოგის მონაცემი</span><span><i className={css.dashed}/>საორიენტაციო ხაზი</span></div>
-      <p>წყარო: მაღაზიის მოქმედი კატალოგი. სქემები პირობითია, ზომები არ არის მასშტაბში.</p>
-    </div>
+    <p className={css.legend}>მონაცემები მოქმედი კატალოგიდან. სქემები ტექნიკის ტიპს ასახავს და არა კონკრეტული მოდელის ზუსტ ნახაზს.</p>
   </section>;
 }
