@@ -19,6 +19,8 @@ test("iron defaults use the real published catalog and prefer the four supplied 
   assert.deepEqual(cards.map(c => c.product.slug), expected);
   for (const c of cards) {
     assert.ok(c.facts.length >= 2 && c.facts.length <= 4);
+    assert.equal(c.callouts.length, 2, "two distinct visual facts");
+    assert.equal(new Set(c.callouts.map(s => s.key)).size, 2);
     assert.ok([...c.facts, ...c.callouts, ...c.notes].every(s => c.product.specs.includes(s)));
     assert.equal(c.product, catalog.products.find(p => p.id === c.product.id));
   }
@@ -34,6 +36,8 @@ test("catalog changes update facts, prices and stock; missing data is not filled
   assert.equal(card.product.availability.status, "low_stock");
   assert.ok(card.facts.some(s => s.key === "max_speed_kmh" && s.value === "61"));
   assert.ok(![...card.facts, ...card.callouts].some(s => s.key === "max_load_kg"));
+  assert.equal(card.callouts.length, 2, "a missing preferred fact is replaced by a real distinct fact");
+  assert.ok(card.callouts.some(s => s.key === "max_speed_kmh" && s.value === "61"));
   assert.equal(ironValue({ key: "voltage_v", label: "ძაბვა", value: "220 V – 50~60 Hz", unit: "V" }), "220 V – 50~60 Hz");
   assert.equal(ironValue({ key: "working_width_cm", label: "სიგანე", value: "90–120", unit: "სმ" }), "90–120 სმ");
   const sprayer = source[2];
@@ -68,4 +72,15 @@ test("older homepage documents receive the auto default; manual selection persis
   assert.throws(() => parseHome({ ...manual, iron: { mode: "manual", ids: [source[0].id, source[0].id] } }));
   assert.throws(() => parseHome({ ...manual, iron: { mode: "manual", ids: ["at-1", "at-2", "at-3", "at-4", "at-5"] } }));
   assert.throws(() => parseHome({ ...manual, iron: { mode: "manual", ids: ["https://example.invalid"] } }));
+});
+
+test("visual facts prioritize work dimensions, power, speed and load without duplicate power units", () => {
+  const cards = buildIronCards({ mode: "auto", ids: [] }, catalog);
+  assert.deepEqual(cards[0].callouts.map(s => s.key), ["working_width_cm", "working_depth_cm"]);
+  assert.deepEqual(cards[1].callouts.map(s => s.key), ["power_hp", "rpm"]);
+  assert.deepEqual(cards[2].callouts.map(s => s.key), ["power_hp", "weight_kg"]);
+  assert.deepEqual(cards[3].callouts.map(s => s.key), ["max_load_kg", "max_speed_kmh"]);
+  const p: Product = { ...source[1], specs: [...source[1].specs, { key: "power_kw", label: "სიმძლავრე", value: "3", num: 3, unit: "კვტ" }] };
+  const [card] = buildIronCards({ mode: "manual", ids: [p.id] }, { ...catalog, products: [p] });
+  assert.deepEqual(card.callouts.map(s => s.key), ["power_hp", "rpm"]);
 });
