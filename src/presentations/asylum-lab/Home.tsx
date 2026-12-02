@@ -5,6 +5,8 @@ import type { CatalogSearchIndex } from "@/lib/catalog/search";
 import { HomeImage, HomeDailyPick, HomeSections } from "@/components/homepage/HomeBlocks";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
 import { SearchBox } from "@/components/SearchBox";
+import type { IronCardModel } from "@/lib/homepage/iron";
+import { IronInNumbers } from "./IronInNumbers";
 import { ChevronIcon } from "@/components/StoreIcons";
 import foundation from "@/components/storefront/foundation.module.css";
 import shared from "@/components/homepage/home.module.css";
@@ -36,7 +38,7 @@ function LeverDiagram() {
 }
 
 /** Dialogue first; work tools and exploration remain optional. */
-export function AsylumHome({ model, searchIndex }: { model: HomePresentationModel; searchIndex: CatalogSearchIndex }) {
+export function AsylumHome({ model, searchIndex, ironCards }: { model: HomePresentationModel; searchIndex: CatalogSearchIndex; ironCards: IronCardModel[] }) {
   const { doc, available, introPhoto, previewScreen, entryBrands, entryTasks, contact, hasIntroAction, introTarget } = model;
   const defaults = initialHome().intro;
   const editorialTitle = doc.intro.title.trim();
@@ -74,6 +76,7 @@ export function AsylumHome({ model, searchIndex }: { model: HomePresentationMode
       <div className={css.paths}>
         <DecisionEntry appearance="lab" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
+      <IronInNumbers cards={ironCards}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
           <h2 id="lab-editorial-title" data-testid="lab-editorial-title" className={foundation.sectionTitle}>{editorialTitle || defaults.title}</h2>
