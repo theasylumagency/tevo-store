@@ -166,6 +166,12 @@ async function testPublicCatalogDesign({ customer, base }) {
   }
 }
 
+async function ironIds(root) {
+  const section = root.getByTestId("iron-in-numbers");
+  await section.waitFor({ state: "visible" });
+  return section.locator("[data-iron-product]").evaluateAll(cards => cards.map(card => card.getAttribute("data-iron-product")));
+}
+
 export async function testHomepage({ page, customer, editor, base }) {
   const adminPath = "/admin/homepage";
   const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
@@ -175,6 +181,17 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
   await assertShell(customer, "home");
+  const initialIron = lab ? await ironIds(home) : [];
+  if (lab) {
+    assert.deepEqual(initialIron, ["at-7171", "at-7216", "at-7193", "at-7936"], "default iron selection follows the four reference products");
+    const iron = home.getByTestId("iron-in-numbers");
+    assert.equal(await iron.locator("figcaption").count(), initialIron.length, "every schematic is explicitly labeled");
+    assert.equal(await iron.locator('[data-iron-product="at-7936"] [data-iron-spec="max_speed_kmh"] dd').innerText(), "65 კმ/სთ");
+    assert.equal(await iron.locator('[data-iron-product="at-7193"] [data-iron-spec="capacity_l"]').count(), 0, "absent structured specs are not invented");
+    assert.equal(await iron.locator('[data-iron-product="at-7171"] a[href="/p/motobloki-hiromiki-mq170gs"]').count(), 1);
+  } else {
+    assert.equal(await home.getByTestId("iron-in-numbers").count(), 0, "reference storefront stays unchanged");
+  }
   await testPublicCatalogDesign({ customer, base });
   await capture(customer, "homepage-public-desktop.png");
   const initialViewport = customer.viewportSize();
@@ -182,6 +199,12 @@ export async function testHomepage({ page, customer, editor, base }) {
     await customer.setViewportSize({ width: 390, height: 844 });
     await assertHomeGuardrails(home, "published catalog at 390px");
     await assertShell(customer, "home");
+    if (lab) {
+      const iron = home.getByTestId("iron-in-numbers");
+      const width = await iron.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      assert.ok(width.scroll <= width.client + 1, "mobile iron cards do not overflow");
+      assert.deepEqual(await ironIds(home), initialIron);
+    }
     await capture(customer, "homepage-public-mobile.png");
   } finally {
     await customer.setViewportSize(initialViewport ?? { width: 1280, height: 720 });
@@ -206,6 +229,15 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await visible(page.getByLabel(introTitleLabel)).inputValue(), recoveryTitle);
 
   await visible(page.getByRole("radio", { name: /არჩევანში დახმარება/ })).check();
+  const manualIron = initialIron.slice(0, -1);
+  if (lab) {
+    const settings = visible(page.getByTestId("home-iron-settings"));
+    await settings.getByLabel("რკინა ციფრებში — შერჩევა").selectOption("manual");
+    await settings.locator('[data-iron-selected="' + initialIron.at(-1) + '"]').getByRole("button", { name: "ამოღება" }).click();
+    assert.equal(await settings.locator("[data-iron-selected]").count(), manualIron.length);
+  } else {
+    assert.equal(await page.getByTestId("home-iron-settings").count(), 0);
+  }
   // The allowed maximum, without spaces, exercises wrapping as well as draft persistence.
   const title = "სატესტომთავარიგვერდი".repeat(6).slice(0, 100);
   assert.equal(title.length, 100);
@@ -223,6 +255,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await customer.reload();
   assert.equal(await home.getAttribute("data-home-preset"), "catalog", "autosave does not publish");
   assert.ok(!(await home.innerText()).includes(title));
+  if (lab) assert.deepEqual(await ironIds(home), initialIron, "draft iron selection is not public");
   // The preview action must wait for an upload response and then save its photo path.
   const uploadName = "homepage-upload-race.png";
   let releaseUpload;
@@ -248,11 +281,13 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await savedTitle(preview).innerText(), title);
   assert.ok(await visible(preview.locator('img[src*="homepage"]')).count(), "uploaded photo is in the saved preview");
   await assertHomeGuardrails(previewHome, "guide desktop preview");
+  if (lab) assert.deepEqual(await ironIds(previewHome), manualIron, "preview shows saved iron selection");
   await capture(page, "homepage-preview-desktop.png");
   await visible(page.getByRole("link", { name: "მობილური", exact: true })).click();
   await page.waitForURL(url => url.searchParams.get("screen") === "mobile");
   assert.equal(Math.round((await preview.boundingBox()).width), 390);
   await assertHomeGuardrails(previewHome, "guide mobile preview");
+  if (lab) assert.deepEqual(await ironIds(previewHome), manualIron, "mobile preview uses the same iron selection");
   const mobilePreviewMetrics = await homePresentationMetrics(previewHome);
   await capture(page, "homepage-preview-mobile.png");
   await customer.reload();
@@ -265,6 +300,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   assert.equal(await savedTitle(home).innerText(), title);
   await assertHomeGuardrails(home, "published guide");
   await assertShell(customer, "home");
+  if (lab) assert.deepEqual(await ironIds(home), manualIron, "publishing activates only the selected iron cards");
   const customerViewport = customer.viewportSize();
   try {
     await customer.setViewportSize({ width: 390, height: 844 });

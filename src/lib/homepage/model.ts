@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import type { IronSelection } from "./iron";
 
 export const presetNames = {
   catalog: "კატალოგი პირველ რიგში", offer: "შეთავაზება პირველ რიგში", guide: "არჩევანში დახმარება",
@@ -48,6 +49,8 @@ export interface HomeDocument {
   offer: HomePhoto & { title: string; text: string; product: string; start: string; end: string; fallback: "hide" | "picks" };
   guide: { title: string; tasks: { title: string; text: string; type: string }[] };
   picks: HomeCollection;
+  /** Independent editorial selection; never uses or replaces featured products. */
+  iron: IronSelection;
   seasonal: HomeCollection & { start?: string; end?: string };
   advice: { title: string; text: string; target: HomeTarget };
   service: { title: string; items: ServiceItem[] };
@@ -70,6 +73,7 @@ export function initialHome(): HomeDocument {
       { title: "წყლის გადატუმბვა", text: "მოძებნე სამუშაოს შესაბამისი ტუმბო.", type: "WATER_PUMP" },
     ] },
     picks: { title: t("home.featured"), text: "", mode: "type", type: "MOTOBLOCK", ids: [], limit: 8, sort: "recommended", onlyInStock: false },
+    iron: { mode: "auto", ids: [] },
     seasonal: { title: "სეზონური შერჩევა", text: "", mode: "manual", type: "", ids: [], limit: 4, sort: "recommended", onlyInStock: false },
     advice: { title: "დახმარება არჩევაში", text: "", target: { kind: "none", value: "", label: "შესაბამისი პროდუქტების ნახვა" } },
     service: { title: "შეძენა და დახმარება", items: ["delivery", "warranty", "contact"] },
@@ -88,6 +92,7 @@ export function normalizeHome(input: unknown): HomeDocument {
     offer: { ...base.offer, ...source.offer },
     guide: { ...base.guide, ...source.guide },
     picks: { ...base.picks, ...source.picks },
+    iron: { ...base.iron, ...source.iron },
     seasonal: { ...base.seasonal, ...source.seasonal },
     advice: { ...base.advice, ...source.advice, target: { ...base.advice.target, ...source.advice?.target } },
     service: { ...base.service, ...source.service },
