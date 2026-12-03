@@ -8,6 +8,7 @@ import { getStore } from "@/config/store";
 import { getStorefrontPresentation } from "@/config/presentation";
 import { StandardShell } from "@/presentations/standard/Shell";
 import { LabShell } from "@/presentations/asylum-lab/Shell";
+import { RodoShell } from "@/presentations/rodo/Shell";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { CatalogPanelProvider } from "@/components/decisions/CatalogPanelProvider";
 import { ChoiceProvider } from "@/components/choices/ChoiceProvider";
@@ -23,7 +24,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const store = getStore();
   const presentation = getStorefrontPresentation();
   const { visible } = await getUnpricedIndex();
-  const Shell = presentation === "asylum-lab" ? LabShell : StandardShell;
+  const Shell = presentation === "rodo" ? RodoShell : presentation === "asylum-lab" ? LabShell : StandardShell;
   return <>
     <CartProvider storeId={store.id}>
       <ChoiceProvider storeId={store.id} products={visible.map((p) => ({ id: p.id, productType: p.product_type }))}>

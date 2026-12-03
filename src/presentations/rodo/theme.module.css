@@ -1,0 +1,41 @@
+/* One Lab design vocabulary. Applied at the presentation boundary (and isolated
+   preview), never to the admin shell or the Standard storefront. */
+.theme {
+  --lab-carbon: #1d1f1f;
+  --lab-graphite: #2b2d2d;
+  --lab-concrete: #e9e6dc;
+  --lab-paper: #f7f5ee;
+  --lab-orange: #ff7830;
+  --lab-orange-ink: #994005;
+  --lab-mutation: #d1ff00;
+  --bg: var(--lab-concrete);
+  --surface: var(--lab-paper);
+  --ink: #202121;
+  --ink-2: #555852;
+  --line: #bfc0b7;
+  --accent: var(--lab-orange-ink);
+  --accent-ink: #fff;
+  --accent-soft: #f2dccb;
+  --warn: #9a5b00;
+  --warn-soft: #fbf0dc;
+  --radius: 3px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 4px;
+  --store-radius: 3px;
+  --store-radius-lg: 4px;
+}
+.dark {
+  --bg: var(--lab-carbon);
+  --surface: var(--lab-graphite);
+  --ink: #f0eee6;
+  --ink-2: #c8c9c0;
+  --line: #666963;
+  --accent: var(--lab-orange);
+  --accent-ink: #161818;
+  --accent-soft: #44413a;
+  --warn: #ffd792;
+  --warn-soft: #45341d;
+}

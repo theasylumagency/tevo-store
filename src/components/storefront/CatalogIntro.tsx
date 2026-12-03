@@ -4,8 +4,10 @@ import type { CatalogIntroModel } from "@/lib/catalog/intro";
 import { ChevronIcon } from "@/components/StoreIcons";
 import ui from "@/components/storefront/foundation.module.css";
 import standard from "@/components/storefront/catalog.module.css";
-import lab from "@/presentations/asylum-lab/catalog.module.css";
-import theme from "@/presentations/asylum-lab/theme.module.css";
+import labCatalog from "@/presentations/asylum-lab/catalog.module.css";
+import labTheme from "@/presentations/asylum-lab/theme.module.css";
+import rodoCatalog from "@/presentations/rodo/catalog.module.css";
+import rodoTheme from "@/presentations/rodo/theme.module.css";
 
 export type CatalogIntroProps = CatalogIntroModel & { presentation: StorefrontPresentation };
 
@@ -22,7 +24,9 @@ export function CatalogIntro({ presentation, kind, title, lead, count, links }: 
     </nav>}
   </>;
 
-  return <div className={lab.intro} data-catalog-presentation="asylum-lab" data-catalog-kind={kind}>
+  const lab = presentation === "rodo" ? rodoCatalog : labCatalog;
+  const theme = presentation === "rodo" ? rodoTheme : labTheme;
+  return <div className={lab.intro} data-catalog-presentation={presentation} data-catalog-kind={kind}>
     <header className={`${lab.hero} ${theme.dark}`}>
       <p className={lab.eyebrow}>CATALOG / INDEX</p>
       <h1>{title}</h1>
