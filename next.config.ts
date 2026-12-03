@@ -17,7 +17,11 @@ const nextConfig: NextConfig = {
   experimental: { cpus: 2, globalNotFound: true, serverActions: { bodySizeLimit: "10mb" } },
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Editorial releases have versioned URLs. New or replaced media gets a new directory.
+      { source: "/valiko/v1/:asset", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
   cacheComponents: true,
   serverExternalPackages: ["@electric-sql/pglite", "pg"],

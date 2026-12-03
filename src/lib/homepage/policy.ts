@@ -109,6 +109,7 @@ export function summarizeHomeChanges(beforeInput: HomeDocument, afterInput: Home
   const fields: Array<[keyof HomeDocument, string]> = [
     ["intro", "შეიცვალა შესავალი"], ["catalogTitle", "შეიცვალა კატეგორიების სათაური"],
     ["categoryIds", "შეიცვალა გამორჩეული კატეგორიები"], ["offer", "შეიცვალა მთავარი შეთავაზება"],
+    ["valiko", "შეიცვალა ვალიკოს სექცია"],
     ["picks", "შეიცვალა ჩვენი შერჩევა"], ["iron", "შეიცვალა რკინა ციფრებში"], ["seasonal", "შეიცვალა სეზონური შერჩევა"],
     ["guide", "შეიცვალა არჩევაში დახმარება"], ["advice", "შეიცვალა რჩევა"],
     ["service", "შეიცვალა მომსახურების ბლოკი"], ["popularTitle", "შეიცვალა გაყიდვადი პროდუქტების სათაური"],

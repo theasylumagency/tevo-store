@@ -37,6 +37,9 @@ const schema = z.object({
   categoryIds: z.array(type.min(1)).max(24).refine(a => new Set(a).size === a.length).default([]),
   offer: z.object({ title, text, ...media, product: z.union([sku, z.literal("")]), start: date, end: date, fallback: z.enum(["hide", "picks"]) }),
   guide: z.object({ title, tasks: z.array(z.object({ title, text, type })).max(6) }),
+  valiko: z.object({
+    title, description: text, shelfTitle: title, filmTitles: z.object({ valiko: title, goga: title, nino: title }),
+  }).default(defaults.valiko),
   picks: collection,
   iron: z.object({ mode: z.enum(["auto", "manual", "hidden"]),
     ids: z.array(sku).max(4).refine(a => new Set(a).size === a.length),

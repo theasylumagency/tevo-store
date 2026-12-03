@@ -1,3 +1,4 @@
+import { testValiko } from "./valiko-ui.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -198,7 +199,7 @@ async function ironIds(root) {
   return section.locator("[data-iron-product]").evaluateAll(cards => cards.map(card => card.getAttribute("data-iron-product")));
 }
 
-export async function testHomepage({ page, customer, editor, base }) {
+export async function testHomepage({ page, customer, editor, browser, base }) {
   const adminPath = "/admin/homepage";
   const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
   const introTitleLabel = lab ? "სარედაქციო სათაური" : "მთავარი სათაური";
@@ -209,6 +210,8 @@ export async function testHomepage({ page, customer, editor, base }) {
   await assertShell(customer, "home");
   const initialIron = lab ? await ironIds(home) : [];
   if (lab) {
+    const filmPage = await browser.newPage();
+    try { await testValiko(filmPage, base); } finally { await filmPage.close(); }
     assert.deepEqual(initialIron, ["at-7171", "at-7216", "at-7193", "at-7936"], "default iron selection follows the four reference products");
     const iron = home.getByTestId("iron-in-numbers");
     assert.equal(await iron.locator("figcaption").count(), initialIron.length, "every schematic is explicitly labeled");
@@ -217,6 +220,7 @@ export async function testHomepage({ page, customer, editor, base }) {
     assert.equal(await iron.locator('[data-iron-product="at-7171"] a[href="/p/motobloki-hiromiki-mq170gs"]').count(), 1);
     await assertIronComposition(home, 2);
   } else {
+    assert.equal(await home.locator("#valiko").count(), 0);
     assert.equal(await home.getByTestId("iron-in-numbers").count(), 0, "reference storefront stays unchanged");
   }
   await testPublicCatalogDesign({ customer, base });
