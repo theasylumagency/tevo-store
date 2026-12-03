@@ -50,7 +50,7 @@
 .scrollHint { display: none; color: var(--ink-2); font-size: .75rem; margin-top: .5rem; }
 .grid:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @container (max-width: 39.99rem) {
-  .grid[data-count]:not([data-count="1"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 88%; overflow-x: auto; scroll-snap-type: x mandatory; padding: .1rem .1rem .6rem; }
+  .grid[data-count]:not([data-count="1"]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 88%; position: relative; overflow-x: auto; scroll-snap-type: x mandatory; padding: .1rem .1rem .6rem; }
   .grid > article { scroll-snap-align: start; }
   .scrollHint { display: block; }
 }
