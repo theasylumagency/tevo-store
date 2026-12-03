@@ -52,6 +52,15 @@ async function assertHomeGuardrails(home, context) {
         return grid.clientWidth >= grid.scrollWidth - 1 && cards.every(card => card.scrollWidth <= card.clientWidth + 1);
       });
       assert.ok(fits, "RODO paths fit their container");
+      const orderV2 = await home.evaluate(el => {
+        const paths = el.querySelector('[data-testid="decision-entry"]');
+        const iron = el.querySelector('[data-testid="iron-in-numbers"]');
+        const valiko = el.querySelector('#valiko');
+        const catalog = el.querySelector('[data-home-block="catalog"]');
+        const precedes = (a,b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+        return (!iron || (precedes(paths, iron) && precedes(iron, valiko))) && precedes(paths, valiko) && precedes(valiko, catalog);
+      });
+      assert.ok(orderV2, "RODO's editorial layout follows the approved v2 order");
     }
     if (preset === "offer" && order.hasOffer) assert.ok(order.heroBeforeOffer && order.offerBeforeEntry, `${context}: offer priority is honored without replacing dialogue`);
   } else {

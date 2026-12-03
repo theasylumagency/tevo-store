@@ -27,7 +27,7 @@ export function DecisionEntry({ tasks, brands, contact, appearance = "standard" 
   return <section className={css.homeEntry} aria-labelledby="decision-entry-title" data-testid="decision-entry" data-home-paths={lab ? appearance : undefined}>
     {lab ? <div><h2 id="decision-entry-title" className={ui.sectionTitle}>{rodo ? "ან დაიწყე შენი საქმიდან." : "სხვა გზებიც არსებობს."}</h2>{!rodo && <p className={ui.lead}>შენი საქმე, შენი ტემპი.</p>}</div>
       : <div><h2 id="decision-entry-title" className={ui.sectionTitle}>რა გჭირდება?</h2><p className={ui.lead}>დაიწყე იქიდან, რაც უკვე იცი.</p></div>}
-    <div className={css.homeGrid} data-contact={!!(contact.phone||contact.email)} data-lab-path-grid={lab ? "" : undefined}>
+    <div className={css.homeGrid} data-contact={rodo || !!(contact.phone||contact.email)} data-lab-path-grid={lab ? "" : undefined}>
       {!lab && <div className={css.homeCard}>
         <span className={css.homeIcon}><SearchIcon size={22}/></span><h3>მოდელი ვიცი</h3><p>მოძებნე მოდელი, ნაწილი ან კოდი.</p>
         <form action="/search" method="get" className={css.modelSearch}><input name="q" aria-label="მოდელი ან ნაწილის კოდი" placeholder="მოდელი ან კოდი" required maxLength={120} className={css.input}/><button aria-label="მოდელის ძიება" type="submit"><SearchIcon size={20}/></button></form>

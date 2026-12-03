@@ -92,3 +92,6 @@
   .lab [data-home-products] > li { min-width: 0; scroll-snap-align: start; }
   .lab [data-home-products]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
+
+/* All four cards remain in a single desktop row even without configured contact details. */
+.lab [data-home-paths="rodo"] [data-home-path-action] svg { flex-shrink: 0; }

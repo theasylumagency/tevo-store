@@ -45,11 +45,11 @@ function move<T>(items: T[], index: number, step: number) {
   return copy;
 }
 
-function LayoutSample({ preset, lab }: { preset: HomeDocument["preset"]; lab: boolean }) {
+function LayoutSample({ preset, lab, rodo }: { preset: HomeDocument["preset"]; lab: boolean; rodo: boolean }) {
   return <div aria-hidden="true" className="my-3 grid h-20 gap-1 rounded border border-line bg-bg p-2">
     {lab && <span className="rounded border border-ink-2 bg-ink/20"/>}
     {preset === "offer" && <span className="rounded bg-accent/20"/>}
-    {preset === "guide" && <span className="grid grid-cols-3 gap-1">{[0, 1, 2].map(n => <span key={n} className="rounded bg-accent/20"/>)}</span>}
+    {(rodo || preset === "guide") && <span className="grid grid-cols-3 gap-1">{[0, 1, 2].map(n => <span key={n} className="rounded bg-accent/20"/>)}</span>}
     <span className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map(n => <span key={n} className="rounded bg-line"/>)}</span>
     <span className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map(n => <span key={n} className="rounded border border-line"/>)}</span>
   </div>;
@@ -390,7 +390,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         className={"cursor-pointer rounded-card border p-3 " + (doc.preset === preset ? "border-accent bg-accent-soft" : "border-line")}>
         <span className="flex items-start gap-2 text-sm font-semibold"><input type="radio" name="preset" value={preset} className="mt-1"
           checked={doc.preset === preset} onChange={() => update("preset", preset)}/>{presetNames[preset]}</span>
-        <LayoutSample preset={preset} lab={lab}/><span className="block text-sm text-ink-2">{presetSummaries[preset]}</span>
+        <LayoutSample preset={preset} lab={lab} rodo={presentation === "rodo"}/><span className="block text-sm text-ink-2">{presetSummaries[preset]}</span>
       </label>)}</div><p className="text-sm text-ink-2">{lab ? "მთავარი ძიება, ბრენდის დიზაინი და ნავიგაცია უცვლელია. იცვლება შინაარსის პრიორიტეტი; ყველა შენახული ტექსტი, ფოტო და შერჩევა შენარჩუნდება." : "კომპოზიციის შეცვლისას ტექსტები, ფოტოები და შერჩევები შენარჩუნდება."}</p>
     </fieldset>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
