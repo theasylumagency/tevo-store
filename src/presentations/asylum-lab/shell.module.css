@@ -29,7 +29,10 @@
 .footerLinks a { display: inline-flex; align-items: center; min-height: 34px; }
 .footerDetails { display: grid; align-content: start; gap: .7rem; color: var(--ink-2); }
 .footerEnd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 0; max-width: 80rem; margin-inline: auto; padding: 1rem; border-top: 1px solid var(--line); font: 700 .7rem/1.4 ui-monospace,monospace; color: var(--lab-mutation); }
-@media (max-width: 360px) { .bar { gap: .4rem; padding-inline: .75rem; } .catalog { padding-inline: .45rem; } .wordmark { font-size: 1.05rem; } }
+@media (max-width: 360px) {
+  .toolsInner nav { flex-wrap: wrap; }
+  .toolsInner nav a { gap: .25rem; padding-inline: .25rem; }
+  .bar { gap: .4rem; padding-inline: .75rem; } .catalog { padding-inline: .45rem; } .wordmark { font-size: 1.05rem; } }
 @media (min-width: 640px) { .footerInner { grid-template-columns: repeat(2,minmax(0,1fr)); } .toolsInner > .index { display: block; } .contact { display: inline-flex; } }
 @media (min-width: 1024px) {
   .bar { grid-template-columns: auto auto minmax(0,1fr) auto; gap: 1.25rem; padding-block: 1rem; }
