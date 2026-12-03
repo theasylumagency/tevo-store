@@ -287,7 +287,7 @@ try {
   await page.waitForURL("**/*?published=1");
   assert.equal(await publicName(), initial);
   console.log("Verified mobile draft, private preview, admin publication, public price, cart and restoration.");
-  await testHomepage({ page, customer, editor: mobile, base });
+  await testHomepage({ page, customer, editor: mobile, browser, base });
   await testChoices({ browser, base });
   await testVoice({ admin: page, editor: mobile, customer, base, cron });
   await testAnalytics({ browser, admin: page, editor: mobile, base, productUrl: "/p/" + confirmed.slug });

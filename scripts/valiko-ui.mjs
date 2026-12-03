@@ -16,9 +16,12 @@ export async function testValiko(page, base) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(base);
     await section.scrollIntoViewIfNeeded();
-    const geometry = await section.evaluate(async el => {
+    await page.waitForFunction(() => {
+      const img = document.querySelector("#valiko picture img");
+      return img?.complete && img.naturalWidth > 0;
+    });
+    const geometry = await section.evaluate(el => {
       const img = el.querySelector("picture img");
-      await img.decode();
       const shelf = el.querySelector("ul");
       const previous = el.previousElementSibling;
       return {
@@ -49,7 +52,7 @@ export async function testValiko(page, base) {
       const v = document.querySelector("dialog[open] video");
       return v && v.currentSrc.endsWith(ext) && !v.paused && v.currentTime > 0;
     }, format);
-    assert.equal(await video.evaluate(v => v.controls && v.playsInline && !v.muted), true);
+    assert.equal(await video.evaluate(v => v.controls && v.hasAttribute("playsinline") && !v.muted), true);
   }
   await cards.first().focus();
   await page.keyboard.press("Enter");
@@ -72,14 +75,17 @@ export async function testValiko(page, base) {
   await playing("goga.mp4");
   await section.getByRole("button", { name: "დახურვა" }).click();
 
-  await cards.nth(2).click();
-  await playing("nino.webm");
-  await page.keyboard.press("Escape");
   await page.route("**/nino.webm", route => route.abort());
   await page.route("**/nino.mp4", route => route.abort());
   await cards.nth(2).click();
   await section.getByRole("alert").getByText("ვიდეო ვერ ჩაირთო. სცადე მოგვიანებით.").waitFor();
   assert.equal(await section.getByRole("button", { name: "MP4-ით ნახვა" }).count(), 0);
+  await page.keyboard.press("Escape");
+
+  await page.unroute("**/nino.webm");
+  await page.unroute("**/nino.mp4");
+  await cards.nth(2).click();
+  await playing("nino.webm");
   await page.keyboard.press("Escape");
 
   for (const film of ["valiko", "goga", "nino"]) {

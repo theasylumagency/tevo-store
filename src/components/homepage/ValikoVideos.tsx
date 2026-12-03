@@ -27,7 +27,9 @@ function FilmPlayer({ film, title, onClose }: { film: ValikoFilm; title: string;
       poster={path + "-poster.webp"} width="720" height="1280" aria-label={title}
       onError={event => {
         if (event.target === event.currentTarget) {
-          setFailure(mp4Only || event.currentTarget.currentSrc.endsWith(".mp4") ? "both" : "webm");
+          const player = event.currentTarget;
+          const final = mp4Only || player.currentSrc.endsWith(".mp4") || player.networkState === player.NETWORK_NO_SOURCE;
+          setFailure(previous => previous === "both" || final ? "both" : "webm");
         }
       }}>
       {!mp4Only && <source src={path + ".webm"} type="video/webm"/>}

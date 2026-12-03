@@ -199,7 +199,7 @@ async function ironIds(root) {
   return section.locator("[data-iron-product]").evaluateAll(cards => cards.map(card => card.getAttribute("data-iron-product")));
 }
 
-export async function testHomepage({ page, customer, editor, base }) {
+export async function testHomepage({ page, customer, editor, browser, base }) {
   const adminPath = "/admin/homepage";
   const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
   const introTitleLabel = lab ? "სარედაქციო სათაური" : "მთავარი სათაური";
@@ -210,7 +210,7 @@ export async function testHomepage({ page, customer, editor, base }) {
   await assertShell(customer, "home");
   const initialIron = lab ? await ironIds(home) : [];
   if (lab) {
-    const filmPage = await customer.context().newPage();
+    const filmPage = await browser.newPage();
     try { await testValiko(filmPage, base); } finally { await filmPage.close(); }
     assert.deepEqual(initialIron, ["at-7171", "at-7216", "at-7193", "at-7936"], "default iron selection follows the four reference products");
     const iron = home.getByTestId("iron-in-numbers");
