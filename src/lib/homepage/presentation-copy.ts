@@ -14,6 +14,11 @@ const labSummaries: Record<Preset, string> = {
 
 /** The same stored editorial intent has a presentation-specific realization. */
 export function homePriorityCopy(presentation: StorefrontPresentation) {
+  if (presentation === "rodo") return { names: labNames, summaries: {
+    catalog: "ძიების, სამუშაო გზებისა და ტექნიკის შემდეგ ნაჩვენებია კატეგორიები.",
+    offer: "მოქმედი შეთავაზება ძირითადი ძიების შემდეგ ინარჩუნებს პრიორიტეტს.",
+    guide: "სამუშაოს შერჩევის გზები იყენებს გზამკვლევის შენახულ პრიორიტეტებს.",
+  } satisfies Record<Preset, string> };
   return isIndustrialPresentation(presentation) ? { names: labNames, summaries: labSummaries } :
     { names: presetNames, summaries: presetSummaries };
 }

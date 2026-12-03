@@ -75,7 +75,7 @@ function IronCard({ card, index }: { card: IronCardModel; index: number }) {
   return <article className={css.card} data-iron-product={p.id}>
     <figure className={css.figure}>
       <figcaption className={css.figureHead}>
-        <span className={css.mono}>FIG. {String(index + 4).padStart(3, "0")}</span>
+        <span className={css.mono}>FIG. {String(index + 3).padStart(3, "0")}</span>
         <span className={css.figcaption}>ტიპის სქემა · არა მასშტაბში</span>
       </figcaption>
       <div className={css.drawing} data-iron-drawing="">
@@ -93,7 +93,7 @@ function IronCard({ card, index }: { card: IronCardModel; index: number }) {
         <div className={css.price}><Price price={p.price}/></div>
         <p className={css.stock} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</p>
       </div>
-      <Link href={`/p/${p.slug}`} className={css.cta}><span>მონაცემები და ფოტოები</span><span aria-hidden="true">↗</span></Link>
+      <Link href={`/p/${p.slug}`} className={css.cta}><span>პროდუქტის ნახვა</span><span aria-hidden="true">↗</span></Link>
     </div>
   </article>;
 }
@@ -103,7 +103,7 @@ export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
   return <section className={`${theme.dark} ${css.section}`} aria-labelledby="iron-title" data-testid="iron-in-numbers">
     <header className={css.header}>
       <div className={css.copy}>
-        <p className={css.mono}>SPEC / EXHIBITION</p>
+        <p className={css.mono}>SPEC SHEET</p>
         <h2 id="iron-title">რკინა <span>ციფრებში.</span></h2>
       </div>
       <div className={css.headerAside}>
@@ -111,9 +111,10 @@ export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
         <Link href="/search" className={css.catalogLink}>სრული კატალოგი ↗</Link>
       </div>
     </header>
-    <div className={css.grid} data-iron-grid="" data-count={cards.length}>
+    <div className={css.grid} data-iron-grid="" data-count={cards.length} tabIndex={0} role="group" aria-label="ტექნიკის სქემები">
       {cards.map((card, index) => <IronCard key={card.product.id} card={card} index={index}/>)}
     </div>
+    {cards.length > 1 && <p className={css.scrollHint}>გადაფურცლე სხვა ტექნიკის სანახავად →</p>}
     <p className={css.legend}>მონაცემები მოქმედი კატალოგიდან. სქემები ტექნიკის ტიპს ასახავს და არა კონკრეტული მოდელის ზუსტ ნახაზს.</p>
   </section>;
 }

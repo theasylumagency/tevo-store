@@ -5,6 +5,7 @@ import { DecisionEntry } from "@/components/decisions/DecisionEntry";
 import { ProductBadge } from "@/components/badges/ProductBadge";
 import { toSlug, type Product } from "@/lib/catalog";
 import { blockNames, initialHome, type HomePhoto } from "@/lib/homepage/model";
+import { getStorefrontPresentation } from "@/config/presentation";
 import { ProductCard } from "@/components/ProductCard";
 import { Price } from "@/components/Price";
 import { CategoryIcon, ChevronIcon } from "@/components/StoreIcons";
@@ -70,8 +71,9 @@ export function HomeDecisions({ model }: Props) {
 export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = model.primaryOffer }: Props & { afterPrimaryOffer: ReactNode; offerIsPageHeading?: boolean }) {
   const { doc, offer, picks, seasonal, popular, sections, available, review, categories, badges,
     brands, primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
+  const rodo = getStorefrontPresentation() === "rodo";
   function productCards(products: Product[]) {
-    return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4}>
+    return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4} data-home-products="" tabIndex={rodo ? 0 : undefined} aria-label={rodo ? "პროდუქტების სია" : undefined}>
       {products.map(p => <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} available={available}
         brand={p.brand ? brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
     </ul></div>;
@@ -81,7 +83,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
           {doc.categoryIds.length > 0 && <Link href="/search" className={foundation.quietAction}>ყველა კატეგორია<ChevronIcon size={18}/></Link>}
         </div>
-        {categories.length ? <div className={css.categories}>{categories.map(c => <Link key={c.id} href={"/catalog/" + c.slug} className={css.category}>
+        {categories.length ? <div className={css.categories} data-home-category-grid="">{categories.map(c => <Link key={c.id} href={"/catalog/" + c.slug} className={css.category}>
           <span className={css.categoryIcon}><CategoryIcon category={c.id} size={26}/></span>
           <h3>{c.name}</h3>
           <p className={css.categoryTypes}>{c.types.slice(0, 3).map(type => type.name).join(" · ")}</p>

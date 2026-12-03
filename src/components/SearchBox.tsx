@@ -23,7 +23,7 @@ const searchHref = (query: string, exact = false) => `/search?${new URLSearchPar
 type SearchAppearance = "header" | "home" | "rodo-home";
 const searchStyles = (appearance: SearchAppearance) => appearance === "rodo-home" ? rodoHomeSearch : labHomeSearch;
 type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance };
-const placeholder = (appearance: SearchAppearance) => appearance !== "header" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
+const placeholder = (appearance: SearchAppearance) => appearance === "rodo-home" ? "მოდელი, კოდი, ნაწილი ან სამუშაო" : appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
 
 export function SearchBox({ index, appearance = "header" }: SearchBoxProps) {
   return <Suspense fallback={<SearchBoxFallback appearance={appearance} />}><SearchBoxWithLocation index={index} appearance={appearance} /></Suspense>;
