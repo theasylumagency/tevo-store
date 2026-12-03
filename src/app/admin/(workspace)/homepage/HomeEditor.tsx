@@ -11,7 +11,7 @@ import {
 } from "@/lib/homepage/model";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
-import type { StorefrontPresentation } from "@/config/presentation";
+import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/presentation";
 import { selectCollection } from "@/lib/homepage/selection";
 import { ironEligible, selectIronProducts, type IronSelection } from "@/lib/homepage/iron";
 import { button, field, primary } from "../catalog/styles";
@@ -142,7 +142,7 @@ function CollectionFields({ collectionKey, collection, products, allProducts, ty
 
 
 export function HomeEditor({ draft, published, revision, updatedAt, catalog, photos: initialPhotos, sales, schedule, now, suggestedProductId, initialSection, presentation }: Props) {
-  const lab = presentation === "asylum-lab";
+  const lab = isIndustrialPresentation(presentation);
   const { names: presetNames, summaries: presetSummaries } = homePriorityCopy(presentation);
   const router = useRouter();
   const [doc, setDoc] = useState(() => normalizeHome(draft));

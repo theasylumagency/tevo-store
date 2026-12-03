@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { StorefrontPresentation } from "@/config/presentation";
+import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/presentation";
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
 import { navigationText as text } from "@/i18n/navigation";
@@ -16,6 +16,8 @@ import mega from "./decisions/mega-panel.module.css";
 import { StandardNavigation } from "@/presentations/standard/Navigation";
 import { LabNavigation } from "@/presentations/asylum-lab/Navigation";
 import labTheme from "@/presentations/asylum-lab/theme.module.css";
+import { RodoNavigation } from "@/presentations/rodo/Navigation";
+import rodoTheme from "@/presentations/rodo/theme.module.css";
 
 export interface NavigationCategory {
   id: string;
@@ -44,6 +46,9 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   nav: NavigationCategory[];
   searchIndex: CatalogSearchIndex;
 }) {
+  const industrial = isIndustrialPresentation(presentation);
+  const Navigation = presentation === "rodo" ? RodoNavigation : presentation === "asylum-lab" ? LabNavigation : StandardNavigation;
+  const theme = presentation === "rodo" ? rodoTheme : labTheme;
   const panel = useCatalogPanel();
   const closePanel = panel?.closePanel;
   const open = panel?.selection !== null && panel?.selection !== undefined;
@@ -92,13 +97,11 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   }
 
   return (
-    <div ref={anchorRef} className={presentation === "asylum-lab" ? "relative z-40 bg-bg" : "relative z-40 bg-surface"}>
-      {presentation === "asylum-lab"
-        ? <LabNavigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>
-        : <StandardNavigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>}
+    <div ref={anchorRef} className={industrial ? "relative z-40 bg-bg" : "relative z-40 bg-surface"}>
+      <Navigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>
 
 
-      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className={"inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl" + (presentation === "asylum-lab" ? " " + labTheme.theme : "")}>
+      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className={"inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl" + (industrial ? " " + theme.theme : "")}>
         <div className="flex h-full min-h-0 flex-col lg:max-h-[calc(100dvh-64px)]">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 lg:px-6 lg:py-5">
             <div>

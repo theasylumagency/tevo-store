@@ -13,15 +13,17 @@ import { searchCatalog, type CatalogSearchIndex, type SearchDocument } from "@/l
 import { formatNumber } from "@/lib/money";
 import { navigationText as text } from "@/i18n/navigation";
 import { ChevronIcon, CloseIcon, PackageIcon, SearchIcon } from "./StoreIcons";
-import homeSearch from "@/presentations/asylum-lab/search.module.css";
+import labHomeSearch from "@/presentations/asylum-lab/search.module.css";
+import rodoHomeSearch from "@/presentations/rodo/search.module.css";
 
 const fieldClass = "h-12 min-w-0 flex-1 bg-transparent py-3 pl-11 pr-2 text-base text-ink outline-none placeholder:text-ink-2/80 lg:h-[52px]";
 const shellClass = "flex items-center rounded-xl border border-line bg-bg transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15";
 const searchHref = (query: string, exact = false) => `/search?${new URLSearchParams({ q: query, ...(exact ? { exact: "1" } : {}) }).toString()}`;
 
-type SearchAppearance = "header" | "home";
+type SearchAppearance = "header" | "home" | "rodo-home";
+const searchStyles = (appearance: SearchAppearance) => appearance === "rodo-home" ? rodoHomeSearch : labHomeSearch;
 type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance };
-const placeholder = (appearance: SearchAppearance) => appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
+const placeholder = (appearance: SearchAppearance) => appearance !== "header" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
 
 export function SearchBox({ index, appearance = "header" }: SearchBoxProps) {
   return <Suspense fallback={<SearchBoxFallback appearance={appearance} />}><SearchBoxWithLocation index={index} appearance={appearance} /></Suspense>;
@@ -37,8 +39,8 @@ function SearchBoxWithLocation({ index, appearance = "header" }: SearchBoxProps)
 
 export function SearchBoxFallback({ appearance = "header" }: { appearance?: SearchAppearance } = {}) {
   return (
-    <form action="/search" method="get" role="search" className={"relative w-full" + (appearance === "home" ? " " + homeSearch.form : "")} aria-label={text.search}>
-      <div className={appearance === "home" ? homeSearch.shell : shellClass}>
+    <form action="/search" method="get" role="search" className={"relative w-full" + (appearance !== "header" ? " " + searchStyles(appearance).form : "")} aria-label={text.search}>
+      <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
         <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
         <button className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
@@ -202,10 +204,10 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance }: { i
   return (
     <form
       action="/search" method="get" role="search" aria-label={text.search}
-      className={"relative w-full" + (appearance === "home" ? " " + homeSearch.form : "")} onSubmit={submit}
+      className={"relative w-full" + (appearance !== "header" ? " " + searchStyles(appearance).form : "")} onSubmit={submit}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { setOpen(false); setActive(-1); } }}
     >
-      <div className={appearance === "home" ? homeSearch.shell : shellClass}>
+      <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
         <input
           ref={inputRef} type="search" name="q" role="combobox" aria-label={text.search}

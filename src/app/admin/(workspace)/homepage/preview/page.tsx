@@ -7,10 +7,12 @@ import { getCatalog } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { readEditor } from "@/lib/homepage/service";
 import { inWindow, localTime } from "@/lib/homepage/model";
-import { getStorefrontPresentation } from "@/config/presentation";
+import { getStorefrontPresentation, isIndustrialPresentation } from "@/config/presentation";
 import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
-import theme from "@/presentations/asylum-lab/theme.module.css";
+import labTheme from "@/presentations/asylum-lab/theme.module.css";
 import labShell from "@/presentations/asylum-lab/shell.module.css";
+import rodoTheme from "@/presentations/rodo/theme.module.css";
+import rodoShell from "@/presentations/rodo/shell.module.css";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { HomeContent } from "@/components/homepage/HomeContent";
 import { releaseHomeAction } from "@/app/actions/homepage";
@@ -28,7 +30,9 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const at = typeof sp.at === "string" && Number.isFinite(localTime(sp.at)) ? sp.at : "";
   const doc = row.draft;
   const presentation = getStorefrontPresentation();
-  const lab = presentation === "asylum-lab";
+  const lab = isIndustrialPresentation(presentation);
+  const theme = presentation === "rodo" ? rodoTheme : labTheme;
+  const shell = presentation === "rodo" ? rodoShell : labShell;
   const { names: presetNames } = homePriorityCopy(presentation);
   const now = await requestTime();
   const previewAt = at ? localTime(at) : now;
@@ -76,7 +80,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
     </form></div>
     <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
-      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme + " " + labShell.previewCanvas : "p-4")}
+      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme + " " + shell.previewCanvas : "p-4")}
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
         <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>

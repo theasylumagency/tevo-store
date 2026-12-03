@@ -24,7 +24,7 @@ export async function testSearchPilot({ browser, base }) {
     const input = visible(page.getByTestId("header-search"));
     await input.waitFor();
     await mic.waitFor();
-    if (process.env.STOREFRONT_PRESENTATION === "asylum-lab") {
+    if (["asylum-lab", "rodo"].includes(process.env.STOREFRONT_PRESENTATION)) {
       const dialogue = page.getByTestId("lab-dialogue");
       assert.equal(await dialogue.getByTestId("header-search").filter({ visible: true }).count(), 1);
       assert.equal(await dialogue.getByTestId("voice-search").filter({ visible: true }).count(), 1);

@@ -38,7 +38,7 @@ jobs:
       - run: npm run test:catalog-ui
 
   # Verify the experimental presentation with the same disposable DB and browser scenarios.
-  # Both presentations must pass before building the deployed image.
+  # All presentations must pass before building the deployed image.
   check-lab:
     runs-on: ubuntu-latest
     env:
@@ -63,8 +63,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  check-rodo:
+    runs-on: ubuntu-latest
+    env:
+      STORE_ID: rodo
+      STOREFRONT_PRESENTATION: rodo
+      DATABASE_URL: "pglite:memory"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:catalog-ui
+        env:
+          HOMEPAGE_QA_DIR: ${{ runner.temp }}/rodo-home-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rodo-storefront-qa
+          path: ${{ runner.temp }}/rodo-home-qa
+          if-no-files-found: warn
+          retention-days: 7
+
   image:
-    needs: [check, check-lab]
+    needs: [check, check-lab, check-rodo]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }

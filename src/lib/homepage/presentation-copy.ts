@@ -1,4 +1,4 @@
-import type { StorefrontPresentation } from "@/config/presentation";
+import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/presentation";
 import { presetNames, presetSummaries, type Preset } from "./model";
 
 const labNames: Record<Preset, string> = {
@@ -14,6 +14,6 @@ const labSummaries: Record<Preset, string> = {
 
 /** The same stored editorial intent has a presentation-specific realization. */
 export function homePriorityCopy(presentation: StorefrontPresentation) {
-  return presentation === "asylum-lab" ? { names: labNames, summaries: labSummaries } :
+  return isIndustrialPresentation(presentation) ? { names: labNames, summaries: labSummaries } :
     { names: presetNames, summaries: presetSummaries };
 }

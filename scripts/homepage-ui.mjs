@@ -21,7 +21,7 @@ async function assertHomeGuardrails(home, context) {
   assert.equal(await home.locator("h1").count(), 1, `${context}: exactly one page heading`);
   const entry = home.getByTestId("decision-entry");
   assert.equal(await entry.count(), 1, `${context}: one permanent decision entry`);
-  if (presentation === "asylum-lab") {
+  if (presentation !== "standard") {
     const dialogue = home.getByTestId("lab-dialogue");
     assert.equal(await dialogue.count(), 1, `${context}: one dialogue-first search entry`);
     assert.equal(await home.locator('form[action="/search"]').count(), 1, `${context}: no duplicated home search`);
@@ -65,14 +65,14 @@ async function assertShell(page, canvas) {
   assert.equal(await header.getAttribute("data-storefront-header"), presentation);
   assert.equal(await footer.getAttribute("data-storefront-footer"), presentation);
   assert.equal(await page.locator("[data-store-wordmark]:visible").count(), 1, "one visible storefront identity");
-  if (presentation === "asylum-lab") {
-    const shell = visible(page.locator('[data-storefront-shell="asylum-lab"]'));
-    const main = visible(shell.locator('#main-content[data-storefront-presentation="asylum-lab"]'));
+  if (presentation !== "standard") {
+    const shell = visible(page.locator(`[data-storefront-shell="${presentation}"]`));
+    const main = visible(shell.locator(`#main-content[data-storefront-presentation="${presentation}"]`));
     await main.waitFor();
     const hero = main.getByTestId("lab-hero").filter({ visible: true });
     await hero.first().waitFor({ state: canvas === "home" ? "visible" : "hidden" });
-    assert.equal(await wordmark.textContent(), "ASYLUM.");
-    assert.equal(await shell.locator('[data-navigation-renderer="asylum-lab"]').count(), 1);
+    assert.equal(await wordmark.textContent(), presentation === "rodo" ? "RODO." : "ASYLUM.");
+    assert.equal(await shell.locator(`[data-navigation-renderer="${presentation}"]`).count(), 1);
     assert.ok(await footer.getByText(/^მაღაზია:/).count(), "operational store name remains disclosed");
     const palette = await shell.evaluate(el => {
       const header = el.querySelector("[data-storefront-header]");
@@ -201,7 +201,7 @@ async function ironIds(root) {
 
 export async function testHomepage({ page, customer, editor, browser, base }) {
   const adminPath = "/admin/homepage";
-  const lab = process.env.STOREFRONT_PRESENTATION === "asylum-lab";
+  const lab = ["asylum-lab", "rodo"].includes(process.env.STOREFRONT_PRESENTATION);
   const introTitleLabel = lab ? "სარედაქციო სათაური" : "მთავარი სათაური";
   const home = customer.locator("[data-home-preset]:visible").first();
   await customer.goto(base);
