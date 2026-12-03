@@ -40,8 +40,19 @@ async function assertHomeGuardrails(home, context) {
     });
     assert.ok(order.heroBeforeEntry && order.heroBeforeCatalog, `${context}: dialogue remains first`);
     const preset = await home.getAttribute("data-home-preset");
-    if (preset === "catalog") assert.equal(order.entryBeforeCatalog, false, `${context}: catalog priority is honored`);
+    if (preset === "catalog") assert.equal(order.entryBeforeCatalog, presentation === "rodo", `${context}: brand-specific catalog placement is honored`);
     if (preset === "guide") assert.ok(order.entryBeforeCatalog, `${context}: work priority is honored`);
+    if (presentation === "rodo") {
+      assert.equal(await entry.locator('[data-lab-path-grid] > div').count(), 4, "all four decision paths exist");
+      assert.ok(await entry.getByRole("heading", { name: "ვარჩევ ტექნიკას" }).count());
+      assert.equal(await dialogue.locator('input[name="q"]').getAttribute("placeholder"), "მოდელი, კოდი, ნაწილი ან სამუშაო");
+      assert.ok(await home.locator('a[href="/info/warranty"]').count());
+      const fits = await entry.locator('[data-lab-path-grid]').evaluate(grid => {
+        const cards = [...grid.children];
+        return grid.clientWidth >= grid.scrollWidth - 1 && cards.every(card => card.scrollWidth <= card.clientWidth + 1);
+      });
+      assert.ok(fits, "RODO paths fit their container");
+    }
     if (preset === "offer" && order.hasOffer) assert.ok(order.heroBeforeOffer && order.offerBeforeEntry, `${context}: offer priority is honored without replacing dialogue`);
   } else {
     assert.equal(await entry.locator('form[action="/search"]').count(),1,`${context}: direct search`);
@@ -235,7 +246,13 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
       const width = await iron.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       assert.ok(width.scroll <= width.client + 1, "mobile iron cards do not overflow");
       assert.deepEqual(await ironIds(home), initialIron);
-      await assertIronComposition(home, 1);
+      if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+        await assertIronComposition(home, initialIron.length);
+        const scrolling = await iron.locator("[data-iron-grid]").evaluate(grid => grid.scrollWidth > grid.clientWidth && getComputedStyle(grid).scrollSnapType.startsWith("x"));
+        assert.ok(scrolling, "RODO iron uses a contained mobile snap shelf");
+        const paths = home.getByTestId("decision-entry").locator("[data-lab-path-grid]");
+        assert.equal(await paths.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length), 2, "two visible columns on mobile");
+      } else await assertIronComposition(home, 1);
     }
     await capture(customer, "homepage-public-mobile.png");
   } finally {

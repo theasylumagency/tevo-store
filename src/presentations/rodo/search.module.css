@@ -21,3 +21,8 @@
 .shell > button[data-testid="voice-search"][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .shell > button[type="submit"] { grid-column: 3; grid-row: 2; min-height: 48px; margin: 0; border-radius: 2px; padding-inline: 1rem; }
 .form [data-testid="search-suggestions"] { border-radius: 3px; }
+
+.shell > button[data-testid="voice-search"] { justify-self: stretch; justify-content: center; border-color: var(--lab-mutation); color: var(--ink); }
+.shell > button[data-testid="voice-search"]:focus-visible { outline: 2px solid var(--lab-mutation); outline-offset: 2px; }
+.shell > button[data-testid="voice-search"][aria-pressed="true"] { color: var(--accent-ink); }
+@container (max-width: 38rem) { .shell { gap: .45rem; padding: .5rem; } .shell > input { min-height: 54px; font-size: .95rem; } .shell > span:first-child { top: 1.45rem; left: .9rem; } }

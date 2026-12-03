@@ -40,3 +40,9 @@
   .cart { grid-column: 4; grid-row: 1; }
   .footerInner { grid-template-columns: minmax(0,1.25fr) minmax(0,.75fr) minmax(0,1fr); }
 }
+
+/* Contact is visible on narrow screens without inventing a second call action. */
+@media (max-width: 639px) {
+  .contact { display: inline-flex; min-height: 44px; font-size: .78rem; }
+  .toolsInner { gap: 0 .5rem; }
+}

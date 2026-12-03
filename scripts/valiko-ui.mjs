@@ -29,10 +29,12 @@ export async function testValiko(page, base) {
         shelfScroll: shelf.scrollWidth - shelf.clientWidth, aspect: img.clientWidth / img.clientHeight,
         afterPaths: !!previous?.querySelector('[data-testid="decision-entry"]'),
         beforeIron: el.nextElementSibling?.getAttribute("data-testid") === "iron-in-numbers",
+        afterIron: !!(el.parentElement?.querySelector("[data-testid=iron-in-numbers]")?.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
       };
     });
     assert.ok(geometry.overflow <= 1, "homepage fits " + width);
-    assert.ok(geometry.afterPaths && geometry.beforeIron, "Valiko appears between paths and iron");
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") assert.ok(geometry.afterIron, "RODO Valiko follows iron and product collections");
+    else assert.ok(geometry.afterPaths && geometry.beforeIron, "Lab Valiko appears between paths and iron");
     const mobile = width < 768;
     assert.ok(geometry.image.endsWith(mobile ? "office-mobile.webp" : "office-desktop.webp"));
     assert.ok(Math.abs(geometry.aspect - (mobile ? 1 : 1672 / 941)) < .025);
