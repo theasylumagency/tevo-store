@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+export async function testValiko(page, base) {
+  const section = page.locator("#valiko:visible");
+  const video = section.locator("video");
+  const cards = section.locator('button[aria-haspopup="dialog"]');
+  const seen = [];
+  page.on("request", request => {
+    if (/\/valiko\/v1\//.test(request.url())) seen.push(request.url());
+  });
+
+  for (const width of [320, 390, 768, 1440]) {
+    seen.length = 0;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(base);
+    await section.scrollIntoViewIfNeeded();
+    const geometry = await section.evaluate(async el => {
+      const img = el.querySelector("picture img");
+      await img.decode();
+      const shelf = el.querySelector("ul");
+      const previous = el.previousElementSibling;
+      return {
+        image: img.currentSrc, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        shelfScroll: shelf.scrollWidth - shelf.clientWidth, aspect: img.clientWidth / img.clientHeight,
+        afterPaths: !!previous?.querySelector('[data-testid="decision-entry"]'),
+        beforeIron: el.nextElementSibling?.getAttribute("data-testid") === "iron-in-numbers",
+      };
+    });
+    assert.ok(geometry.overflow <= 1, "homepage fits " + width);
+    assert.ok(geometry.afterPaths && geometry.beforeIron, "Valiko appears between paths and iron");
+    const mobile = width < 768;
+    assert.ok(geometry.image.endsWith(mobile ? "office-mobile.webp" : "office-desktop.webp"));
+    assert.ok(Math.abs(geometry.aspect - (mobile ? 1 : 1672 / 941)) < .025);
+    assert.equal(geometry.shelfScroll > 1, mobile);
+    assert.equal(await cards.count(), 3);
+    assert.equal(await video.count(), 0);
+    assert.ok(!seen.some(url => /\.(webm|mp4)$/.test(url)), "no media bodies before play");
+    assert.ok(!seen.some(url => url.endsWith(mobile ? "office-desktop.webp" : "office-mobile.webp")), "loads just one crop");
+    if (process.env.HOMEPAGE_QA_DIR && (width === 390 || width === 1440)) {
+      await mkdir(process.env.HOMEPAGE_QA_DIR, { recursive: true });
+      await section.screenshot({ path: join(process.env.HOMEPAGE_QA_DIR, "valiko-" + width + ".png") });
+    }
+  }
+
+  async function playing(format) {
+    await page.waitForFunction(ext => {
+      const v = document.querySelector("dialog[open] video");
+      return v && v.currentSrc.endsWith(ext) && !v.paused && v.currentTime > 0;
+    }, format);
+    assert.equal(await video.evaluate(v => v.controls && v.playsInline && !v.muted), true);
+  }
+  await cards.first().focus();
+  await page.keyboard.press("Enter");
+  await playing("valiko.webm");
+  await video.evaluate(v => { v.pause(); v.currentTime = 2; });
+  await page.waitForFunction(() => {
+    const v = document.querySelector("dialog[open] video");
+    return v && v.paused && !v.seeking && v.currentTime >= 2;
+  });
+  // A decode failure after playback has begun does not advance native <source> selection.
+  await video.evaluate(v => v.dispatchEvent(new Event("error")));
+  await section.getByRole("button", { name: "MP4-ით ნახვა" }).click();
+  await playing("valiko.mp4");
+  await page.keyboard.press("Escape");
+  assert.equal(await video.count(), 0);
+  assert.ok(await cards.first().evaluate(el => el === document.activeElement));
+
+  await page.route("**/goga.webm", route => route.abort());
+  await cards.nth(1).click();
+  await playing("goga.mp4");
+  await section.getByRole("button", { name: "დახურვა" }).click();
+
+  await cards.nth(2).click();
+  await playing("nino.webm");
+  await page.keyboard.press("Escape");
+  await page.route("**/nino.webm", route => route.abort());
+  await page.route("**/nino.mp4", route => route.abort());
+  await cards.nth(2).click();
+  await section.getByRole("alert").getByText("ვიდეო ვერ ჩაირთო. სცადე მოგვიანებით.").waitFor();
+  assert.equal(await section.getByRole("button", { name: "MP4-ით ნახვა" }).count(), 0);
+  await page.keyboard.press("Escape");
+
+  for (const film of ["valiko", "goga", "nino"]) {
+    for (const ext of ["mp4", "webm"]) {
+      const response = await page.request.get(base + "/valiko/v1/" + film + "." + ext, { headers: { Range: "bytes=0-31" } });
+      assert.equal(response.status(), 206);
+      assert.equal(response.headers()["content-type"], "video/" + ext);
+      assert.match(response.headers()["content-range"], /^bytes 0-31\/\d+$/);
+      assert.match(response.headers()["cache-control"], /public/);
+      assert.doesNotMatch(response.headers()["content-disposition"] ?? "", /attachment/i);
+      assert.equal((await response.body()).length, 32);
+    }
+  }
+}

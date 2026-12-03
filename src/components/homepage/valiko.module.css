@@ -1,0 +1,54 @@
+.section {
+  min-width: 0;
+  color: var(--ink);
+  background: var(--bg);
+  scroll-margin-top: 2rem;
+}
+.feature { display: grid; align-items: center; min-width: 0; }
+.feature picture, .office { display: block; width: 100%; height: auto; }
+.copy, .films { padding: clamp(1.25rem, 4cqi, 3rem); }
+.copy { display: grid; gap: .8rem; overflow-wrap: anywhere; }
+.copy h2 { font-size: var(--store-title-size); font-weight: 750; line-height: 1.17; }
+.disclosure { color: var(--ink-2); font-size: .875rem; }
+.lead { font-size: clamp(1rem, 1.9cqi, 1.3rem); line-height: 1.6; }
+.films { border-top: 1px solid var(--line); }
+.films h3 { font-size: var(--store-heading-size); font-weight: 680; line-height: 1.3; }
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 44%;
+  gap: .75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: .4rem;
+  margin: 1rem -.4rem -.4rem;
+}
+.shelf li { min-width: 0; scroll-snap-align: start; }
+.card { display: grid; width: 100%; gap: .65rem; text-align: start; cursor: pointer; }
+.poster { position: relative; display: block; }
+.poster img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; }
+.play {
+  position: absolute; inset: auto auto .65rem .65rem; display: grid; place-items: center;
+  width: 2.65rem; height: 2.65rem; border: 1px solid #fff; border-radius: 50%;
+  background: #1d1f1f; color: white; font: 1rem/1 sans-serif;
+}
+.card:hover .play, .card:focus-visible .play { color: var(--accent-ink); background: var(--accent); }
+.card:focus-visible, .dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.caption { font-size: 1rem; font-weight: 620; overflow-wrap: anywhere; }
+.dialog[open] {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(28rem, calc(100vw - 1.25rem));
+  height: fit-content; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+}
+.dialog::backdrop { background: rgb(0 0 0 / .76); }
+.playerHead { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .4rem .8rem; }
+.playerHead h2 { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.dialog button { min-height: 44px; cursor: pointer; color: var(--accent); font-weight: 620; }
+.dialog video { display: block; width: 100%; height: auto; max-height: 72dvh; object-fit: contain; background: #111; }
+.error { padding: .8rem; }
+@container (min-width: 38rem) {
+  .shelf { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 52rem; gap: clamp(1rem, 2cqi, 2rem); }
+}
+@container (min-width: 44rem) {
+  .feature { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+}

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { releaseHomeAction, saveHomeDraftAction, uploadHomePhotoAction } from "@/app/actions/homepage";
 import type { Catalog, Product } from "@/lib/catalog/types";
 import {
-  blockNames, blocks, collectionSortNames, localTime, normalizeHome, presets, serviceNames,
+  blockNames, blocks, collectionSortNames, localTime, normalizeHome, presets, serviceNames, valikoFilms,
   type Block, type HomeCollection, type HomeDocument, type HomeSchedule, type ServiceItem,
 } from "@/lib/homepage/model";
 import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
@@ -282,7 +282,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
     if (!conflicted.current) { setState("dirty"); setError(""); }
   }
   function update<K extends keyof HomeDocument>(key: K, value: HomeDocument[K]) { edit(prev => ({ ...prev, [key]: value })); }
-  function patch<K extends "intro" | "offer" | "picks" | "seasonal" | "guide" | "advice" | "service">(key: K, value: Partial<HomeDocument[K]>) {
+  function patch<K extends "valiko" | "intro" | "offer" | "picks" | "seasonal" | "guide" | "advice" | "service">(key: K, value: Partial<HomeDocument[K]>) {
     edit(prev => ({ ...prev, [key]: { ...prev[key], ...value } }));
   }
   function arrange(next: Block[]) { edit(prev => ({ ...prev, layouts: { ...prev.layouts, [prev.preset]: next } })); }
@@ -496,6 +496,14 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         </>}
       </section>
     </div>
+    {lab && <section className={panel} aria-labelledby="valiko-settings-heading">
+      <h2 id="valiko-settings-heading" className="font-semibold">ვალიკოს სექცია</h2>
+      <TextField label="ვალიკოს სექციის სათაური" value={doc.valiko.title} onChange={title => patch("valiko", { title })}/>
+      <TextField long label="ვალიკოს შესავალი" value={doc.valiko.description} onChange={description => patch("valiko", { description })}/>
+      <TextField label="ვიდეოების სექციის სათაური" value={doc.valiko.shelfTitle} onChange={shelfTitle => patch("valiko", { shelfTitle })}/>
+      {valikoFilms.map((id, index) => <TextField key={id} label={`ვიდეო ${index + 1} — სათაური`}
+        value={doc.valiko.filmTitles[id]} onChange={title => patch("valiko", { filmTitles: { ...doc.valiko.filmTitles, [id]: title } })}/>)}
+    </section>}
     {lab && <IronFields selection={doc.iron} products={products} photos={photoSet} onChange={value => update("iron", value)}/>}
     <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">გამოქვეყნების შემოწმება</h2>
       <p className="mt-1 text-sm text-ink-2">ვერსია {currentRevision} · {changes.length ? `${changes.length} ცვლილების ჯგუფი` : "ძირითად ვერსიას ემთხვევა"}</p></div>

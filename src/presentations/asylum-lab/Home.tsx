@@ -6,6 +6,7 @@ import { HomeImage, HomeDailyPick, HomeSections } from "@/components/homepage/Ho
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
 import { SearchBox } from "@/components/SearchBox";
 import type { IronCardModel } from "@/lib/homepage/iron";
+import { ValikoSection } from "@/components/homepage/ValikoSection";
 import { IronInNumbers } from "./IronInNumbers";
 import { ChevronIcon } from "@/components/StoreIcons";
 import foundation from "@/components/storefront/foundation.module.css";
@@ -76,6 +77,7 @@ export function AsylumHome({ model, searchIndex, ironCards }: { model: HomePrese
       <div className={css.paths}>
         <DecisionEntry appearance="lab" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
+      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.dark}/>
       <IronInNumbers cards={ironCards}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
