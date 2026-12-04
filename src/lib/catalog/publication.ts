@@ -65,6 +65,11 @@ const product = z.looseObject({
     .refine(p => p.promo === null || (p.base !== null && p.promo <= p.base)),
   availability: z.looseObject({ status: z.enum(["in_stock","low_stock","out_of_stock","confirm_with_store"]), available_to_sell: z.number().int().min(0).max(2147483647).nullable().optional() }),
   kit: z.array(text.min(1).max(300)).max(32).optional(),
+  reviewed_fitment: z.object({
+    kind:z.enum(["part","model"]), engine:text.regex(/^[A-Z0-9][A-Z0-9.-]{0,31}$/).nullable(),
+    tire:text.regex(/^(?:\d{1,3}(?:\.\d{1,2})?(?:[x-]\d{1,3}(?:\.\d{1,2})?){1,2}|რკინის ბორბლები)$/).nullable(),
+    axle:z.enum(["მსხვილი","წვრილი"]).nullable()
+  }).optional(),
   editorial_links: z.array(z.object({ kind: z.enum(["compare","alternative","attachment","part","kit","supply","fits"]), product_id: text.regex(catalogProductIdPattern) })).max(32).optional(),
   photo_selection_pending: z.boolean().optional(),
   reviewed_gallery: z.array(z.object({

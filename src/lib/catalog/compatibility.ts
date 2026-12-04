@@ -1,7 +1,7 @@
 import type { Catalog, Product, RelationType } from "./types";
 
 export interface CompatibilityField {
-  key: "product_types" | "brands" | "tire_size" | "engine_model";
+  key: "product_types" | "brands" | "tire_size" | "engine_model" | "axle";
   label: string;
   value: string;
 }
@@ -55,7 +55,7 @@ export function relatedProductReasons(
 
 /** Structured source fields are shown faithfully, without expanding broad claims to individual models. */
 export function productCompatibility(
-  product: Pick<Product, "id" | "product_type" | "compatibility" | "relations">,
+  product: Pick<Product, "id" | "product_type" | "compatibility" | "relations" | "reviewed_fitment">,
   catalog: Pick<Catalog, "product_types" | "brands" | "products">,
 ): CompatibilityPresentation {
   const typeNames = new Map(catalog.product_types.map((item) => [item.id, item.name_plural]));
@@ -66,8 +66,12 @@ export function productCompatibility(
   const brands = distinctStrings(source?.brands);
   if (types.length) fields.push({ key: "product_types", label: "პროდუქტის ტიპი", value: types.map((id) => typeNames.get(id) ?? id).join(" · ") });
   if (brands.length) fields.push({ key: "brands", label: "მითითებული ბრენდები", value: brands.map((id) => brandNames.get(id) ?? id).join(" · ") });
-  if (text(source?.tire_size)) fields.push({ key: "tire_size", label: "საბურავის ზომა", value: text(source?.tire_size) });
-  if (text(source?.engine_model)) fields.push({ key: "engine_model", label: "ძრავის მოდელი", value: text(source?.engine_model) });
+  const reviewed=product.reviewed_fitment;
+  if (reviewed?.axle) fields.push({key:"axle",label:"ღერძი",value:reviewed.axle});
+  if (reviewed?.tire) fields.push({key:"tire_size",label:"საბურავის ზომა",value:reviewed.tire});
+  else if (text(source?.tire_size)) fields.push({ key: "tire_size", label: "საბურავის ზომა", value: text(source?.tire_size) });
+  if (reviewed?.engine) fields.push({key:"engine_model",label:"ძრავის ოჯახი",value:reviewed.engine});
+  else if (text(source?.engine_model)) fields.push({ key: "engine_model", label: "ძრავის მოდელი", value: text(source?.engine_model) });
   const note = text(source?.note) || null;
   const allFits = relatedProductReasons(product, "fits", catalog.products, Number.MAX_SAFE_INTEGER);
   const hasEvidence = fields.length > 0 || note !== null || allFits.length > 0;

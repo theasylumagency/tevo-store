@@ -59,10 +59,10 @@ export function readBudget(raw: string): number | null | undefined {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
-export type EquipmentEvidence = "fits" | "same_size" | "related";
+export type EquipmentEvidence = "fits" | "same_size" | "parameter" | "related";
 export interface EquipmentCandidate {
   id: string; name: string; href: string; type: string;
-  evidence: EquipmentEvidence; relation: RelationType; reason: string | null;
+  evidence: EquipmentEvidence; relation: RelationType | "parameter"; reason: string | null;
   slug: string; price: number | null; image: string | null; availability: Product["availability"]["status"];
 }
 export interface EquipmentResult {
@@ -84,9 +84,9 @@ export function equipmentResult(catalog: Catalog, id: string, availableMedia: Re
   const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes().has(p.product_type));
   if (!machine || !machine.model || !machine.brand) return null;
   const candidates = new Map<string, EquipmentCandidate>();
-  const rank: Record<EquipmentEvidence, number> = { fits: 3, same_size: 2, related: 1 };
+  const rank: Record<EquipmentEvidence, number> = { fits: 4, same_size: 3, parameter: 2, related: 1 };
   const types = new Map(catalog.product_types.map(t => [t.id, t.name_plural]));
-  const add = (p: Product, evidence: EquipmentEvidence, relation: RelationType, reason?: string) => {
+  const add = (p: Product, evidence: EquipmentEvidence, relation: RelationType | "parameter", reason?: string) => {
     if (!p.visible || p.id === machine.id || !COMPONENTS.has(p.product_type)) return;
     const current = candidates.get(p.id);
     if (current && rank[current.evidence] >= rank[evidence]) return;
@@ -98,6 +98,20 @@ export function equipmentResult(catalog: Catalog, id: string, availableMedia: Re
   };
   for (const p of catalog.products) {
     if (!p.visible || !COMPONENTS.has(p.product_type)) continue;
+    const modelFacts=machine.reviewed_fitment, part=p.reviewed_fitment;
+    if (modelFacts?.kind==="model" && part?.kind==="part") {
+      const keys=(["engine","tire","axle"] as const).filter(key=>part[key]);
+      // A known conflict disqualifies a parameter suggestion. An unknown remains unknown.
+      if (!keys.some(key=>modelFacts[key] && modelFacts[key]!==part[key])) {
+        const matches=keys.filter(key=>modelFacts[key]===part[key]);
+        if (matches.includes("tire") && part.tire!=="რკინის ბორბლები" && ["TIRE","TUBE","WHEEL_RIM"].includes(p.product_type))
+          add(p,"same_size","same_size","საბურავის ზომა · "+part.tire);
+        else if (matches.includes("engine") || matches.includes("axle")) {
+          const labels={engine:"ძრავის ოჯახი",axle:"ღერძი",tire:"საბურავის ზომა"};
+          add(p,"parameter","parameter",matches.map(key=>labels[key]+" · "+part[key]).join(" / "));
+        }
+      }
+    }
     for (const r of p.relations) {
       if (r.product_id !== machine.id) continue;
       if (r.type === "fits") add(p, "fits", r.type, r.reason);
