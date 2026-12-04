@@ -112,9 +112,46 @@
 .lab[data-home-presentation="rodo"] [id="valiko"] { border-radius: var(--rodo-feature-radius); overflow: clip; }
 @container (min-width: 52rem) {
   .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid][data-contact] {
-    grid-template-columns: minmax(0,1.45fr) repeat(3,minmax(0,1fr));
+    grid-template-columns: repeat(4,minmax(0,1fr));
   }
 }
 @container (max-width: 37.99rem) {
   .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid] { gap: 8px; }
 }
+
+/* V3: one photographic opening, equal path cards, full-bleed dark paint.
+   The content stays within the shared max-width; shadows do not alter scroll geometry. */
+.heroVisual { position: relative; min-width: 0; width: 100%; aspect-ratio: 4/3; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); isolation: isolate; }
+.heroVisual picture { position: absolute; inset: 0; display: block; }
+.heroPhoto { display: block; width: 100%; height: 100%; object-fit: cover; }
+.heroVisual .diagram { display: block; position: absolute; left: 8px; bottom: 10px; width: 46%; padding: 0; background: var(--rodo-iron); border: 1px solid var(--line); }
+.heroVisual .blueprint { border: 0; }
+.heroVisual .diagramTag { font-size: clamp(.45rem,1cqi,.65rem); padding: .3rem .4rem; bottom: 3px; right: 3px; }
+.mobilePhotoTag { display: none; }
+.lab[data-home-presentation="rodo"] :is([data-testid="iron-in-numbers"],[id="valiko"]) {
+  position: relative; isolation: isolate; border-radius: 0; overflow: visible;
+}
+.lab[data-home-presentation="rodo"] :is([data-testid="iron-in-numbers"],[id="valiko"])::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax);
+}
+@container (min-width: 52rem) {
+  .hero { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); gap: clamp(1.5rem,3cqi,2.75rem); padding-inline: clamp(.5rem,2cqi,1.5rem); }
+  .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-home-path-shortcuts] { gap: .25rem; }
+  .lab[data-home-presentation="rodo"] [data-home-path-shortcuts] > :is(a,button) { font-size: .72rem; padding: .25rem .35rem; white-space: nowrap; min-height: 44px; }
+  .lab[data-home-presentation="rodo"] [data-lab-path-grid] > div { padding: .8rem; gap: .4rem; }
+}
+@container (max-width: 51.99rem) {
+  .heroCopy { display: contents; }
+  .hero { grid-template-columns: minmax(0,1fr); align-items: start; gap: .8rem; }
+  .kicker { grid-row: 1; }
+  .headline { grid-row: 2; max-width: none; }
+  .heroVisual { grid-row: 3; aspect-ratio: 16/9; max-height: 310px; }
+  .heroVisual .diagram { display: none; }
+  .mobilePhotoTag { position: absolute; left: 8px; right: 8px; bottom: 8px; display: block; padding: .35rem .6rem; background: var(--rodo-iron); color: var(--rodo-lime); font: 650 .65rem/1.4 var(--rodo-mono); }
+  .lead { grid-row: 4; }
+  .searchFrame { grid-row: 5; }
+  .example { grid-row: 6; }
+}
+
+.lab [data-home-block="rodo-group"] { border-top: 1px solid var(--line); padding-top: 1rem; }

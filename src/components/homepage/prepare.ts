@@ -21,7 +21,7 @@ export async function prepareHome({ doc: input, offerOpen, previewScreen, previe
   const doc = normalizeHome(input);
   const active = doc.layouts[doc.preset];
   const [index, nav, media, sales, store, badges] = await Promise.all([getIndex(), getNavigation(), getAvailableMedia(),
-    active.includes("popular") ? getTopSellers() : [], getStoreProfile(), previewScreen ? badgeView(doc, previewAt) : badgeView()]);
+    (active.includes("popular") || doc.rodoGroups.some(group => group.source === "sales")) ? getTopSellers() : [], getStoreProfile(), previewScreen ? badgeView(doc, previewAt) : badgeView()]);
   return { ...buildHomePresentation(doc, offerOpen, { index, nav, media, sales, store, badges, review: getStore().showReview }), previewScreen };
 }
 

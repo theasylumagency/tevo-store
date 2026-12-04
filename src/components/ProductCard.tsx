@@ -26,6 +26,7 @@ export function ProductCard({ p, brand, available, review, badge }: {
       <ProductImage item={img} alt={p.name} available={!!img && available.has(img.file)}
                     sizes="(min-width:1280px) 290px, (min-width:1024px) 25vw, (min-width:720px) 32vw, (min-width:384px) 46vw, 92vw" className={css.photo} />
       <div className={css.cardBody}>
+        <div className={css.cardIdentity} data-card-zone="identity">
         <span className={css.identity}>
           {brand && <span className={css.brand}>{brand}</span>}
           {p.model && <span className={css.model}><span className="sr-only">მოდელი: </span>{p.model}</span>}
@@ -33,9 +34,13 @@ export function ProductCard({ p, brand, available, review, badge }: {
         {badge && <ProductBadge data={badge}/>}
         <span className={css.name}>{p.name}</span>
         {p.subtitle && <span className={css.subtitle}>{p.subtitle}</span>}
+        </div>
+        <div className={css.specSlot} data-card-zone="specs">
         {details.length > 0 && <dl className={css.specs}>{details.map(s => <div key={s.key}>
           <dt>{s.label}:</dt><dd>{formatSpec(s)}</dd>
         </div>)}</dl>}
+        </div>
+        <div className={css.cardCommerce} data-card-zone="commerce">
         <div className={css.cardFoot}><Price price={p.price} />
           <span className={css.availability} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</span>
         </div>
@@ -44,6 +49,7 @@ export function ProductCard({ p, brand, available, review, badge }: {
             {p.data_quality.score}/100 · {p.data_quality.issues.length}
           </span>
         )}
+        </div>
       </div>
       </Link>
       <ProductChoiceActions productId={p.id} productName={p.name} compact />

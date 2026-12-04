@@ -68,16 +68,19 @@ export function HomeDecisions({ model }: Props) {
 }
 
 /** The existing editorial block order, conditions and actions remain shared until a real experiment requires a new composition. */
-export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = model.primaryOffer }: Props & { afterPrimaryOffer: ReactNode; offerIsPageHeading?: boolean }) {
-  const { doc, offer, picks, seasonal, popular, sections, available, review, categories, badges,
-    brands, primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
+export function HomeProductCards({ products, model }: { products: Product[]; model: HomePresentationModel }) {
+  const { available, badges, brands, review } = model;
   const rodo = getStorefrontPresentation() === "rodo";
-  function productCards(products: Product[]) {
-    return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4} data-home-products="" tabIndex={rodo ? 0 : undefined} aria-label={rodo ? "პროდუქტების სია" : undefined}>
-      {products.map(p => <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} available={available}
-        brand={p.brand ? brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
-    </ul></div>;
-  }
+  return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4} data-home-products="" tabIndex={rodo ? 0 : undefined} aria-label={rodo ? "პროდუქტების სია" : undefined}>
+    {products.map(p => <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} available={available}
+      brand={p.brand ? brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
+  </ul></div>;
+}
+export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = model.primaryOffer }: Props & { afterPrimaryOffer: ReactNode; offerIsPageHeading?: boolean }) {
+  const { doc, offer, picks, seasonal, popular, sections, available, categories, badges,
+    primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
+  const rodo = getStorefrontPresentation() === "rodo";
+
   return <>{sections.map(({ key, fallback }) => {
       if (key === "catalog") return <section key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
@@ -127,7 +130,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
         </div>
           {collection?.text && <p className={css.sectionCopy}>{collection.text}</p>}
           {key === "popular" && <p className={css.sectionCopy}>ბოლო 30 დღის დადასტურებული, გადახდილი შეკვეთების მიხედვით.</p>}
-          {productCards(products)}</section>;
+          {<HomeProductCards products={rodo ? products.slice(0,4) : products} model={model}/>}</section>;
       }
       if (key === "advice") {
         const href = adviceHref;

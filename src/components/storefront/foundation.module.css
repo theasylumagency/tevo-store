@@ -9,7 +9,7 @@
   border: 1px solid transparent; border-radius: var(--rodo-button-radius, var(--store-radius)); font-size: 1rem;
   font-weight: 600; line-height: 1.5; text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
-.primaryAction { background: var(--accent); color: var(--accent-ink); }
+.primaryAction { background: var(--rodo-action, var(--accent)); color: var(--rodo-action-ink, var(--accent-ink)); }
 .primaryAction:hover { filter: brightness(.94); }
 .secondaryAction { border-color: var(--line); background: var(--surface); color: var(--ink); }
 .secondaryAction:hover { border-color: var(--accent); color: var(--accent); }

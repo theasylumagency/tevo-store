@@ -27,6 +27,7 @@ export async function testValiko(page, base) {
       return {
         image: img.currentSrc, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         shelfScroll: shelf.scrollWidth - shelf.clientWidth, aspect: img.clientWidth / img.clientHeight,
+        cover: (() => { const p = shelf.querySelector("button img"); return p.clientWidth / p.clientHeight; })(),
         afterPaths: !!previous?.querySelector('[data-testid="decision-entry"]'),
         beforeIron: el.nextElementSibling?.getAttribute("data-testid") === "iron-in-numbers",
         afterIron: !!(el.parentElement?.querySelector("[data-testid=iron-in-numbers]")?.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -39,6 +40,7 @@ export async function testValiko(page, base) {
     assert.ok(geometry.image.endsWith(mobile ? "office-mobile.webp" : "office-desktop.webp"));
     assert.ok(Math.abs(geometry.aspect - (mobile ? 1 : 1672 / 941)) < .025);
     assert.equal(geometry.shelfScroll > 1, mobile);
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") assert.ok(Math.abs(geometry.cover - 4/3) < .04, "only the RODO poster has a 4:3 ratio");
     assert.equal(await cards.count(), 3);
     assert.equal(await video.count(), 0);
     assert.ok(!seen.some(url => /\.(webm|mp4)$/.test(url)), "no media bodies before play");

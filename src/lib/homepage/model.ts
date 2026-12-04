@@ -36,6 +36,15 @@ export interface HomeCollection {
   title: string; text: string; mode: "type" | "manual"; type: string; ids: string[];
   limit: 4 | 8; sort: keyof typeof collectionSortNames; onlyInStock: boolean;
 }
+export type RodoGroupSource = "type" | "category" | "manual" | "offers" | "sales";
+export interface RodoGroup {
+  id: string; title: string; text: string; source: RodoGroupSource;
+  value: string; ids: string[]; sort: keyof typeof collectionSortNames; onlyInStock: boolean;
+}
+export const MAX_RODO_GROUPS = 6;
+export function newRodoGroup(id: string, value = "MOTOBLOCK"): RodoGroup {
+  return { id, title: "", text: "", source: "type", value, ids: [], sort: "recommended", onlyInStock: false };
+}
 export interface HomePhoto {
   photo: string; mobilePhoto: string; focalX: number; focalY: number;
 }
@@ -57,6 +66,10 @@ export const valikoDefaults: ValikoEditorial = {
 
 export interface HomeDocument {
   valiko: ValikoEditorial;
+  /** Empty only for pre-v3 documents: inherit the former picks configuration. */
+  rodoGroups: RodoGroup[];
+  rodoHero: HomePhoto;
+  rodoFilmCovers: Record<ValikoFilm,string>;
   preset: Preset;
   layouts: Record<Preset, Block[]>;
   intro: HomePhoto & { title: string; text: string; target: HomeTarget };
@@ -76,6 +89,9 @@ export interface HomeDocument {
 export function initialHome(): HomeDocument {
   return {
     valiko: { ...valikoDefaults, filmTitles: { ...valikoDefaults.filmTitles } },
+    rodoGroups: [],
+    rodoHero: { photo: "", mobilePhoto: "", focalX: 50, focalY: 50 },
+    rodoFilmCovers: { valiko: "", goga: "", nino: "" },
     preset: "catalog",
     layouts: { catalog: ["catalog", "picks"], offer: ["offer", "catalog", "picks"], guide: ["guide", "catalog", "picks"] },
     intro: { title: t("home.title"), text: t("home.lead"), photo: "", mobilePhoto: "", focalX: 50, focalY: 50,
@@ -105,6 +121,9 @@ export function normalizeHome(input: unknown): HomeDocument {
   return {
     ...base, ...source,
     valiko: { ...base.valiko, ...source.valiko, filmTitles: { ...base.valiko.filmTitles, ...source.valiko?.filmTitles } },
+    rodoGroups: Array.isArray(source.rodoGroups) ? source.rodoGroups.slice(0, MAX_RODO_GROUPS) : [],
+    rodoHero: { ...base.rodoHero, ...source.rodoHero },
+    rodoFilmCovers: { ...base.rodoFilmCovers, ...source.rodoFilmCovers },
     layouts: { ...base.layouts, ...source.layouts },
     intro: { ...base.intro, ...source.intro, target: { ...base.intro.target, ...source.intro?.target } },
     offer: { ...base.offer, ...source.offer },

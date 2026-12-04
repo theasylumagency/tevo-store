@@ -49,3 +49,48 @@
 [data-storefront-shell="rodo"] .availability[data-status="in_stock"] { color: var(--rodo-stock); font-weight: 600; }
 [data-storefront-shell="rodo"] .availability[data-status="out_of_stock"] { color: var(--ink-2); }
 [data-storefront-shell="rodo"] .name { font-weight: 700; }
+
+/* Shared markup, RODO-only layout. Rows are sized by their tallest real content,
+   not fixed heights. Empty spec slots contribute no height when the row has none. */
+.cardIdentity, .specSlot, .cardCommerce { display: contents; }
+@supports (grid-template-rows: subgrid) {
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .grid {
+    grid-auto-flow: row; row-gap: 0;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .grid > li {
+    display: grid; grid-row: span 5; grid-template-rows: subgrid; min-width: 0; margin-block-end: 1rem;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .grid > li > .card {
+    display: grid; grid-row: span 5; grid-template-rows: subgrid; align-items: stretch;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardLink {
+    display: grid; grid-row: span 4; grid-template-rows: subgrid;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardBody {
+    display: grid; grid-row: span 3; grid-template-rows: subgrid; padding-block: 0; gap: 0;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardIdentity,
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardCommerce {
+    display: grid; align-content: start; gap: .5rem; min-width: 0; padding-block: .85rem;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .specSlot {
+    display: block; min-width: 0;
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .specSlot .specs {
+    margin: 0; padding-block: .3rem; border-block: 1px solid var(--line);
+  }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .specSlot .specs > div:last-child { border-bottom: 0; }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardFoot { margin-top: 0; padding-top: 0; }
+  :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardCommerce .review { justify-self: start; }
+  @container product-grid (max-width: 37.99rem) {
+    [data-home-presentation="rodo"] .grid[data-home-products] {
+      grid-template-rows: repeat(5,auto); grid-auto-flow: column; row-gap: 0;
+    }
+    [data-home-presentation="rodo"] .grid[data-home-products] > li { margin-block-end: 0; }
+  }
+}
+
+/* RODO's four-product shelves remain one horizontal shelf on compact screens. */
+@container product-grid (min-width: 62rem) {
+  [data-home-presentation="rodo"] .grid[data-home-products] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
