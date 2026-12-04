@@ -261,7 +261,12 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
   await assertShell(customer, "home");
-  if (process.env.STOREFRONT_PRESENTATION === "rodo") await assertRodoV3(customer,home);
+  if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+    await assertRodoV3(customer,home);
+    const heroPhoto = home.getByTestId("rodo-hero-visual").locator("img");
+    assert.equal(await heroPhoto.getAttribute("src"), "/rodo/v3/hero-image.webp", "approved RODO hero is the default");
+    await heroPhoto.evaluate(img => img.decode());
+  }
   const initialIron = lab ? await ironIds(home) : [];
   if (lab) {
     const filmPage = await browser.newPage();

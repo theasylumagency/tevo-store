@@ -42,6 +42,16 @@ export async function testValiko(page, base) {
     assert.equal(geometry.shelfScroll > 1, mobile);
     if (process.env.STOREFRONT_PRESENTATION === "rodo") assert.ok(Math.abs(geometry.cover - 4/3) < .04, "only the RODO poster has a 4:3 ratio");
     assert.equal(await cards.count(), 3);
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+      assert.deepEqual(await cards.locator("img").evaluateAll(images => images.map(img => new URL(img.src).pathname)), [
+        "/rodo/v3/valiko-cover.webp", "/rodo/v3/goga-cover.webp", "/rodo/v3/nino-cover.webp",
+      ], "RODO uses the three approved covers in film order");
+      assert.deepEqual(await cards.evaluateAll(buttons => buttons.map(b => b.getAttribute("aria-label"))), [
+        "რომელი მოტობლოკი გჭირდება სინამდვილეში? — ვიდეოს ნახვა",
+        "რას გეტყვის ფერმერი, სანამ ტექნიკას იყიდი — ვიდეოს ნახვა",
+        "ყველა ნაკვეთს ერთი პასუხი არ აქვს — ვიდეოს ნახვა",
+      ]);
+    }
     assert.equal(await video.count(), 0);
     assert.ok(!seen.some(url => /\.(webm|mp4)$/.test(url)), "no media bodies before play");
     assert.ok(!seen.some(url => url.endsWith(mobile ? "office-desktop.webp" : "office-mobile.webp")), "loads just one crop");
