@@ -59,6 +59,7 @@
 .baselineNote { color: var(--ink-2); font-size: .875rem; line-height: 1.65; margin-bottom: .5rem; }
 .baseline { display: inline-block; justify-self: start; padding: .2rem .45rem; background: var(--accent-soft); color: var(--ink); border-radius: 4px; font-size: .75rem; }
 .delta { display: inline-block; margin-inline-start: .4rem; padding: .15rem .35rem; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: var(--surface); font-family: var(--rodo-mono, monospace); font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page[data-relative-differences] .tableRegion { position: relative; }
 .page[data-relative-differences] .table thead th { background: var(--rodo-paper-dim); }
 .page[data-relative-differences] .table .rowHeading { background: var(--rodo-paper); }
 .page[data-relative-differences] .different td { background: var(--rodo-paper-raised); font-weight: 600; }
