@@ -1,3 +1,5 @@
+import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
+import { machineTypes } from "@/lib/decisions/mega-panel";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { ProductBadge } from "./badges/ProductBadge";
 import { badgeView } from "@/lib/badges/public";
@@ -70,6 +72,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>
           {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
           <Title className={ui.pageTitle}>{p.name}</Title>
+          {!preview && p.brand && p.model?.trim() && machineTypes().has(p.product_type) && <EquipmentPartsButton id={p.id}/>}
           {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
           {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
         </header>

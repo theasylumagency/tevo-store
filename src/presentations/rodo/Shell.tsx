@@ -18,7 +18,7 @@ export function RodoHeaderFrame({ review, children }: { review?: ReactNode; chil
 }
 
 export function RodoFooter({ links, contact, payments, storeName }: { links: ReactNode; contact: ReactNode; payments: ReactNode; storeName: string }) {
-  return <footer data-storefront-footer="rodo" className={`${theme.iron} ${css.footer}`}>
+  return <footer data-storefront-footer="rodo" className={`${theme.theme} ${theme.dark} ${css.footer}`}>
     <div className={css.footerInner}>
       <div className={css.footerStatement}>
         <p className={css.index}>HUMAN / AUTHORITY</p>

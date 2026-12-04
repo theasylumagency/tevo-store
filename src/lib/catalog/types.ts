@@ -75,6 +75,7 @@ export interface Product {
   canonical_active?: boolean;
   catalog_origin?: "canonical";
   description: string;
+  reviewed_fitment?: {kind: "model" | "part"; engine: string | null; tire: string | null; axle: string | null};
   compatibility: Compatibility | null;
   relations: Relation[];
   media: MediaItem[];
