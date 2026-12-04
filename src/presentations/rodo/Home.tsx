@@ -78,11 +78,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
   const priority = model.primaryOffer ? model.sections.filter(section => section.key === "offer") : [];
   const remaining = model.sections.filter(section => !priority.includes(section));
   const collections = remaining.filter(({ key }) => key === "picks" || key === "seasonal" || key === "popular");
-  const used = new Set(model.rodoGroups.flatMap(group => group.products.map(p => p.id)));
-  const seasonal = model.seasonal.filter(p => !used.has(p.id)).slice(0,4);
-  seasonal.forEach(p => used.add(p.id));
-  const popular = model.popular.filter(p => !used.has(p.id)).slice(0,4);
-  const extraCollections = collections.filter(({key}) => (key === "seasonal" && seasonal.length > 0) || (key === "popular" && popular.length > 0));
+  const extraCollections = collections.filter(({ key }) => key !== "picks");
   const closing = remaining.filter(({ key }) => key === "catalog" || key === "service");
   const editorial = remaining.filter(section => !collections.includes(section) && !closing.includes(section));
   const orderedClosing = [...closing.filter(({ key }) => key === "service"), ...closing.filter(({ key }) => key === "catalog")];
@@ -126,7 +122,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
         {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
       </section>)}
-      <HomeSections model={{ ...model, seasonal, popular, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron} covers={Object.fromEntries(Object.entries(doc.rodoFilmCovers).filter(([,file]) => available.has(file)).map(([id,file]) => [id,"/media/"+file]))}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
