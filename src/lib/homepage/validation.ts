@@ -40,6 +40,8 @@ const schema = z.object({
   valiko: z.object({
     title, description: text, shelfTitle: title, filmTitles: z.object({ valiko: title, goga: title, nino: title }),
   }).default(defaults.valiko),
+  rodoHero: z.object(media).default(defaults.rodoHero),
+  rodoFilmCovers: z.object({ valiko: photo, goga: photo, nino: photo }).default(defaults.rodoFilmCovers),
   picks: collection,
   iron: z.object({ mode: z.enum(["auto", "manual", "hidden"]),
     ids: z.array(sku).max(4).refine(a => new Set(a).size === a.length),

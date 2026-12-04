@@ -56,6 +56,8 @@
   --rodo-muted-on-iron: #B5AEA0;
   --rodo-orange: #E44D26;
   --rodo-orange-action: #C33D14;
+  --rodo-action: var(--rodo-orange-action);
+  --rodo-action-ink: #fff;
   --rodo-lime: #C8E224;
   --rodo-success: #2E7D32;
   --rodo-warning: #9A5B00;
@@ -78,7 +80,7 @@
   --lab-graphite: var(--rodo-iron-elevated);
   --lab-concrete: var(--rodo-paper);
   --lab-paper: var(--rodo-paper-raised);
-  --lab-orange: var(--rodo-orange);
+  --lab-orange: #ff7830;
   --lab-orange-ink: var(--rodo-orange-action);
   --lab-mutation: var(--rodo-lime);
   --bg: var(--rodo-paper);
@@ -107,8 +109,8 @@
   --ink: var(--rodo-paper);
   --ink-2: var(--rodo-muted-on-iron);
   --line: var(--rodo-iron-border);
-  --accent: #FF7852;
-  --accent-ink: #3C0800;
+  --accent: #ff7830;
+  --accent-ink: #1a1917;
   --accent-soft: #3D302A;
   --warn: #FFD792;
   --warn-soft: #45341D;
@@ -117,3 +119,8 @@
 @media (prefers-reduced-motion: reduce) {
   .field { --rodo-motion: 0ms; }
 }
+
+/* On dark backgrounds, readable links/focus retain Signal Orange. Filled actions
+   use the same rust orange and white text on both palettes. */
+.field :is(button,a):global(.bg-accent) { background-color: var(--rodo-action); color: var(--rodo-action-ink); }
+.field :is(button,a):global(.bg-accent):hover:not(:disabled) { background-color: #A83210; color: var(--rodo-action-ink); }

@@ -100,7 +100,7 @@ export function TargetFields({ value, types, categories, products, photos, onCha
   </div>;
 }
 
-function PhotoField({ label, value, photos, onChange, uploading, onUpload }: {
+export function PhotoField({ label, value, photos, onChange, uploading, onUpload }: {
   label: string; value: string; photos: Option[]; onChange: (file: string) => void;
   uploading: boolean; onUpload: PhotoUpload;
 }) {
@@ -118,12 +118,13 @@ function PhotoField({ label, value, photos, onChange, uploading, onUpload }: {
   </fieldset>;
 }
 
-export function PhotoSettings({ value, photos, onChange, uploading, onUpload }: {
+export function PhotoSettings({ value, photos, onChange, uploading, onUpload, label = "ფოტო მედიათეკიდან" }: {
   value: { photo: string; mobilePhoto: string; focalX: number; focalY: number };
+  label?: string;
   photos: Option[]; onChange: (next: Partial<typeof value>) => void; uploading: boolean; onUpload: PhotoUpload;
 }) {
   return <div className="space-y-3">
-    <PhotoField label="ფოტო მედიათეკიდან" value={value.photo} photos={photos} uploading={uploading} onUpload={onUpload} onChange={photo => onChange({ photo })}/>
+    <PhotoField label={label} value={value.photo} photos={photos} uploading={uploading} onUpload={onUpload} onChange={photo => onChange({ photo })}/>
     {value.photo && photos.some(p => p.value === value.photo) && <div className="relative aspect-[16/10] max-w-sm overflow-hidden rounded-card border border-line bg-white">
       <Image fill sizes="360px" src={"/media/" + value.photo} alt="არჩეული ფოტო" className="object-contain"
         style={{ objectPosition: `${value.focalX}% ${value.focalY}%` }}/></div>}

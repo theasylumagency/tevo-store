@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getImageProps } from "next/image";
 import { initialHome } from "@/lib/homepage/model";
 import type { HomePresentationModel } from "@/components/homepage/prepare";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
@@ -38,6 +39,30 @@ function LeverDiagram() {
   </div>;
 }
 
+/** Local, replaceable art direction. A published farm-film still is a temporary
+ * fallback until the Stitch photograph is uploaded through the homepage editor. */
+function HeroVisual({ model }: { model: HomePresentationModel }) {
+  const { rodoHero } = model.doc;
+  const fallback = "/valiko/v1/valiko-poster.webp";
+  const local = (file: string) => file && model.available.has(file) ? "/media/" + file : "";
+  const desktop = local(rodoHero.photo) || local(rodoHero.mobilePhoto) || fallback;
+  const mobile = local(rodoHero.mobilePhoto) || desktop;
+  const src = model.previewScreen === "mobile" ? mobile : desktop;
+  const sizes = "(max-width: 650px) 94vw, (max-width: 1280px) 45vw, 560px";
+  const props = getImageProps({ src, alt: "", width: 1200, height: 900, sizes, unoptimized: src === fallback }).props;
+  const mobileProps = getImageProps({ src: mobile, alt: "", width: 800, height: 450, sizes, unoptimized: mobile === fallback }).props;
+  return <div className={css.heroVisual} data-testid="rodo-hero-visual">
+    <picture>
+      {!model.previewScreen && mobile !== desktop && <source media="(max-width: 650px)" srcSet={mobileProps.srcSet || mobile} sizes={sizes}/>}
+      {/* getImageProps allows browser-native art direction without fetching both crops. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img {...props} alt="" fetchPriority="high" className={css.heroPhoto} style={{ objectPosition: `${rodoHero.focalX}% ${rodoHero.focalY}%` }}/>
+    </picture>
+    <LeverDiagram/>
+    <span className={css.mobilePhotoTag} aria-hidden="true">MORE POWER. STILL YOUR HANDS.</span>
+  </div>;
+}
+
 /** Dialogue first; work tools and exploration remain optional. */
 export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresentationModel; searchIndex: CatalogSearchIndex; ironCards: IronCardModel[] }) {
   const { doc, available, introPhoto, previewScreen, entryBrands, entryTasks, contact, hasIntroAction, introTarget } = model;
@@ -59,7 +84,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
 
   return <div className={`${shared.home} ${theme.field} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="rodo" data-home-renderer="rodo">
     <div className={`${shared.stack} ${css.stack}`}>
-      <div className={`${css.opening} ${theme.theme} ${theme.dark}`}>
+      <div className={`${css.opening} ${theme.iron}`}>
         <div className={css.stripeFrame}><div className={css.stripes} aria-hidden="true"/></div>
         <header className={css.hero} data-testid="lab-hero">
           <div className={css.heroCopy}>
@@ -71,7 +96,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
             </div>
             <p className={css.example}>მაგალითად: „მოტობლოკი მჭირდება, მგონი ჰიროკო ჰქვია.“</p>
           </div>
-          <LeverDiagram/>
+          <HeroVisual model={model}/>
         </header>
         <div className={css.signal}>
           <nav className={css.trustLinks} aria-label="შეძენის პირობები">
@@ -88,7 +113,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       </div>
       <IronInNumbers cards={ironCards}/>
       <HomeSections model={{ ...model, sections: collections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
-      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron}/>
+      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron} covers={Object.fromEntries(Object.entries(doc.rodoFilmCovers).filter(([,file]) => available.has(file)).map(([id,file]) => [id,"/media/"+file]))}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
           <h2 id="lab-editorial-title" data-testid="lab-editorial-title" className={foundation.sectionTitle}>{editorialTitle || defaults.title}</h2>

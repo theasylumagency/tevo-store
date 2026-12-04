@@ -42,16 +42,16 @@ function FilmPlayer({ film, title, onClose }: { film: ValikoFilm; title: string;
   </OverlayDialog>;
 }
 
-export function ValikoVideos({ content }: { content: ValikoEditorial }) {
+export function ValikoVideos({ content, covers }: { content: ValikoEditorial; covers?: Partial<Record<ValikoFilm,string>> }) {
   const [active, setActive] = useState<ValikoFilm | null>(null);
   const title = (film: ValikoFilm) => content.filmTitles[film] || valikoDefaults.filmTitles[film];
-  return <div className={css.films}>
+  return <div className={css.films} data-valiko-cover-ratio={covers ? "4:3" : undefined}>
     <h3>{content.shelfTitle || valikoDefaults.shelfTitle}</h3>
     <ul className={css.shelf}>{valikoFilms.map(film => <li key={film}>
       <button type="button" className={css.card} aria-label={title(film) + " — ვიდეოს ნახვა"} aria-haspopup="dialog"
         onClick={event => { event.currentTarget.focus({ preventScroll: true }); setActive(film); }}>
         <span className={css.poster}>
-          <Image src={media + "/" + film + "-poster.webp"} width={540} height={960} alt="" unoptimized/>
+          <Image src={covers?.[film] || media + "/" + film + "-poster.webp"} width={540} height={960} alt="" unoptimized/>
           <span className={css.play} aria-hidden="true">▶</span>
         </span>
         <span className={css.caption}>{title(film)}</span>

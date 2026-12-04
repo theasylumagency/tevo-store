@@ -93,6 +93,7 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
       code: "missing_photo", block: key as "intro" | "offer", message: "არჩეული ფოტო ხელმისაწვდომი არ არის. გადაამოწმე მედიათეკა.",
     });
   }
+  if (options.media && [doc.rodoHero.photo, doc.rodoHero.mobilePhoto, ...Object.values(doc.rodoFilmCovers)].some(file => file && !options.media!.includes(file))) warnings.push({ code: "missing_rodo_photo", message: "RODO-ს ჰეროს ან ვიდეოს არჩეული ყდა აღარ არის ხელმისაწვდომი; გამოჩნდება ნაგულისხმევი ვიზუალი." });
   const copyBlocks: Array<[HomeIssue["block"], string]> = [["intro", doc.intro.title + " " + doc.intro.text]];
   if (active.includes("offer")) copyBlocks.push(["offer", doc.offer.title + " " + doc.offer.text]);
   for (const [block, copy] of copyBlocks) if (/\d[\d\s.,]*\s*(?:%|₾|ლარი)/.test(copy)) warnings.push({
@@ -109,7 +110,7 @@ export function summarizeHomeChanges(beforeInput: HomeDocument, afterInput: Home
   const fields: Array<[keyof HomeDocument, string]> = [
     ["intro", "შეიცვალა შესავალი"], ["catalogTitle", "შეიცვალა კატეგორიების სათაური"],
     ["categoryIds", "შეიცვალა გამორჩეული კატეგორიები"], ["offer", "შეიცვალა მთავარი შეთავაზება"],
-    ["valiko", "შეიცვალა ვალიკოს სექცია"],
+    ["valiko", "შეიცვალა ვალიკოს სექცია"], ["rodoHero", "შეიცვალა RODO-ს ჰეროს ფოტო"], ["rodoFilmCovers", "შეიცვალა ვიდეოების ყდები"],
     ["picks", "შეიცვალა ჩვენი შერჩევა"], ["iron", "შეიცვალა რკინა ციფრებში"], ["seasonal", "შეიცვალა სეზონური შერჩევა"],
     ["guide", "შეიცვალა არჩევაში დახმარება"], ["advice", "შეიცვალა რჩევა"],
     ["service", "შეიცვალა მომსახურების ბლოკი"], ["popularTitle", "შეიცვალა გაყიდვადი პროდუქტების სათაური"],

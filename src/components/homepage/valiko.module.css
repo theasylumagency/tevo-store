@@ -52,3 +52,8 @@
 @container (min-width: 44rem) {
   .feature { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 }
+
+/* The cover only is cropped; the original player and 9:16 video stay untouched. */
+.films[data-valiko-cover-ratio="4:3"] .poster { aspect-ratio: 4/3; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; }
+.films[data-valiko-cover-ratio="4:3"] .poster img { width: 100%; height: 100%; aspect-ratio: 4/3; object-fit: cover; object-position: center; }
+.films[data-valiko-cover-ratio="4:3"] .card:hover .play, .films[data-valiko-cover-ratio="4:3"] .card:focus-visible .play { background: var(--rodo-action); color: var(--rodo-action-ink); }

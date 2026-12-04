@@ -1,12 +1,13 @@
 import type { HomeScreen } from "./prepare";
-import { valikoDefaults, type ValikoEditorial } from "@/lib/homepage/model";
+import { valikoDefaults, type ValikoEditorial, type ValikoFilm } from "@/lib/homepage/model";
 import { ValikoVideos } from "./ValikoVideos";
 import css from "./valiko.module.css";
 
-export function ValikoSection({ content, previewScreen, className }: {
+export function ValikoSection({ content, previewScreen, className, covers }: {
   content: ValikoEditorial;
   previewScreen?: HomeScreen;
   className?: string;
+  covers?: Partial<Record<ValikoFilm,string>>;
 }) {
   const mobile = previewScreen === "mobile";
   return <section id="valiko" aria-labelledby="valiko-title" className={`${css.section} ${className ?? ""}`}>
@@ -24,6 +25,6 @@ export function ValikoSection({ content, previewScreen, className }: {
         {content.description && <p className={css.lead}>{content.description}</p>}
       </div>
     </div>
-    <ValikoVideos content={content}/>
+    <ValikoVideos content={content} covers={covers}/>
   </section>;
 }

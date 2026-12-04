@@ -10,6 +10,7 @@ import type { PanelView } from "@/lib/decisions/mega-panel";
 import ui from "@/components/storefront/foundation.module.css";
 import css from "./mega-panel.module.css";
 
+const rodoTaskLabels: Record<string,string> = { soil: "ნიადაგი", grass: "თიბვა", water: "წყალი", spray: "შეწამვლა", power: "ენერგია" };
 export function DecisionEntry({ tasks, brands, contact, appearance = "standard" }: {
   contact: ContactPresentation;
   appearance?: "standard" | "lab" | "rodo";
@@ -34,7 +35,7 @@ export function DecisionEntry({ tasks, brands, contact, appearance = "standard" 
       </div>}
       <div className={css.homeCard}>
         <span className={css.homeIcon}><CategoryIcon category="AGRI_MACHINERY" size={22}/></span><h3>სამუშაო მაქვს</h3><p>ტექნიკა და შესაძლო დანადგარები შენი საქმისთვის.</p>
-        <div className={css.homeChips} data-home-path-shortcuts="">{tasks.map(t=>panel?<button type="button" key={t.id} className={css.chip} onClick={e=>{e.currentTarget.focus();launch("work",t.id);}}>{t.title}</button>:<Link key={t.id} href={"/choose/"+t.id} className={css.chip}>{t.title}</Link>)}</div>
+        <div className={css.homeChips} data-home-path-shortcuts="">{tasks.map(t=>panel?<button type="button" key={t.id} className={css.chip} aria-label={t.title} title={t.title} onClick={e=>{e.currentTarget.focus();launch("work",t.id);}}>{rodo ? rodoTaskLabels[t.id] ?? t.title : t.title}</button>:<Link key={t.id} href={"/choose/"+t.id} className={css.chip} aria-label={t.title} title={t.title}>{rodo ? rodoTaskLabels[t.id] ?? t.title : t.title}</Link>)}</div>
         {panel?<button type="button" className={css.homeAction} data-home-path-action="" data-testid="home-work" onClick={e=>{e.currentTarget.focus();launch("work");}}>ყველა სამუშაო<ChevronIcon size={16}/></button>:<Link href="/choose" className={css.homeAction} data-home-path-action="">ყველა სამუშაო<ChevronIcon size={16}/></Link>}
       </div>
       <div className={css.homeCard}>

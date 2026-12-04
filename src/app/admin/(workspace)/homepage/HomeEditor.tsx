@@ -15,7 +15,7 @@ import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/
 import { selectCollection } from "@/lib/homepage/selection";
 import { ironEligible, selectIronProducts, type IronSelection } from "@/lib/homepage/iron";
 import { button, field, primary } from "../catalog/styles";
-import { Choice, PhotoSettings, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
+import { Choice, PhotoSettings, PhotoField, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
 import { clearHomeRecovery, readHomeRecovery, writeHomeRecovery, type HomeRecovery } from "./draft-recovery";
 
 type Props = {
@@ -497,6 +497,12 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         </>}
       </section>
     </div>
+    {presentation === "rodo" && <section className={panel} data-testid="rodo-hero-settings">
+      <h2 className="font-semibold">RODO — ჰეროს ფოტო</h2>
+      <p className="text-sm text-ink-2">აირჩიე სამუშაო გარემოს ფოტო. მობილურისთვის შეგიძლია ცალკე კადრი გამოიყენო. სარედაქციო ფოტოსგან დამოუკიდებლად ინახება.</p>
+      <PhotoSettings label="ჰეროს ფოტო" value={doc.rodoHero} photos={photos} uploading={uploading} onUpload={uploadPhoto}
+        onChange={value => edit(prev => ({ ...prev, rodoHero: { ...prev.rodoHero, ...value } }))}/>
+    </section>}
     {lab && <section className={panel} aria-labelledby="valiko-settings-heading">
       <h2 id="valiko-settings-heading" className="font-semibold">ვალიკოს სექცია</h2>
       <TextField label="ვალიკოს სექციის სათაური" value={doc.valiko.title} onChange={title => patch("valiko", { title })}/>
@@ -504,6 +510,8 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
       <TextField label="ვიდეოების სექციის სათაური" value={doc.valiko.shelfTitle} onChange={shelfTitle => patch("valiko", { shelfTitle })}/>
       {valikoFilms.map((id, index) => <TextField key={id} label={`ვიდეო ${index + 1} — სათაური`}
         value={doc.valiko.filmTitles[id]} onChange={title => patch("valiko", { filmTitles: { ...doc.valiko.filmTitles, [id]: title } })}/>)}
+      {presentation === "rodo" && valikoFilms.map((id,index) => <PhotoField key={id} label={`ვიდეო ${index + 1} — 4:3 ყდა`} value={doc.rodoFilmCovers[id]} photos={photos} uploading={uploading} onUpload={uploadPhoto}
+        onChange={file => edit(prev => ({ ...prev, rodoFilmCovers: { ...prev.rodoFilmCovers, [id]: file } }))}/>)}
     </section>}
     {lab && <IronFields presentation={presentation} selection={doc.iron} products={products} photos={photoSet} onChange={value => update("iron", value)}/>}
     <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">გამოქვეყნების შემოწმება</h2>

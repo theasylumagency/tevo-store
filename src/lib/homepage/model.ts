@@ -57,6 +57,8 @@ export const valikoDefaults: ValikoEditorial = {
 
 export interface HomeDocument {
   valiko: ValikoEditorial;
+  rodoHero: HomePhoto;
+  rodoFilmCovers: Record<ValikoFilm,string>;
   preset: Preset;
   layouts: Record<Preset, Block[]>;
   intro: HomePhoto & { title: string; text: string; target: HomeTarget };
@@ -76,6 +78,8 @@ export interface HomeDocument {
 export function initialHome(): HomeDocument {
   return {
     valiko: { ...valikoDefaults, filmTitles: { ...valikoDefaults.filmTitles } },
+    rodoHero: { photo: "", mobilePhoto: "", focalX: 50, focalY: 50 },
+    rodoFilmCovers: { valiko: "", goga: "", nino: "" },
     preset: "catalog",
     layouts: { catalog: ["catalog", "picks"], offer: ["offer", "catalog", "picks"], guide: ["guide", "catalog", "picks"] },
     intro: { title: t("home.title"), text: t("home.lead"), photo: "", mobilePhoto: "", focalX: 50, focalY: 50,
@@ -105,6 +109,8 @@ export function normalizeHome(input: unknown): HomeDocument {
   return {
     ...base, ...source,
     valiko: { ...base.valiko, ...source.valiko, filmTitles: { ...base.valiko.filmTitles, ...source.valiko?.filmTitles } },
+    rodoHero: { ...base.rodoHero, ...source.rodoHero },
+    rodoFilmCovers: { ...base.rodoFilmCovers, ...source.rodoFilmCovers },
     layouts: { ...base.layouts, ...source.layouts },
     intro: { ...base.intro, ...source.intro, target: { ...base.intro.target, ...source.intro?.target } },
     offer: { ...base.offer, ...source.offer },
