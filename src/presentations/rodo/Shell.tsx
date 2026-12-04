@@ -4,7 +4,7 @@ import theme from "./theme.module.css";
 import css from "./shell.module.css";
 
 export function RodoShell({ header, footer, skipLink, children }: ShellProps) {
-  return <div data-storefront-shell="rodo" className={`${theme.theme} ${css.shell}`}>
+  return <div data-storefront-shell="rodo" className={`${theme.field} ${css.shell}`}>
     {skipLink}
     {header}
     {/* Route content must be mounted once. Never duplicate interactive children in a fallback. */}
@@ -14,11 +14,11 @@ export function RodoShell({ header, footer, skipLink, children }: ShellProps) {
 }
 
 export function RodoHeaderFrame({ review, children }: { review?: ReactNode; children: ReactNode }) {
-  return <header data-storefront-header="rodo" className={`${theme.dark} ${css.header}`}>{review}{children}</header>;
+  return <header data-storefront-header="rodo" className={`${theme.theme} ${theme.dark} ${css.header}`}>{review}{children}</header>;
 }
 
 export function RodoFooter({ links, contact, payments, storeName }: { links: ReactNode; contact: ReactNode; payments: ReactNode; storeName: string }) {
-  return <footer data-storefront-footer="rodo" className={`${theme.dark} ${css.footer}`}>
+  return <footer data-storefront-footer="rodo" className={`${theme.iron} ${css.footer}`}>
     <div className={css.footerInner}>
       <div className={css.footerStatement}>
         <p className={css.index}>HUMAN / AUTHORITY</p>

@@ -7,7 +7,7 @@ import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
 import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type CSSProperties, type FocusEvent } from "react";
-import { buildComparisonRows, sameComparisonType } from "@/lib/choices/comparison";
+import { buildComparisonRows, sameComparisonType, comparisonDeltas, formatComparisonDelta } from "@/lib/choices/comparison";
 import { comparisonHref, MAX_COMPARE, type ChoiceProduct, type ChoiceResult } from "@/lib/choices/types";
 import { Price } from "@/components/Price";
 import { useChoices } from "./ChoiceProvider";
@@ -66,10 +66,11 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
   requestAnimationFrame(reveal);
 }
 
-export function CompareView({ sharedIds, initial, trimmed = false }: {
+export function CompareView({ sharedIds, initial, trimmed = false, showRelativeDifferences = false }: {
   sharedIds?: string[];
   initial?: ChoiceResult;
   trimmed?: boolean;
+  showRelativeDifferences?: boolean;
 }) {
   const choices = useChoices();
   const router = useRouter();
@@ -118,7 +119,7 @@ export function CompareView({ sharedIds, initial, trimmed = false }: {
     }
   }
 
-  return <div className={css.page} data-choice-comparison>
+  return <div className={css.page} data-choice-comparison data-relative-differences={showRelativeDifferences ? "" : undefined}>
     <header className={css.heading}>
       <h1 ref={headingRef} tabIndex={-1} className={ui.pageTitle}>პროდუქტების შედარება</h1>
       <p className={ui.lead}>შეადარე ერთი ტიპის ოთხ პროდუქტამდე. განსხვავებები მონიშნულია; შეუვსებელი მახასიათებელი ნიშნავს, რომ ინფორმაცია მითითებული არ არის.</p>
@@ -176,13 +177,15 @@ export function CompareView({ sharedIds, initial, trimmed = false }: {
                 <Link href={products[0].typeHref} className={ui.quietAction}>იმავე ტიპის პროდუქტები</Link>
               </div>}
               <div>
+                {showRelativeDifferences && products.length > 1 && <p className={css.baselineNote}>სხვაობა პროცენტებში დათვლილია პირველ სვეტთან მიმართებით. მეტი ან ნაკლები ავტომატურად უკეთესს არ ნიშნავს.</p>}
                 <p id={`${regionId}-hint`} className={css.scrollHint}>ცხრილი გადაადგილდება ჰორიზონტალურად და ვერტიკალურად; პროდუქტის სახელი და მახასიათებლის დასახელება ადგილზე რჩება. კლავიატურით: მონიშნე ცხრილი და გამოიყენე ისრები.</p>
                 <div className={css.tableRegion} role="region" aria-label="პროდუქტების მახასიათებლების შედარება" aria-describedby={`${regionId}-hint`} tabIndex={0} onFocusCapture={revealFocusedControl}>
                   <table className={css.table} style={{ "--comparison-columns": products.length } as CSSProperties}>
                     <caption className="sr-only">{products.length} პროდუქტის ფასი, ხელმისაწვდომობა და ტექნიკური მახასიათებლები</caption>
                     <colgroup><col className={css.labelColumn} />{products.map((p) => <col key={p.id} />)}</colgroup>
-                    <thead><tr><th scope="col" className={css.corner}>მახასიათებელი</th>{products.map((product) => <th scope="col" key={product.id}>
+                    <thead><tr><th scope="col" className={css.corner}>მახასიათებელი</th>{products.map((product, index) => <th scope="col" key={product.id}>
                       <div className={css.columnTitle} data-search-product={product.id}>
+                        {showRelativeDifferences && products.length > 1 && index === 0 && <span className={css.baseline}>საბაზისო მოდელი</span>}
                         <Link href={`/p/${product.slug}`}>{product.name}</Link>
                         {product.model && <span className={css.columnModel}>{product.model}</span>}
                         <button type="button" className={css.remove} aria-label={`შედარებიდან ამოღება: ${product.name}`} onClick={() => changeIds(ids.filter((id) => id !== product.id))}>ამოღება</button>
@@ -195,10 +198,13 @@ export function CompareView({ sharedIds, initial, trimmed = false }: {
                         <Link href={`/p/${product.slug}`} className={`${ui.primaryAction} ${css.openProduct}`}>პროდუქტის ნახვა</Link>
                         <ComparisonSave product={product} />
                       </div></td>)}</tr>
-                      {shownRows.map((row) => <tr key={row.key} className={row.different ? css.different : undefined} data-comparison-row={row.key}>
+                      {shownRows.map((row) => {
+                        const deltas = showRelativeDifferences ? comparisonDeltas(row, products) : [];
+                        return <tr key={row.key} className={row.different ? css.different : undefined} data-comparison-row={row.key}>
                         <th scope="row" className={css.rowHeading}>{row.label}{row.different && <span className="sr-only"> — განსხვავდება</span>}</th>
-                        {row.values.map((value, index) => <td key={products[index].id}>{value === null ? <span className={css.missing}>{row.kind === "price" ? "ფასი დასაზუსტებელია" : "არ არის მითითებული"}</span> : value}</td>)}
-                      </tr>)}
+                        {row.values.map((value, index) => <td key={products[index].id}>{value === null ? <span className={css.missing}>{row.kind === "price" ? "ფასი დასაზუსტებელია" : "არ არის მითითებული"}</span> : <>{value}{deltas[index] != null && <span className={css.delta} data-comparison-delta={deltas[index]}>{formatComparisonDelta(deltas[index]!)}</span>}</>}</td>)}
+                      </tr>;
+                      })}
                     </tbody>
                   </table>
                 </div>

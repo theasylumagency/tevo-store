@@ -6,7 +6,7 @@
 .primaryAction, .secondaryAction, .quietAction {
   display: inline-flex; min-height: var(--store-control-height); min-width: 0; max-width: 100%;
   align-items: center; justify-content: center; gap: .5rem; padding: .75rem 1.25rem;
-  border: 1px solid transparent; border-radius: var(--store-radius); font-size: 1rem;
+  border: 1px solid transparent; border-radius: var(--rodo-button-radius, var(--store-radius)); font-size: 1rem;
   font-weight: 600; line-height: 1.5; text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
 .primaryAction { background: var(--accent); color: var(--accent-ink); }

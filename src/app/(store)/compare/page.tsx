@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getStorefrontPresentation } from "@/config/presentation";
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/Header";
 import { CompareView } from "@/components/choices/CompareView";
@@ -13,7 +14,7 @@ async function ComparisonContent({ searchParams }: PageProps<"/compare">) {
   const query = parseComparisonQuery(params.ids);
   const initial = query.shared ? await getChoiceProducts(query.ids) : undefined;
   return <CompareView key={query.shared ? "shared" : "local"}
-    sharedIds={query.shared ? query.ids : undefined} initial={initial} trimmed={query.trimmed} />;
+    sharedIds={query.shared ? query.ids : undefined} initial={initial} trimmed={query.trimmed} showRelativeDifferences={getStorefrontPresentation() === "rodo"} />;
 }
 
 export default function ComparePage(props: PageProps<"/compare">) {

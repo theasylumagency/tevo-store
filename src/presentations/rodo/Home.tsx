@@ -57,9 +57,9 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
   const editorial = remaining.filter(section => !collections.includes(section) && !closing.includes(section));
   const orderedClosing = [...closing.filter(({ key }) => key === "service"), ...closing.filter(({ key }) => key === "catalog")];
 
-  return <div className={`${shared.home} ${theme.theme} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="rodo" data-home-renderer="rodo">
+  return <div className={`${shared.home} ${theme.field} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="rodo" data-home-renderer="rodo">
     <div className={`${shared.stack} ${css.stack}`}>
-      <div className={`${css.opening} ${theme.dark}`}>
+      <div className={`${css.opening} ${theme.theme} ${theme.dark}`}>
         <div className={css.stripeFrame}><div className={css.stripes} aria-hidden="true"/></div>
         <header className={css.hero} data-testid="lab-hero">
           <div className={css.heroCopy}>
@@ -88,7 +88,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       </div>
       <IronInNumbers cards={ironCards}/>
       <HomeSections model={{ ...model, sections: collections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
-      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.dark}/>
+      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
           <h2 id="lab-editorial-title" data-testid="lab-editorial-title" className={foundation.sectionTitle}>{editorialTitle || defaults.title}</h2>

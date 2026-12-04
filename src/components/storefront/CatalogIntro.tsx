@@ -27,7 +27,7 @@ export function CatalogIntro({ presentation, kind, title, lead, count, links }: 
   const lab = presentation === "rodo" ? rodoCatalog : labCatalog;
   const theme = presentation === "rodo" ? rodoTheme : labTheme;
   return <div className={lab.intro} data-catalog-presentation={presentation} data-catalog-kind={kind}>
-    <header className={`${lab.hero} ${theme.dark}`}>
+    <header className={`${lab.hero} ${presentation === "rodo" ? rodoTheme.iron : theme.dark}`}>
       <p className={lab.eyebrow}>CATALOG / INDEX</p>
       <h1>{title}</h1>
       <p className={ui.lead}>{lead}</p>

@@ -75,3 +75,50 @@ export function parseComparisonQuery(input: string | string[] | undefined) {
   const ids = valid.slice(0, MAX_COMPARE);
   return { shared, ids, trimmed: valid.length > MAX_COMPARE || raw.some((id) => !cleanChoiceIds([id]).length) };
 }
+
+/** Only unambiguous scalar measurements with a declared, matching unit qualify.
+ * No conversion, ranges, guessed units, missing values or zero denominators. */
+function comparableScalar(value: string, unit: string): number | null {
+  const normalized = comparisonValue(value);
+  if (!normalized) return null;
+  const raw = normalized.endsWith(unit) ? normalized.slice(0, -unit.length).trim() : normalized;
+  if (!/^\d+(?:\.\d+)?$/.test(raw)) return null;
+  const result = Number(raw);
+  return Number.isFinite(result) && result >= 0 ? result : null;
+}
+
+export function comparisonDeltas(row: ComparisonRow, products: readonly ChoiceProduct[]): (number | null)[] {
+  const none = products.map(() => null);
+  if (!sameComparisonType(products) || products.length < 2) return none;
+  let values: (number | null)[];
+  if (row.kind === "price") {
+    const currency = products[0].price.currency;
+    values = products.map(({ price }) => {
+      const current = price.base === null ? null : price.promo ?? price.base;
+      return price.currency === currency && current !== null && Number.isFinite(current) && current >= 0 ? current : null;
+    });
+  } else if (row.kind === "spec") {
+    const key = row.key.slice("spec:".length);
+    const specs = products.map(p => {
+      const matching = p.specs.filter(s => s.key === key);
+      return matching.length === 1 ? matching[0] : undefined;
+    });
+    const unit = comparisonValue(specs[0]?.unit);
+    if (!unit) return none;
+    values = specs.map(spec => spec && comparisonValue(spec.unit) === unit ? comparableScalar(spec.value, unit) : null);
+  } else return none;
+  const baseline = values[0];
+  if (baseline === null || baseline <= 0) return none;
+  return values.map((value, index) => {
+    if (index === 0 || value === null || value === baseline) return null;
+    const percent = ((value - baseline) / baseline) * 100;
+    return Number.isFinite(percent) ? percent : null;
+  });
+}
+
+export function formatComparisonDelta(percent: number): string {
+  const magnitude = Math.abs(percent);
+  const sign = percent < 0 ? "−" : "+";
+  const rounded = Math.round(magnitude);
+  return sign + (rounded === 0 ? "<1" : String(rounded)) + "%";
+}

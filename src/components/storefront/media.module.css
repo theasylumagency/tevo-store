@@ -10,3 +10,6 @@
 .lowest { flex-basis: 100%; color: var(--ink-2); font-size: .8rem; }
 .large .previous { font-size: 1rem; }
 .request { color: var(--ink-2); font-size: 1rem; line-height: 1.6; }
+
+[data-rodo-product] .large .current { font-size: clamp(2rem, 4cqi, 2.75rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+[data-storefront-shell="rodo"] .saleBadge, [data-rodo-product] .saleBadge { border-radius: 4px; }

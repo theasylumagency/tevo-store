@@ -26,6 +26,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, productLd } from "@/lib/structured-data";
 import ui from "./storefront/foundation.module.css";
 import styles from "./product.module.css";
+import { getStorefrontPresentation } from "@/config/presentation";
+import rodoTheme from "@/presentations/rodo/theme.module.css";
 
 export async function ProductView({ product: p, preview = false }: { product: Product; preview?: boolean }) {
   const [{ catalog, types, categories }, media, related, brand, store, badges] = await Promise.all([
@@ -47,13 +49,14 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const noPrice = p.price.base === null;
   const showcase = isShowcaseCatalog(catalog);
   const purchaseBlocked = (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
-  const highlights = productHighlights(p, 2);
+  const rodo = getStorefrontPresentation() === "rodo";
+  const highlights = productHighlights(p, rodo ? 4 : 2);
   const compatibility = productCompatibility(p, catalog);
   const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
   const Title = preview ? "h2" : "h1";
 
   return (
-    <article className={styles.product} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview ? "" : undefined}>
+    <article className={`${styles.product}${rodo && preview ? ` ${rodoTheme.field}` : ""}`} data-rodo-product={rodo ? "" : undefined} data-search-product={preview ? undefined : p.id} data-storefront-theme={preview && !rodo ? "" : undefined}>
       {!preview && <JsonLd data={productLd(p, { brand, images: images.map((i) => i.src), storeName: store.name })} />}
       {!preview && <JsonLd data={breadcrumbLd(crumbs)} />}
       {!preview && <Breadcrumbs items={crumbs} />}
@@ -75,6 +78,12 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           <Gallery key={p.id} images={images} alt={p.name} emptyLabel={t("product.no_photo")} />
         </div>
 
+        {rodo && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
+          <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
+          <dl className={styles.highlights}>
+            {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
+          </dl>
+        </section>}
         <section className={styles.purchase} aria-label={productCopy.price}>
           <p className={styles.priceLabel}>{productCopy.price}</p>
           <Price price={p.price} size="lg" />
@@ -115,10 +124,10 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>}
         </section>
 
-        {(highlights.length > 0 || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary}>
-          {(highlights.length > 0 || p.features.length > 0) && <section>
+        {((!rodo && highlights.length > 0) || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary}>
+          {((!rodo && highlights.length > 0) || p.features.length > 0) && <section>
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
-            {highlights.length > 0 && <dl className={styles.highlights}>
+            {!rodo && highlights.length > 0 && <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
             </dl>}
             {p.features.length > 0 && <ul className={styles.features}>
@@ -131,7 +140,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
       </div>
 
       <div className={styles.details} data-description={Boolean(p.description.trim())}>
-        <section>
+        <section className={rodo ? `${rodoTheme.iron} ${styles.technicalPassport}` : undefined}>
           <h2 className={ui.sectionTitle}>{t("product.specs")}</h2>
           <SpecTable product={p} catalog={catalog} />
         </section>
