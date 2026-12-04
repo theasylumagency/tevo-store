@@ -14,7 +14,7 @@ export async function HomeContent(input: HomeContentInput) {
   if (isIndustrialPresentation(presentation)) {
     const Home = presentation === "rodo" ? RodoHome : AsylumHome;
     const { catalog, visible } = await getIndex();
-    return <Home model={model} searchIndex={createSearchIndex(catalog, visible)} ironCards={buildIronCards(model.doc.iron, catalog)} />;
+    return <Home model={model} searchIndex={createSearchIndex(catalog, visible)} ironCards={buildIronCards(model.doc.iron, catalog, presentation)} />;
   }
   return <StandardHome model={model} />;
 }

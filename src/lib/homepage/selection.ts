@@ -5,7 +5,12 @@ const slug = (value: string) => value.toLowerCase().replace(/_/g, "-");
 export const homePrice = (p: Product) => p.price.promo ?? p.price.base;
 export function homeEligible(p: Product) {
   const price = homePrice(p);
-  return p.visible && p.availability.status !== "out_of_stock" && price !== null && Number.isFinite(price) && price > 0;
+  const { status, available_to_sell: quantity } = p.availability;
+  // A paired catalog declares a quantity (null means unconfirmed). Historical
+  // browse-only catalogs carry status alone and retain their editorial policy.
+  const available = quantity === undefined ? status !== "out_of_stock"
+    : quantity !== null && quantity > 0 && (status === "in_stock" || status === "low_stock");
+  return p.visible && available && price !== null && Number.isFinite(price) && price > 0;
 }
 export function genuineOffer(p: Product) {
   return homeEligible(p) && p.price.base !== null && p.price.promo !== null && p.price.promo < p.price.base;

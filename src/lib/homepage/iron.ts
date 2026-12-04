@@ -1,3 +1,4 @@
+import type { StorefrontPresentation } from "../../config/presentation";
 import type { Catalog, Product, Spec } from "../catalog/types";
 import { homeEligible } from "./selection";
 
@@ -50,12 +51,10 @@ export function ironFacts(p: Product): Spec[] {
   }).slice(0, 4);
 }
 export function ironEligible(p: Product) {
-  // Preserve the existing homepage's price and visibility rules. A visible
-  // unconfirmed stock status remains unconfirmed, never converted to in_stock.
   return homeEligible(p) && ironFacts(p).length >= 2;
 }
 
-export function selectIronProducts(selection: IronSelection, products: Product[]): Product[] {
+export function selectIronProducts(selection: IronSelection, products: Product[], presentation: StorefrontPresentation = "asylum-lab"): Product[] {
   if (selection.mode === "hidden") return [];
   const eligible = products.filter(ironEligible);
   if (selection.mode === "manual") {
@@ -66,7 +65,8 @@ export function selectIronProducts(selection: IronSelection, products: Product[]
   // Manual selection is never silently replaced.
   return ironTypes.flatMap(type => {
     const group = eligible.filter(p => p.product_type === type);
-    return group.find(p => p.slug === preferred[type]) ?? group[0] ?? [];
+    const firstChoice = presentation === "rodo" && type === "MOTOBLOCK" ? "motobloki-amur-170gs" : preferred[type];
+    return group.find(p => p.slug === firstChoice) ?? group[0] ?? [];
   });
 }
 
@@ -78,9 +78,9 @@ export interface IronCardModel {
   callouts: Spec[];
   notes: Spec[];
 }
-export function buildIronCards(selection: IronSelection, catalog: Catalog): IronCardModel[] {
+export function buildIronCards(selection: IronSelection, catalog: Catalog, presentation: StorefrontPresentation = "asylum-lab"): IronCardModel[] {
   const labels = new Map(catalog.product_types.map(t => [t.id, t.name]));
-  return selectIronProducts(selection, catalog.products).flatMap(product => {
+  return selectIronProducts(selection, catalog.products, presentation).flatMap(product => {
     const type = product.product_type;
     if (!isIronType(type)) return [];
     const facts = ironFacts(product);
