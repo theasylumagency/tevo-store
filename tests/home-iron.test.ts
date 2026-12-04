@@ -84,3 +84,17 @@ test("visual facts prioritize work dimensions, power, speed and load without dup
   const [card] = buildIronCards({ mode: "manual", ids: [p.id] }, { ...catalog, products: [p] });
   assert.deepEqual(card.callouts.map(s => s.key), ["power_hp", "rpm"]);
 });
+
+test("RODO features AMUR 170GS and replenishes its family only from available paired inventory", () => {
+  const amur = catalog.products.find(p => p.id === "at-8605")!;
+  const available = (p: Product): Product => ({ ...p, availability: { status: "in_stock", available_to_sell: 10 } });
+  const absent = { ...source[0], availability: { status: "out_of_stock" as const, available_to_sell: 0 } };
+  const unknown = { ...source[1], availability: { status: "confirm_with_store" as const, available_to_sell: null } };
+  const alternate = available(catalog.products.find(p => p.id === "at-9521")!);
+  const products = [absent, unknown, alternate, available(amur)];
+  const pick = (products: Product[]) => selectIronProducts({ mode: "auto", ids: [] }, products, "rodo").map(p => p.id);
+  assert.deepEqual(pick(products), [amur.id]);
+  assert.deepEqual(pick(products.slice(0, 3)), [alternate.id]);
+  assert.deepEqual(pick(products.slice(0, 2)), []);
+  assert.deepEqual(selectIronProducts({ mode: "manual", ids: [absent.id, unknown.id] }, products, "rodo"), []);
+});

@@ -55,11 +55,12 @@ function LayoutSample({ preset, lab, rodo }: { preset: HomeDocument["preset"]; l
   </div>;
 }
 
-function IronFields({ selection, products, photos, onChange }: {
+function IronFields({ selection, products, photos, presentation, onChange }: {
+  presentation: StorefrontPresentation;
   selection: IronSelection; products: Product[]; photos: Set<string>; onChange: (next: IronSelection) => void;
 }) {
   const eligible = products.filter(ironEligible);
-  const selected = selectIronProducts(selection, products);
+  const selected = selectIronProducts(selection, products, presentation);
   const shown = new Set(selected.map(p => p.id));
   return <section className={panel} aria-labelledby="home-iron-heading" data-testid="home-iron-settings">
     <header><h2 id="home-iron-heading" className="font-semibold">რკინა ციფრებში</h2>
@@ -504,7 +505,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
       {valikoFilms.map((id, index) => <TextField key={id} label={`ვიდეო ${index + 1} — სათაური`}
         value={doc.valiko.filmTitles[id]} onChange={title => patch("valiko", { filmTitles: { ...doc.valiko.filmTitles, [id]: title } })}/>)}
     </section>}
-    {lab && <IronFields selection={doc.iron} products={products} photos={photoSet} onChange={value => update("iron", value)}/>}
+    {lab && <IronFields presentation={presentation} selection={doc.iron} products={products} photos={photoSet} onChange={value => update("iron", value)}/>}
     <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">გამოქვეყნების შემოწმება</h2>
       <p className="mt-1 text-sm text-ink-2">ვერსია {currentRevision} · {changes.length ? `${changes.length} ცვლილების ჯგუფი` : "ძირითად ვერსიას ემთხვევა"}</p></div>
       <button type="button" className={primary} disabled={busy || state === "conflict"} onClick={preview}>შენახვა და წინასწარი ნახვა</button></div>

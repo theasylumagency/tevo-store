@@ -232,12 +232,15 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
   if (lab) {
     const filmPage = await browser.newPage();
     try { await testValiko(filmPage, base); } finally { await filmPage.close(); }
-    assert.deepEqual(initialIron, ["at-7171", "at-7216", "at-7193", "at-7936"], "default iron selection follows the four reference products");
+    const rodo = process.env.STOREFRONT_PRESENTATION === "rodo";
+    const motoblock = rodo ? "at-8605" : "at-7171";
+    const motoblockSlug = rodo ? "motobloki-amur-170gs" : "motobloki-hiromiki-mq170gs";
+    assert.deepEqual(initialIron, [motoblock, "at-7216", "at-7193", "at-7936"], "default iron selection follows the four reference products");
     const iron = home.getByTestId("iron-in-numbers");
     assert.equal(await iron.locator("figcaption").count(), initialIron.length, "every schematic is explicitly labeled");
     assert.equal(await iron.locator('[data-iron-product="at-7936"] [data-iron-spec="max_speed_kmh"] dd').innerText(), "65 კმ/სთ");
     assert.equal(await iron.locator('[data-iron-product="at-7193"] [data-iron-spec="capacity_l"]').count(), 0, "absent structured specs are not invented");
-    assert.equal(await iron.locator('[data-iron-product="at-7171"] a[href="/p/motobloki-hiromiki-mq170gs"]').count(), 1);
+    assert.equal(await iron.locator(`[data-iron-product="${motoblock}"] a[href="/p/${motoblockSlug}"]`).count(), 1);
     await assertIronComposition(home, 2);
   } else {
     assert.equal(await home.locator("#valiko").count(), 0);

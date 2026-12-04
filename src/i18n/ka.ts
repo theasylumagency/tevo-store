@@ -106,7 +106,7 @@ export const ka = {
   "product.availability.confirm_with_store": "მარაგი დასაზუსტებელია",
   "product.availability.in_stock": "მარაგშია",
   "product.availability.low_stock": "მარაგი მცირეა",
-  "product.availability.out_of_stock": "არ არის მარაგში",
+  "product.availability.out_of_stock": "დროებით არ გვაქვს",
   "product.buy": "კალათაში დამატება",
     "product.call": "დამირეკეთ",
   "product.no_photo": "ფოტო არ არის",
