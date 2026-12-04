@@ -153,3 +153,5 @@
   .searchFrame { grid-row: 5; }
   .example { grid-row: 6; }
 }
+
+.lab [data-home-block="rodo-group"] { border-top: 1px solid var(--line); padding-top: 1rem; }

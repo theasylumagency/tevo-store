@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { catalogProductIdPattern } from "../catalog/types";
-import { blocks, collectionSortNames, initialHome, localTime, presets, serviceNames, type HomeDocument } from "./model";
+import { blocks, collectionSortNames, initialHome, localTime, presets, serviceNames, MAX_RODO_GROUPS, type HomeDocument } from "./model";
 
 export class HomeInputError extends Error {}
 // Drafts may contain unfinished copy. Required active content is checked at publication.
@@ -40,6 +40,13 @@ const schema = z.object({
   valiko: z.object({
     title, description: text, shelfTitle: title, filmTitles: z.object({ valiko: title, goga: title, nino: title }),
   }).default(defaults.valiko),
+  rodoGroups: z.array(z.object({
+    id: z.string().min(1).max(64).regex(/^[a-zA-Z0-9-]+$/), title, text,
+    source: z.enum(["type", "category", "manual", "offers", "sales"]), value: type,
+    ids: z.array(sku).max(4).refine(a => new Set(a).size === a.length),
+    sort: z.enum(Object.keys(collectionSortNames) as [keyof typeof collectionSortNames, ...(keyof typeof collectionSortNames)[]]).default("recommended"),
+    onlyInStock: z.boolean().default(false),
+  })).max(MAX_RODO_GROUPS).refine(groups => new Set(groups.map(g => g.id)).size === groups.length).default([]),
   rodoHero: z.object(media).default(defaults.rodoHero),
   rodoFilmCovers: z.object({ valiko: photo, goga: photo, nino: photo }).default(defaults.rodoFilmCovers),
   picks: collection,

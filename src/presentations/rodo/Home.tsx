@@ -3,7 +3,7 @@ import { getImageProps } from "next/image";
 import { initialHome } from "@/lib/homepage/model";
 import type { HomePresentationModel } from "@/components/homepage/prepare";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
-import { HomeImage, HomeDailyPick, HomeSections } from "@/components/homepage/HomeBlocks";
+import { HomeImage, HomeDailyPick, HomeSections, HomeProductCards } from "@/components/homepage/HomeBlocks";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
 import { SearchBox } from "@/components/SearchBox";
 import type { IronCardModel } from "@/lib/homepage/iron";
@@ -78,6 +78,11 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
   const priority = model.primaryOffer ? model.sections.filter(section => section.key === "offer") : [];
   const remaining = model.sections.filter(section => !priority.includes(section));
   const collections = remaining.filter(({ key }) => key === "picks" || key === "seasonal" || key === "popular");
+  const used = new Set(model.rodoGroups.flatMap(group => group.products.map(p => p.id)));
+  const seasonal = model.seasonal.filter(p => !used.has(p.id)).slice(0,4);
+  seasonal.forEach(p => used.add(p.id));
+  const popular = model.popular.filter(p => !used.has(p.id)).slice(0,4);
+  const extraCollections = collections.filter(({key}) => (key === "seasonal" && seasonal.length > 0) || (key === "popular" && popular.length > 0));
   const closing = remaining.filter(({ key }) => key === "catalog" || key === "service");
   const editorial = remaining.filter(section => !collections.includes(section) && !closing.includes(section));
   const orderedClosing = [...closing.filter(({ key }) => key === "service"), ...closing.filter(({ key }) => key === "catalog")];
@@ -112,7 +117,16 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         <DecisionEntry appearance="rodo" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
       <IronInNumbers cards={ironCards}/>
-      <HomeSections model={{ ...model, sections: collections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      {model.rodoGroups.map((group,index) => <section key={group.id} className={shared.section} data-home-block={index === 0 ? "picks" : "rodo-group"} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
+        <div className={shared.sectionHead}>
+          <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
+          <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
+        </div>
+        {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
+        {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
+        {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
+      </section>)}
+      <HomeSections model={{ ...model, seasonal, popular, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron} covers={Object.fromEntries(Object.entries(doc.rodoFilmCovers).filter(([,file]) => available.has(file)).map(([id,file]) => [id,"/media/"+file]))}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>

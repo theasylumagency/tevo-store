@@ -13,6 +13,9 @@ import { assessHome, summarizeHomeChanges } from "@/lib/homepage/policy";
 import { homePriorityCopy } from "@/lib/homepage/presentation-copy";
 import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/presentation";
 import { selectCollection } from "@/lib/homepage/selection";
+import { effectiveRodoGroups, selectRodoGroups } from "@/lib/homepage/rodo-groups";
+import { MAX_RODO_GROUPS, newRodoGroup, type RodoGroup } from "@/lib/homepage/model";
+import { RodoGroupFields } from "./RodoGroupFields";
 import { ironEligible, selectIronProducts, type IronSelection } from "@/lib/homepage/iron";
 import { button, field, primary } from "../catalog/styles";
 import { Choice, PhotoSettings, PhotoField, ProductPicker, ProductSummary, TargetFields, TextField, panel, type Option } from "./editor-controls";
@@ -183,6 +186,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
   const activeSchedule = schedule && (localTime(schedule.start) > now || !schedule.end || localTime(schedule.end) > now);
   const campaign = activeSchedule && schedule && !!schedule.end && localTime(schedule.start) <= now;
   const suggested = products.find(product => product.id === suggestedProductId);
+  const rodoGroups = effectiveRodoGroups(doc);
 
   const remember = useCallback((claim = false) => {
     const stored = readHomeRecovery();
@@ -363,7 +367,12 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
     </section>}
     {suggested && <section className={panel} data-testid="home-feature-product"><h2 className="font-semibold">პროდუქტის მთავარ გვერდზე გამორჩევა</h2>
       <div className="flex items-center gap-3"><ProductSummary product={suggested} photos={photoSet}/></div>
-      <div className="grid gap-3 sm:grid-cols-2">{(["picks", "seasonal"] as const).map(key => {
+      <div className="grid gap-3 sm:grid-cols-2">{presentation === "rodo" && <div className="space-y-2 rounded-card border border-line p-3"><h3 className="text-sm font-medium">პროდუქტების ბლოკები</h3>
+        {selectRodoGroups(doc,catalog,sales).some(group => group.products.some(p => p.id === suggested.id)) ? <p className="text-sm">პროდუქტი უკვე ჩანს.</p> : <button type="button" className={button} disabled={rodoGroups.length >= MAX_RODO_GROUPS} onClick={() => {
+          edit(prev => ({ ...prev, rodoGroups: [...effectiveRodoGroups(prev), { ...newRodoGroup(crypto.randomUUID()), source: "manual", value: "", ids: [suggested.id] }] })); setSection("picks");
+        }}>ახალ ბლოკში დამატება</button>}
+        <button type="button" className={button} onClick={() => setSection("picks")}>შერჩევის მართვა</button></div>}
+        {(["picks", "seasonal"] as const).filter(key => presentation !== "rodo" || key !== "picks").map(key => {
         const collection = doc[key];
         const ids = collection.mode === "manual" ? collection.ids : selectCollection(collection, catalog.products).map(product => product.id);
         const included = ids.includes(suggested.id);
@@ -400,18 +409,18 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         <ul className="divide-y divide-line">{[...layout, ...blocks.filter(key => !layout.includes(key))].map(key => {
           const index = layout.indexOf(key);
           return <li key={key} className="space-y-1 py-3"><div className="flex items-center gap-2">
-            <input type="checkbox" aria-label={blockNames[key] + " · ჩართვა"} checked={index >= 0} disabled={key === doc.preset || key === "catalog"}
+            <input type="checkbox" aria-label={blockNames[key] + " · ჩართვა"} checked={index >= 0 || (presentation === "rodo" && key === "picks")} disabled={key === doc.preset || key === "catalog" || (presentation === "rodo" && key === "picks")}
               onChange={() => arrange(index < 0 ? [...layout, key] : layout.filter(k => k !== key))}/>
-            <button type="button" aria-pressed={section === key} onClick={() => setSection(key)} className={"min-h-11 flex-1 text-left text-sm " + (section === key ? "font-bold text-accent" : "")}>{blockNames[key]}</button>
-            {index > 0 && <div className="flex"><button type="button" disabled={index === 1} aria-label={blockNames[key] + " ზემოთ"} className="h-11 w-10 disabled:opacity-30" onClick={() => arrange(move(layout, index, -1))}>↑</button>
+            <button type="button" aria-pressed={section === key} onClick={() => setSection(key)} className={"min-h-11 flex-1 text-left text-sm " + (section === key ? "font-bold text-accent" : "")}>{presentation === "rodo" && key === "picks" ? "პროდუქტების ბლოკები" : blockNames[key]}</button>
+            {index > 0 && !(presentation === "rodo" && key === "picks") && <div className="flex"><button type="button" disabled={index === 1} aria-label={blockNames[key] + " ზემოთ"} className="h-11 w-10 disabled:opacity-30" onClick={() => arrange(move(layout, index, -1))}>↑</button>
               <button type="button" disabled={index === layout.length - 1} aria-label={blockNames[key] + " ქვემოთ"} className="h-11 w-10 disabled:opacity-30" onClick={() => arrange(move(layout, index, 1))}>↓</button></div>}
-          </div>{index < 0 && <p className="ml-6 text-xs text-ink-2">შენახულია · ამ კომპოზიციაში არ ჩანს</p>}</li>;
+          </div>{index < 0 && !(presentation === "rodo" && key === "picks") && <p className="ml-6 text-xs text-ink-2">შენახულია · ამ კომპოზიციაში არ ჩანს</p>}</li>;
         })}</ul>
         <p className="text-xs text-ink-2">{presentation === "rodo" ? "ძიება და სამუშაოს ოთხი გზა მუდმივია. მოქმედ შეთავაზებას შეუძლია ძიების შემდეგ გამოჩნდეს; კატეგორიები ქვემოთ რჩება. შერჩეული პროდუქტები და სარედაქციო ბლოკები შენარჩუნდება." : lab ? "ძიება პირველ ადგილზეა ყველა რეჟიმში. შემდეგ ჩანს არჩეული პრიორიტეტი და დარჩენილი ჩართული ბლოკები. სამუშაო, ჩემი ტექნიკა და აღმოჩენა ყოველთვის ხელმისაწვდომია; დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში ჩანს." : "პირველი ბლოკი კომპოზიციით განისაზღვრება. კატეგორიები და „რა გჭირდება?“ — ძიება, სამუშაო და ჩემი ტექნიკა — სამივე კომპოზიციაში ჩანს. დაკავშირება მხოლოდ შევსებული ტელეფონის ან ელფოსტის შემთხვევაში გამოჩნდება. ეს მუდმივი შესასვლელი ერთიანი კატალოგის ნაწილია."}</p>
       </section>
       <section className={panel} aria-label="ბლოკის შინაარსი"><header><h2 className="font-semibold">{section === "intro" ? (lab ? "სარედაქციო შინაარსი" : "შესავალი") : blockNames[section]}</h2>
         <p className="mt-1 text-sm text-ink-2">{lab && section === "intro" ? "შენი ტექსტი, ფოტო და ბმული მთავარ საკომუნიკაციო სივრცეს არ ცვლის; მორგებული შინაარსი მის შემდეგ ცალკე ჩანს." : descriptions[section]}</p></header>
-        {section !== "intro" && !layout.includes(section) && <p className="rounded-card bg-bg p-3 text-sm text-ink-2">ამ ბლოკის შინაარსი ინახება. საჩვენებლად ჩართე ის ბლოკების სიაში.</p>}
+        {section !== "intro" && !layout.includes(section) && !(presentation === "rodo" && section === "picks") && <p className="rounded-card bg-bg p-3 text-sm text-ink-2">ამ ბლოკის შინაარსი ინახება. საჩვენებლად ჩართე ის ბლოკების სიაში.</p>}
         {section === "intro" && <>
           <TextField label={lab ? "სარედაქციო სათაური" : "მთავარი სათაური"} value={doc.intro.title} onChange={title => patch("intro", { title })}/>
           <TextField long label="შესავლის ტექსტი" value={doc.intro.text} onChange={text => patch("intro", { text })}/>
@@ -433,7 +442,8 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
             options={categories.filter(c => !doc.categoryIds.includes(c.value))} onChange={id => { if (id) update("categoryIds", [...doc.categoryIds, id]); }}/>}
           <p className="text-xs text-ink-2">აქ იცვლება მთავარ გვერდზე გამორჩეული კატეგორიები. კატალოგის სახელები და სტრუქტურა საერთო კატალოგში იმართება.</p>
         </>}
-        {(section === "picks" || section === "seasonal") && <CollectionFields key={section} collectionKey={section}
+        {section === "picks" && presentation === "rodo" && <RodoGroupFields groups={rodoGroups} catalog={catalog} products={products} types={types} categories={categories} photos={photoSet} sales={sales} doc={doc} onChange={(groups: RodoGroup[]) => update("rodoGroups",groups)}/>}
+        {(section === "seasonal" || (section === "picks" && presentation !== "rodo")) && <CollectionFields key={section} collectionKey={section}
           collection={doc[section]} products={products} allProducts={catalog.products} types={types} photoSet={photoSet}
           onChange={value => patch(section, value)} onAdd={id => edit(prev => ({ ...prev,
             [section]: { ...prev[section], ids: [...prev[section].ids, id] } }))}/>}

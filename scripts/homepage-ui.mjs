@@ -121,6 +121,39 @@ async function assertShell(page, canvas) {
   assert.ok(pageWidth.scroll <= pageWidth.client + 1, `shell has no horizontal overflow (${pageWidth.scroll}/${pageWidth.client})`);
 }
 
+async function assertRodoV3(page, home) {
+  const original = page.viewportSize();
+  try {
+    for (const width of [390,768,1280,1920,2560]) {
+      await page.setViewportSize({width,height:900});
+      await assertHomeGuardrails(home, "RODO v3 " + width);
+      const result = await home.evaluate(async el => {
+        await document.fonts.ready;
+        const hero = el.querySelector('[data-testid="rodo-hero-visual"]');
+        const image = hero?.querySelector("img");
+        const paths = [...el.querySelectorAll("[data-lab-path-grid] > div")];
+        const groups = [...el.querySelectorAll("[data-rodo-group]")];
+        const cards = [...(groups[0]?.querySelectorAll("[data-product-card]") ?? [])];
+        const zones = cards.map(card => ({ top: card.getBoundingClientRect().top, spec: card.querySelector('[data-card-zone="specs"]').getBoundingClientRect().top, price: card.querySelector('[data-card-zone="commerce"]').getBoundingClientRect().top }));
+        return { hero: !!hero && !!image, widths: paths.map(p=>p.getBoundingClientRect().width), heights: paths.map(p=>p.getBoundingClientRect().height),
+          groupSizes: groups.map(g=>g.querySelectorAll("[data-product-card]").length), zones,
+          bleed: [...el.querySelectorAll('[data-testid="iron-in-numbers"],#valiko')].every(s=>getComputedStyle(s,"::before").boxShadow!=="none"),
+          overflow: document.documentElement.scrollWidth-document.documentElement.clientWidth };
+      });
+      assert.ok(result.hero && result.bleed && result.overflow <= 1, "hero and wide dark bands fit");
+      assert.ok(result.groupSizes.length>=1 && result.groupSizes.every(n=>n<=4), "at least one shelf, at most four cards each");
+      if(width>=1280) {
+        assert.ok(Math.max(...result.widths)-Math.min(...result.widths)<=1 && Math.max(...result.heights)-Math.min(...result.heights)<=1,"equal decision cards");
+        if(result.zones.length>1) for(const field of ["top","spec","price"]) {
+          const values=result.zones.map(z=>z[field]);
+          assert.ok(Math.max(...values)-Math.min(...values)<=2,"aligned card zone: "+field);
+        }
+      }
+      if(width===390 || width===1920 || width===2560) await capture(page,"rodo-v3-"+width+".png");
+    }
+  } finally { if(original) await page.setViewportSize(original); }
+}
+
 async function homePresentationMetrics(home) {
   const metrics = await home.evaluate(async element => {
     await document.fonts.ready;
@@ -228,6 +261,7 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
   assert.equal(await home.getAttribute("data-home-preset"), "catalog");
   await assertHomeGuardrails(home, "published catalog");
   await assertShell(customer, "home");
+  if (process.env.STOREFRONT_PRESENTATION === "rodo") await assertRodoV3(customer,home);
   const initialIron = lab ? await ironIds(home) : [];
   if (lab) {
     const filmPage = await browser.newPage();

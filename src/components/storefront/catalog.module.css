@@ -89,3 +89,8 @@
     [data-home-presentation="rodo"] .grid[data-home-products] > li { margin-block-end: 0; }
   }
 }
+
+/* RODO's four-product shelves remain one horizontal shelf on compact screens. */
+@container product-grid (min-width: 62rem) {
+  [data-home-presentation="rodo"] .grid[data-home-products] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}

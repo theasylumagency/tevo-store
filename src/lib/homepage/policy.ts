@@ -2,6 +2,7 @@ import type { Catalog } from "@/lib/catalog/types";
 import { blockNames, inWindow, normalizeHome, type Block, type HomeDocument, type HomeTarget } from "./model";
 import { tasksForType } from "@/lib/decisions/tasks";
 import { homeSelection, resolveHomeTarget } from "./selection";
+import { selectRodoGroups } from "./rodo-groups";
 
 export interface HomeIssue { code: string; message: string; block?: Block | "intro" }
 export interface HomeAssessment {
@@ -44,7 +45,7 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
     required(doc.seasonal.text, "სეზონური ბეიჯისთვის მოკლედ აღწერე, რა სამუშაოსთვის შეარჩიე პროდუქტები.", "seasonal");
   }
   for (const key of ["picks", "seasonal"] as const) {
-    if (!active.includes(key)) continue;
+    if (!active.includes(key) || (key === "picks" && doc.rodoGroups.length > 0)) continue;
     const collection = doc[key], selected = view[key];
     if (selected.length) required(collection.title, "პროდუქტების შერჩევას სათაური სჭირდება.", key);
     else warnings.push({ code: "empty_collection", block: key,
@@ -86,6 +87,11 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
     if (view.popular.length) required(doc.popularTitle, "გაყიდვადი პროდუქტების სექციას სათაური სჭირდება.", "popular");
     else warnings.push({ code: "no_sales", block: "popular", message: "გაყიდვების მონაცემების გარეშე გამოჩნდება ჩვენი შერჩევა, შესაბამისი სახელწოდებით." });
   }
+  if (doc.rodoGroups.length) {
+    const displayed = selectRodoGroups(doc, catalog, options.sales ?? []);
+    for (const group of doc.rodoGroups) if (!displayed.some(view => view.id === group.id && !view.fallback))
+      warnings.push({ code: "empty_rodo_group", block: "picks", message: "პროდუქტის ჯგუფი ცარიელია ან მისი პროდუქტები უკვე ჩანს წინა ჯგუფში: " + (group.title || group.value || group.source) });
+  }
   const heroBlocks = ["intro", ...(active.includes("offer") ? ["offer"] : [])] as const;
   if (options.media) for (const key of heroBlocks) {
     const photo = doc[key as "intro" | "offer"];
@@ -111,7 +117,7 @@ export function summarizeHomeChanges(beforeInput: HomeDocument, afterInput: Home
     ["intro", "შეიცვალა შესავალი"], ["catalogTitle", "შეიცვალა კატეგორიების სათაური"],
     ["categoryIds", "შეიცვალა გამორჩეული კატეგორიები"], ["offer", "შეიცვალა მთავარი შეთავაზება"],
     ["valiko", "შეიცვალა ვალიკოს სექცია"], ["rodoHero", "შეიცვალა RODO-ს ჰეროს ფოტო"], ["rodoFilmCovers", "შეიცვალა ვიდეოების ყდები"],
-    ["picks", "შეიცვალა ჩვენი შერჩევა"], ["iron", "შეიცვალა რკინა ციფრებში"], ["seasonal", "შეიცვალა სეზონური შერჩევა"],
+    ["picks", "შეიცვალა ჩვენი შერჩევა"], ["rodoGroups", "შეიცვალა RODO-ს პროდუქტების ბლოკები"], ["iron", "შეიცვალა რკინა ციფრებში"], ["seasonal", "შეიცვალა სეზონური შერჩევა"],
     ["guide", "შეიცვალა არჩევაში დახმარება"], ["advice", "შეიცვალა რჩევა"],
     ["service", "შეიცვალა მომსახურების ბლოკი"], ["popularTitle", "შეიცვალა გაყიდვადი პროდუქტების სათაური"],
   ];
