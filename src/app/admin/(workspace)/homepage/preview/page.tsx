@@ -31,7 +31,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
   const doc = row.draft;
   const presentation = getStorefrontPresentation();
   const lab = isIndustrialPresentation(presentation);
-  const theme = presentation === "rodo" ? rodoTheme : labTheme;
+  const previewTheme = presentation === "rodo" ? rodoTheme.field : labTheme.theme;
   const shell = presentation === "rodo" ? rodoShell : labShell;
   const { names: presetNames } = homePriorityCopy(presentation);
   const now = await requestTime();
@@ -80,7 +80,7 @@ async function Preview({ searchParams }: PageProps<"/admin/homepage/preview">) {
     </form></div>
     <div className="overflow-x-auto rounded-card border border-line bg-line/50 p-2">
       {/* Match the public viewport's reserved scrollbar space without capping preview height. */}
-      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? theme.theme + " " + shell.previewCanvas : "p-4")}
+      <div data-storefront-theme={lab ? undefined : ""} data-testid="homepage-preview" className={"mx-auto bg-bg text-ink " + (lab ? previewTheme + " " + shell.previewCanvas : "p-4")}
         style={{ width: mobile ? 390 : 1180, overflowY: "auto", scrollbarGutter: "stable" }}>
         <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, previewAt)} previewAt={previewAt} previewScreen={mobile ? "mobile" : "desktop"}/>
       </div>

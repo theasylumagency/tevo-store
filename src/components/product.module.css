@@ -118,3 +118,52 @@
   .lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .lightboxHeader { padding-top: max(12px, env(safe-area-inset-top)); }
 }
+
+/* RODO's product composition. No data/commerce behavior is changed here. */
+.product[data-rodo-product] {
+  --store-title-size: clamp(1.5rem, 3cqi, 2.125rem);
+  --store-heading-size: clamp(1.375rem, 2.5cqi, 2rem);
+  --store-section-gap: clamp(2rem, 5cqi, 3.5rem);
+  color: var(--ink); background: var(--bg); font-variant-numeric: tabular-nums;
+}
+.product[data-rodo-product] .overview {
+  grid-template-areas: "heading" "media" "purchase" "summary";
+  gap: 16px;
+}
+.product[data-rodo-product] .heading h1, .product[data-rodo-product] .heading h2 { font-weight: 750; line-height: 1.25; }
+.product[data-rodo-product] .code span { font-family: var(--rodo-mono); }
+.keyFacts { min-width: 0; margin-block: 20px 8px; }
+.product[data-rodo-product] .highlights { padding: 0; border: 0; gap: 8px; }
+.product[data-rodo-product] .highlights > div {
+  display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px;
+  padding: clamp(12px, 2cqi, 20px); min-width: 0; border: 1px solid var(--line);
+  border-radius: var(--store-radius); background: var(--bg);
+}
+.product[data-rodo-product] .highlights dd {
+  margin: 0; color: var(--ink); font-size: clamp(1.15rem, 2.7cqi, 1.65rem); font-weight: 750; line-height: 1.3;
+}
+.product[data-rodo-product] .highlights dt { font-size: 13px; }
+.product[data-rodo-product] .purchase { border-top: 3px solid var(--accent); }
+.product[data-rodo-product] .availability[data-status="in_stock"] { color: var(--rodo-stock); font-weight: 650; }
+.product[data-rodo-product] .summary { padding-block: 12px; }
+.product[data-rodo-product] .details { grid-template-columns: minmax(0,1fr); max-width: none; border: 0; padding-top: 0; }
+.technicalPassport {
+  min-width: 0; padding: clamp(18px, 4cqi, 40px); color: var(--ink); background: var(--bg);
+  border-radius: var(--rodo-feature-radius); border-top: 3px solid var(--rodo-lime);
+}
+.technicalPassport .specGroups { gap: 16px 24px; }
+.technicalPassport .specTable { background: var(--surface); }
+.technicalPassport .specGroupTitle { color: var(--rodo-lime); }
+.technicalPassport .specRow dd { font-weight: 650; }
+.technicalPassport .specRow { transition: background var(--rodo-motion) ease-out; }
+.technicalPassport .specRow:hover { background: var(--rodo-iron-surface); }
+@container product (min-width: 850px) {
+  .product[data-rodo-product] .overview {
+    grid-template-columns: minmax(0,1.08fr) minmax(0,1fr);
+    grid-template-areas: "media heading" "media purchase" "summary summary";
+    grid-template-rows: auto auto auto; gap: 20px 32px; align-items: start;
+  }
+  .product[data-rodo-product] .media { position: static; }
+  .product[data-rodo-product] .imageFrame, .product[data-rodo-product] .imageEmpty { aspect-ratio: 1; max-height: none; }
+  .technicalPassport .specGroups { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+}

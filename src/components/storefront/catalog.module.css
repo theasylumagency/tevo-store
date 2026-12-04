@@ -38,3 +38,14 @@
 @container product-grid (min-width: 62rem) { .grid[data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 640px) { .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .directory { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* RODO only: structural borders, compact data cards and truthful stock colors. */
+[data-storefront-shell="rodo"] .card { transition: border-color var(--rodo-motion, 120ms) ease-out; }
+[data-storefront-shell="rodo"] .card:hover { box-shadow: none; }
+[data-storefront-shell="rodo"] .cardBody { gap: .6rem; }
+[data-storefront-shell="rodo"] .model { font-family: var(--rodo-mono); }
+[data-storefront-shell="rodo"] .specs > div { justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: .3rem; }
+[data-storefront-shell="rodo"] .specs dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+[data-storefront-shell="rodo"] .availability[data-status="in_stock"] { color: var(--rodo-stock); font-weight: 600; }
+[data-storefront-shell="rodo"] .availability[data-status="out_of_stock"] { color: var(--ink-2); }
+[data-storefront-shell="rodo"] .name { font-weight: 700; }

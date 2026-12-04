@@ -192,9 +192,11 @@ export async function testChoices({ browser, base }) {
     console.log("Choices: cross-type and four-product limits preserve existing selections.");
 
     // On narrow screens the table alone scrolls, and a full value column fits beside the sticky labels.
-    for (const width of [390, 340]) {
+    const mobileCases = [[390, [a, b]], [340, [a, b]]];
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") mobileCases.push([390, [a, b, c, d]]);
+    for (const [width, products] of mobileCases) {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto(`${base}/compare?ids=${a.id},${b.id}`);
+      await page.goto(`${base}/compare?ids=${products.map(product => product.id).join(",")}`);
       view = await comparison(page);
       const region = view.getByRole("region", { name: "პროდუქტების მახასიათებლების შედარება" });
       await region.evaluate(async element => { await document.fonts.ready; element.scrollLeft = 0; });
@@ -220,7 +222,7 @@ export async function testChoices({ browser, base }) {
       // after that motion finishes instead of racing its intermediate frames.
       await waitForScrollSettled(region, width);
       assert.equal(await page.evaluate(() => document.documentElement.scrollLeft), 0, `${width}px: keyboard scrolling does not move the whole page`);
-      const lastProductLink = view.locator("thead").getByRole("link", { name: b.name, exact: true });
+      const lastProductLink = view.locator("thead").getByRole("link", { name: products.at(-1).name, exact: true });
       await lastProductLink.focus();
       await assertFocusedColumnVisible(lastProductLink, width);
     }

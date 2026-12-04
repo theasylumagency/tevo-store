@@ -100,7 +100,7 @@ function IronCard({ card, index }: { card: IronCardModel; index: number }) {
 
 export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
   if (!cards.length) return null;
-  return <section className={`${theme.dark} ${css.section}`} aria-labelledby="iron-title" data-testid="iron-in-numbers">
+  return <section className={`${theme.iron} ${css.section}`} aria-labelledby="iron-title" data-testid="iron-in-numbers">
     <header className={css.header}>
       <div className={css.copy}>
         <p className={css.mono}>SPEC SHEET</p>

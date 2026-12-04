@@ -13,7 +13,7 @@
 .catalogLink { display: inline-flex; align-items: center; min-height: 44px; font-size: .82rem; font-weight: 650; color: var(--lab-orange); text-decoration: underline; text-underline-offset: .25em; }
 /* Desktop is always two columns; compact screens get a single full-width card. */
 .grid { display: grid; grid-template-columns: minmax(0,1fr); gap: clamp(.7rem,1.5cqi,1.15rem); min-width: 0; }
-.card { container: iron-card / inline-size; display: flex; flex-direction: column; min-width: 0; color: var(--ink); background: #242626; border: 1px solid var(--line); }
+.card { container: iron-card / inline-size; display: flex; flex-direction: column; min-width: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--store-radius); }
 .figure { display: grid; min-width: 0; gap: .6rem; padding: clamp(.75rem,2.5cqi,1.25rem); border-bottom: 1px solid var(--line);
   background-image: linear-gradient(#f0eee608 1px, transparent 1px), linear-gradient(90deg,#f0eee608 1px,transparent 1px); background-size: 20px 20px; }
 .figureHead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .25rem .6rem; }
@@ -54,3 +54,6 @@
   .grid > article { scroll-snap-align: start; }
   .scrollHint { display: block; }
 }
+
+.section { border-radius: var(--rodo-feature-radius); }
+.mono, .stamp { font-family: var(--rodo-mono); }

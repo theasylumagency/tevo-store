@@ -95,3 +95,26 @@
 
 /* All four cards remain in a single desktop row even without configured contact details. */
 .lab [data-home-paths="rodo"] [data-home-path-action] svg { flex-shrink: 0; }
+
+/* Post-hero field-system layout. Keep all four paths and their original actions. */
+.lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid] {
+  background: transparent; padding: 0; gap: 16px;
+}
+.lab[data-home-presentation="rodo"] [data-lab-path-grid] > div {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--rodo-feature-radius);
+  transition: border-color var(--rodo-motion) ease-out;
+}
+.lab[data-home-presentation="rodo"] [data-lab-path-grid] > div:hover,
+.lab[data-home-presentation="rodo"] [data-lab-path-grid] > div:focus-within { border-color: var(--accent); }
+.lab[data-home-presentation="rodo"] [data-home-category-grid] { background: transparent; padding: 0; gap: 12px; }
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a { border: 1px solid var(--line); border-radius: var(--store-radius); }
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a:hover { border-color: var(--accent); }
+.lab[data-home-presentation="rodo"] [id="valiko"] { border-radius: var(--rodo-feature-radius); overflow: clip; }
+@container (min-width: 52rem) {
+  .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid][data-contact] {
+    grid-template-columns: minmax(0,1.45fr) repeat(3,minmax(0,1fr));
+  }
+}
+@container (max-width: 37.99rem) {
+  .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid] { gap: 8px; }
+}

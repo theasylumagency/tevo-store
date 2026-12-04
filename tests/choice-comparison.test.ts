@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildComparisonRows, comparisonValue, parseComparisonQuery, sameComparisonType } from "../src/lib/choices/comparison";
+import { buildComparisonRows, comparisonValue, parseComparisonQuery, sameComparisonType, comparisonDeltas, formatComparisonDelta } from "../src/lib/choices/comparison";
 import { comparisonHref, type ChoiceProduct } from "../src/lib/choices/types";
 
 const product = (id: string, patch: Partial<ChoiceProduct> = {}): ChoiceProduct => ({
@@ -66,4 +66,30 @@ test("shared links preserve explicit empty selection, bound IDs, and disclose in
   assert.deepEqual(parseComparisonQuery(["a,a,b", "c,d,e"]), { shared: true, ids: ["a", "b", "c", "d"], trimmed: true });
   assert.deepEqual(parseComparisonQuery("a,../bad,b"), { shared: true, ids: ["a", "b"], trimmed: true });
   assert.equal(comparisonHref(["a", "b", "b"]), "/compare?ids=a,b");
+});
+
+test("relative differences use the first column and current catalog prices", () => {
+  const spec = (value: string, unit = "ცხ.ძ.") => ({ key: "power_hp", label: "სიმძლავრე", value, unit });
+  const products = [
+    product("a", { specs: [spec("7")], price: { base: 100, promo: 80, currency: "GEL" } }),
+    product("b", { specs: [spec("9 ცხ.ძ.")], price: { base: 100, promo: null, currency: "GEL" } }),
+    product("c", { specs: [spec("5")], price: { base: 60, promo: null, currency: "GEL" } }),
+    product("d", { specs: [spec("7")] }),
+  ];
+  const rows = buildComparisonRows(products);
+  const deltas = comparisonDeltas(rows.find(r => r.key === "spec:power_hp")!, products);
+  assert.deepEqual(deltas.map(d => d === null ? null : formatComparisonDelta(d)), [null, "+29%", "−29%", null]);
+  assert.deepEqual(comparisonDeltas(rows.find(r => r.key === "price")!, products), [null, 25, -25, 25]);
+  assert.equal(formatComparisonDelta(0.01), "+<1%");
+});
+
+test("relative differences never guess units, parse ranges, missing facts or divide by zero", () => {
+  const make = (id: string, value: string, unit?: string) => product(id, { specs: [{ key: "weight", label: "წონა", value, unit }] });
+  const products = [make("a", "10", "კგ"), make("b", "12-15", "კგ"), make("c", "20", "kg"), make("d", "20")];
+  const deltas = (ps: ChoiceProduct[]) => comparisonDeltas(buildComparisonRows(ps).find(r => r.key === "spec:weight")!, ps);
+  assert.deepEqual(deltas(products), [null, null, null, null]);
+  assert.deepEqual(deltas([make("zero", "0", "კგ"), products[0]]), [null, null]);
+  assert.deepEqual(deltas([make("missing", " ", "კგ"), products[0]]), [null, null]);
+  assert.deepEqual(deltas([make("a", "10", "კგ"), make("b", "0", "კგ")]), [null, -100]);
+  assert.deepEqual(deltas([make("a", "10", "კგ"), make("b", "1,000", "კგ")]), [null, null]);
 });

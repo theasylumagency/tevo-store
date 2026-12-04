@@ -1,5 +1,4 @@
-/* One Lab design vocabulary. Applied at the presentation boundary (and isolated
-   preview), never to the admin shell or the Standard storefront. */
+/* Legacy opening/header palette: frozen to preserve the approved RODO hero. */
 .theme {
   --lab-carbon: #1d1f1f;
   --lab-graphite: #2b2d2d;
@@ -26,6 +25,8 @@
   --radius-2xl: 4px;
   --store-radius: 3px;
   --store-radius-lg: 4px;
+  --rodo-button-radius: var(--store-radius);
+  --rodo-motion: 0ms;
 }
 .dark {
   --bg: var(--lab-carbon);
@@ -38,4 +39,81 @@
   --accent-soft: #44413a;
   --warn: #ffd792;
   --warn-soft: #45341d;
+}
+
+/* RODO Industrial Field System v1.0. Brand-owned semantic tokens.
+   Field paper for commerce; iron for editorial and technical reading. */
+.field {
+  --rodo-paper: #F3EFE6;
+  --rodo-paper-raised: #FAF7F2;
+  --rodo-paper-dim: #E6DFD1;
+  --rodo-paper-high: #E0D8C8;
+  --rodo-charcoal: #1A1917;
+  --rodo-iron: #141311;
+  --rodo-iron-surface: #1D1C19;
+  --rodo-iron-elevated: #282622;
+  --rodo-iron-border: #3D3A34;
+  --rodo-muted-on-iron: #B5AEA0;
+  --rodo-orange: #E44D26;
+  --rodo-orange-action: #C33D14;
+  --rodo-lime: #C8E224;
+  --rodo-success: #2E7D32;
+  --rodo-warning: #9A5B00;
+  --rodo-error: #BA1A1A;
+  --rodo-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --rodo-motion: 120ms;
+  --rodo-button-radius: 4px;
+  --rodo-feature-radius: 12px;
+  --rodo-type-headline: clamp(1.5rem, 3vw, 2.125rem);
+  --rodo-type-section: clamp(1.375rem, 2.5vw, 2rem);
+  --rodo-type-body: 1rem;
+  --rodo-type-label: .875rem;
+  --rodo-space-sm: 8px;
+  --rodo-space-md: 16px;
+  --rodo-space-lg: 24px;
+  --rodo-space-xl: 32px;
+  --store-title-size: var(--rodo-type-headline);
+  --store-heading-size: var(--rodo-type-section);
+  --lab-carbon: var(--rodo-charcoal);
+  --lab-graphite: var(--rodo-iron-elevated);
+  --lab-concrete: var(--rodo-paper);
+  --lab-paper: var(--rodo-paper-raised);
+  --lab-orange: var(--rodo-orange);
+  --lab-orange-ink: var(--rodo-orange-action);
+  --lab-mutation: var(--rodo-lime);
+  --bg: var(--rodo-paper);
+  --surface: var(--rodo-paper-raised);
+  --ink: var(--rodo-charcoal);
+  --ink-2: #57524A;
+  --line: #D4CEC2;
+  --accent: var(--rodo-orange-action);
+  --accent-ink: #fff;
+  --accent-soft: #FFE6DE;
+  --warn: var(--rodo-warning);
+  --warn-soft: #FBF0DC;
+  --rodo-stock: var(--rodo-success);
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --store-radius: 8px;
+  --store-radius-lg: 12px;
+}
+.iron {
+  --bg: var(--rodo-charcoal);
+  --surface: var(--rodo-iron-elevated);
+  --ink: var(--rodo-paper);
+  --ink-2: var(--rodo-muted-on-iron);
+  --line: var(--rodo-iron-border);
+  --accent: #FF7852;
+  --accent-ink: #3C0800;
+  --accent-soft: #3D302A;
+  --warn: #FFD792;
+  --warn-soft: #45341D;
+  --rodo-stock: var(--rodo-lime);
+}
+@media (prefers-reduced-motion: reduce) {
+  .field { --rodo-motion: 0ms; }
 }
