@@ -64,12 +64,20 @@ export const valikoDefaults: ValikoEditorial = {
   filmTitles: { valiko: "საუბარი ფერმაში", goga: "საუბარი მარანში", nino: "საუბარი აჭარაში" },
 };
 
+/** RODO's own film captions; the frozen Lab keeps its editorial defaults. */
+export const rodoFilmTitleDefaults: Record<ValikoFilm, string> = {
+  valiko: "რომელი მოტობლოკი გჭირდება სინამდვილეში?",
+  goga: "რას გეტყვის ფერმერი, სანამ ტექნიკას იყიდი",
+  nino: "ყველა ნაკვეთს ერთი პასუხი არ აქვს",
+};
+
 export interface HomeDocument {
   valiko: ValikoEditorial;
   /** Empty only for pre-v3 documents: inherit the former picks configuration. */
   rodoGroups: RodoGroup[];
   rodoHero: HomePhoto;
   rodoFilmCovers: Record<ValikoFilm,string>;
+  rodoFilmTitles: Record<ValikoFilm,string>;
   preset: Preset;
   layouts: Record<Preset, Block[]>;
   intro: HomePhoto & { title: string; text: string; target: HomeTarget };
@@ -92,6 +100,7 @@ export function initialHome(): HomeDocument {
     rodoGroups: [],
     rodoHero: { photo: "", mobilePhoto: "", focalX: 50, focalY: 50 },
     rodoFilmCovers: { valiko: "", goga: "", nino: "" },
+    rodoFilmTitles: { ...rodoFilmTitleDefaults },
     preset: "catalog",
     layouts: { catalog: ["catalog", "picks"], offer: ["offer", "catalog", "picks"], guide: ["guide", "catalog", "picks"] },
     intro: { title: t("home.title"), text: t("home.lead"), photo: "", mobilePhoto: "", focalX: 50, focalY: 50,
@@ -124,6 +133,7 @@ export function normalizeHome(input: unknown): HomeDocument {
     rodoGroups: Array.isArray(source.rodoGroups) ? source.rodoGroups.slice(0, MAX_RODO_GROUPS) : [],
     rodoHero: { ...base.rodoHero, ...source.rodoHero },
     rodoFilmCovers: { ...base.rodoFilmCovers, ...source.rodoFilmCovers },
+    rodoFilmTitles: { ...base.rodoFilmTitles, ...source.rodoFilmTitles },
     layouts: { ...base.layouts, ...source.layouts },
     intro: { ...base.intro, ...source.intro, target: { ...base.intro.target, ...source.intro?.target } },
     offer: { ...base.offer, ...source.offer },

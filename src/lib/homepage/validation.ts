@@ -49,6 +49,7 @@ const schema = z.object({
   })).max(MAX_RODO_GROUPS).refine(groups => new Set(groups.map(g => g.id)).size === groups.length).default([]),
   rodoHero: z.object(media).default(defaults.rodoHero),
   rodoFilmCovers: z.object({ valiko: photo, goga: photo, nino: photo }).default(defaults.rodoFilmCovers),
+  rodoFilmTitles: z.object({ valiko: title, goga: title, nino: title }).default(defaults.rodoFilmTitles),
   picks: collection,
   iron: z.object({ mode: z.enum(["auto", "manual", "hidden"]),
     ids: z.array(sku).max(4).refine(a => new Set(a).size === a.length),

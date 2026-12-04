@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getImageProps } from "next/image";
-import { initialHome } from "@/lib/homepage/model";
+import { initialHome, rodoFilmTitleDefaults, valikoFilms, type ValikoFilm } from "@/lib/homepage/model";
 import type { HomePresentationModel } from "@/components/homepage/prepare";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
 import { HomeImage, HomeDailyPick, HomeSections, HomeProductCards } from "@/components/homepage/HomeBlocks";
@@ -39,11 +39,10 @@ function LeverDiagram() {
   </div>;
 }
 
-/** Local, replaceable art direction. A published farm-film still is a temporary
- * fallback until the Stitch photograph is uploaded through the homepage editor. */
+/** Approved campaign image, replaceable through the homepage editor. */
 function HeroVisual({ model }: { model: HomePresentationModel }) {
   const { rodoHero } = model.doc;
-  const fallback = "/valiko/v1/valiko-poster.webp";
+  const fallback = "/rodo/v3/hero-image.webp";
   const local = (file: string) => file && model.available.has(file) ? "/media/" + file : "";
   const desktop = local(rodoHero.photo) || local(rodoHero.mobilePhoto) || fallback;
   const mobile = local(rodoHero.mobilePhoto) || desktop;
@@ -67,6 +66,8 @@ function HeroVisual({ model }: { model: HomePresentationModel }) {
 export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresentationModel; searchIndex: CatalogSearchIndex; ironCards: IronCardModel[] }) {
   const { doc, available, introPhoto, previewScreen, entryBrands, entryTasks, contact, hasIntroAction, introTarget } = model;
   const defaults = initialHome().intro;
+  const filmTitles = Object.fromEntries(valikoFilms.map(id => [id, doc.rodoFilmTitles[id].trim() || rodoFilmTitleDefaults[id]])) as Record<ValikoFilm,string>;
+  const covers = Object.fromEntries(valikoFilms.map(id => [id, available.has(doc.rodoFilmCovers[id]) ? "/media/" + doc.rodoFilmCovers[id] : "/rodo/v3/" + id + "-cover.webp"])) as Record<ValikoFilm,string>;
   const editorialTitle = doc.intro.title.trim();
   const editorialText = doc.intro.text.trim();
   const showEditorial = !!(introPhoto || hasIntroAction ||
@@ -123,7 +124,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
       </section>)}
       <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
-      <ValikoSection content={doc.valiko} previewScreen={previewScreen} className={theme.iron} covers={Object.fromEntries(Object.entries(doc.rodoFilmCovers).filter(([,file]) => available.has(file)).map(([id,file]) => [id,"/media/"+file]))}/>
+      <ValikoSection content={{ ...doc.valiko, filmTitles }} previewScreen={previewScreen} className={theme.iron} covers={covers}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
           <h2 id="lab-editorial-title" data-testid="lab-editorial-title" className={foundation.sectionTitle}>{editorialTitle || defaults.title}</h2>

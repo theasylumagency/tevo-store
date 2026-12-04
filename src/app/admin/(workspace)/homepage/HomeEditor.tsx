@@ -519,7 +519,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
       <TextField long label="ვალიკოს შესავალი" value={doc.valiko.description} onChange={description => patch("valiko", { description })}/>
       <TextField label="ვიდეოების სექციის სათაური" value={doc.valiko.shelfTitle} onChange={shelfTitle => patch("valiko", { shelfTitle })}/>
       {valikoFilms.map((id, index) => <TextField key={id} label={`ვიდეო ${index + 1} — სათაური`}
-        value={doc.valiko.filmTitles[id]} onChange={title => patch("valiko", { filmTitles: { ...doc.valiko.filmTitles, [id]: title } })}/>)}
+        value={presentation === "rodo" ? doc.rodoFilmTitles[id] : doc.valiko.filmTitles[id]} onChange={title => presentation === "rodo" ? edit(prev => ({ ...prev, rodoFilmTitles: { ...prev.rodoFilmTitles, [id]: title } })) : patch("valiko", { filmTitles: { ...doc.valiko.filmTitles, [id]: title } })}/>)}
       {presentation === "rodo" && valikoFilms.map((id,index) => <PhotoField key={id} label={`ვიდეო ${index + 1} — 4:3 ყდა`} value={doc.rodoFilmCovers[id]} photos={photos} uploading={uploading} onUpload={uploadPhoto}
         onChange={file => edit(prev => ({ ...prev, rodoFilmCovers: { ...prev.rodoFilmCovers, [id]: file } }))}/>)}
     </section>}
