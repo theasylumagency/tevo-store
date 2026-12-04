@@ -95,13 +95,13 @@ const headings = [
   { evidence: "related", title: "კატალოგში დაკავშირებული ნაწილები", text: "თავსებადობა დასაზუსტებელია." },
 ] as const;
 type EquipmentState = { id: string; result: EquipmentResult | null; error: "missing" | "failed" | null };
-export function EquipmentView({ index, close, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
+export function EquipmentView({ index, close, modelId, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; modelId?:string; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
   const options = useMemo(()=>equipmentOptions(index),[index]);
   const brands = useMemo(()=>[...new Map(options.map(p=>[p.brandId!,p.brandName ?? p.brandId!])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"ka")),[options]);
   const equipment = useEquipment();
   const saved = equipment.saved;
   const [brand, setBrand] = useState(initialBrand && brands.some(([id])=>id===initialBrand)?initialBrand:"");
-  const initial = options.find(p => p.id === equipment.active && (!initialBrand || p.brandId === initialBrand) &&
+  const initial = options.find(p => p.id === (modelId ?? equipment.active) && (!initialBrand || p.brandId === initialBrand) &&
     (!taskContext || getDecisionTask(taskContext)?.types.includes(p.typeId)));
   const [id, setLocalId] = useState(initial?.id ?? "");
   function setId(value: string) {
@@ -111,7 +111,7 @@ export function EquipmentView({ index, close, initialBrand, taskContext, maxQuan
   const task=getDecisionTask(taskContext);
   const [type,setType]=useState(task?.types.length===1?task.types[0]:"");
   const [query,setQuery]=useState("");
-  const [detail,setDetail]=useState(Boolean(initial));
+  const [detail,setDetail]=useState(Boolean(modelId && initial));
   const resultRef=useRef<HTMLDivElement>(null);
   const controlRef=useRef<HTMLSelectElement>(null);
   const [state, setState] = useState<EquipmentState | null>(null);

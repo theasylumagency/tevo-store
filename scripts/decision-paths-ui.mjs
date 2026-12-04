@@ -101,6 +101,11 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     const section=visible(page.getByTestId("task-products"));
     await section.locator("[data-product-card]").first().waitFor();
     assert.deepEqual(await section.locator("[data-product-card]").evaluateAll(els=>els.map(el=>el.getAttribute("data-product-card")).sort()),expected);
+    const machine=catalog.products.find(p=>p.id===result.machine.id);
+    await page.goto(base+"/p/"+machine.slug);
+    await visible(page.getByRole("button",{name:"ამ მოდელის ნაწილები",exact:true})).click();
+    await visible(page.getByTestId("mega-equipment").getByRole("heading",{name:machine.name,exact:true})).waitFor();
+    await page.keyboard.press("Escape");
     await page.goto(base+productUrl);
     await visible(page.getByTestId("product-decision-help").locator('a[href="/choose/soil"]')).waitFor();
     assert.equal((await page.goto(base+"/choose/not-a-task")).status(),404);

@@ -14,7 +14,7 @@ export function EquipmentPartsButton({ id }: { id: string }) {
       className={ui.secondaryAction}
       onClick={() => {
         equipment.select(id);
-        panel.openPanel("equipment");
+        panel.openPanel("equipment", undefined, undefined, id);
       }}
     >
       ამ მოდელის ნაწილები
