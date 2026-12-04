@@ -78,18 +78,18 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           <Gallery key={p.id} images={images} alt={p.name} emptyLabel={t("product.no_photo")} />
         </div>
 
-        {rodo && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
-          <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
-          <dl className={styles.highlights}>
-            {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
-          </dl>
-        </section>}
         <section className={styles.purchase} aria-label={productCopy.price}>
           <p className={styles.priceLabel}>{productCopy.price}</p>
           <Price price={p.price} size="lg" />
           <p className={styles.availability} data-status={p.availability.status}>
             <span aria-hidden="true" />{t(`product.availability.${p.availability.status}` as MessageKey)}
           </p>
+          {rodo && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
+            <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
+            <dl className={styles.highlights}>
+              {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
+            </dl>
+          </section>}
           {preview ? <div className={styles.previewAction}>
             <button className={ui.primaryAction} type="button" disabled>{productCopy.previewAction}</button>
             <p>{productCopy.previewHint}</p>

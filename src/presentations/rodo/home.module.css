@@ -109,7 +109,7 @@
 .lab[data-home-presentation="rodo"] [data-home-category-grid] { background: transparent; padding: 0; gap: 12px; }
 .lab[data-home-presentation="rodo"] [data-home-category-grid] > a { border: 1px solid var(--line); border-radius: var(--store-radius); }
 .lab[data-home-presentation="rodo"] [data-home-category-grid] > a:hover { border-color: var(--accent); }
-.lab[data-home-presentation="rodo"] #valiko { border-radius: var(--rodo-feature-radius); overflow: clip; }
+.lab[data-home-presentation="rodo"] [id="valiko"] { border-radius: var(--rodo-feature-radius); overflow: clip; }
 @container (min-width: 52rem) {
   .lab[data-home-presentation="rodo"] [data-home-paths="rodo"] [data-lab-path-grid][data-contact] {
     grid-template-columns: minmax(0,1.45fr) repeat(3,minmax(0,1fr));

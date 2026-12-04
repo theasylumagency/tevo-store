@@ -64,6 +64,16 @@
   --rodo-motion: 120ms;
   --rodo-button-radius: 4px;
   --rodo-feature-radius: 12px;
+  --rodo-type-headline: clamp(1.5rem, 3vw, 2.125rem);
+  --rodo-type-section: clamp(1.375rem, 2.5vw, 2rem);
+  --rodo-type-body: 1rem;
+  --rodo-type-label: .875rem;
+  --rodo-space-sm: 8px;
+  --rodo-space-md: 16px;
+  --rodo-space-lg: 24px;
+  --rodo-space-xl: 32px;
+  --store-title-size: var(--rodo-type-headline);
+  --store-heading-size: var(--rodo-type-section);
   --lab-carbon: var(--rodo-charcoal);
   --lab-graphite: var(--rodo-iron-elevated);
   --lab-concrete: var(--rodo-paper);
