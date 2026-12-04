@@ -91,16 +91,17 @@ export function WorkView({index,initialTask,close,openEquipment,maxQuantity}:{in
 const headings = [
   { evidence: "fits", title: "ამ მოდელზე მითითებული თავსებადობა", text: "კატალოგში კონკრეტული მოდელია მითითებული." },
   { evidence: "same_size", title: "ზომით ემთხვევა — გადაამოწმე", text: "ზომის დამთხვევა სრულ თავსებადობას არ ადასტურებს." },
+  { evidence: "parameter", title: "მახასიათებლით ემთხვევა", text: "შეადარე ნაწილის სამაგრი, ლილვი და ზუსტი მოდელი." },
   { evidence: "related", title: "კატალოგში დაკავშირებული ნაწილები", text: "თავსებადობა დასაზუსტებელია." },
 ] as const;
 type EquipmentState = { id: string; result: EquipmentResult | null; error: "missing" | "failed" | null };
-export function EquipmentView({ index, close, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
+export function EquipmentView({ index, close, modelId, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; modelId?:string; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
   const options = useMemo(()=>equipmentOptions(index),[index]);
   const brands = useMemo(()=>[...new Map(options.map(p=>[p.brandId!,p.brandName ?? p.brandId!])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"ka")),[options]);
   const equipment = useEquipment();
   const saved = equipment.saved;
   const [brand, setBrand] = useState(initialBrand && brands.some(([id])=>id===initialBrand)?initialBrand:"");
-  const initial = options.find(p => p.id === equipment.active && (!initialBrand || p.brandId === initialBrand) &&
+  const initial = options.find(p => p.id === (modelId ?? equipment.active) && (!initialBrand || p.brandId === initialBrand) &&
     (!taskContext || getDecisionTask(taskContext)?.types.includes(p.typeId)));
   const [id, setLocalId] = useState(initial?.id ?? "");
   function setId(value: string) {
@@ -110,7 +111,7 @@ export function EquipmentView({ index, close, initialBrand, taskContext, maxQuan
   const task=getDecisionTask(taskContext);
   const [type,setType]=useState(task?.types.length===1?task.types[0]:"");
   const [query,setQuery]=useState("");
-  const [detail,setDetail]=useState(false);
+  const [detail,setDetail]=useState(Boolean(modelId && initial));
   const resultRef=useRef<HTMLDivElement>(null);
   const controlRef=useRef<HTMLSelectElement>(null);
   const [state, setState] = useState<EquipmentState | null>(null);
@@ -179,7 +180,7 @@ export function EquipmentView({ index, close, initialBrand, taskContext, maxQuan
       : current.result && <>
         <header className={css.heading}><p>შენი ტექნიკა</p><h3>{current.result.machine.name}</h3><Link href={current.result.machine.href} onNavigate={close} className={ui.quietAction}>მოდელის მონაცემები</Link></header>
         {saved.includes(id) ? <p className="text-sm font-semibold text-accent">შენახულია ამ ბრაუზერში</p> : <button type="button" data-testid="save-equipment" className={ui.secondaryAction} disabled={saved.length>=10} onClick={()=>persist(id, true)}>ჩემი ტექნიკის შენახვა</button>}
-        {current.result.candidates.length===0 && <div className={ui.notice}>ამ მოდელისთვის კატალოგში ნაწილის პირდაპირი კავშირი ჯერ არ არის მითითებული. ეს არ ნიშნავს, რომ შესაბამისი ნაწილი არ არსებობს.</div>}
+        {current.result.candidates.length===0 && <div className={ui.notice}>ამ მოდელისთვის ნაწილი ჯერ ვერ მოვძებნეთ. თუ კონკრეტულ ნაწილს ეძებ, მოგვწერე მისი დასახელება და ტექნიკის მოდელი.</div>}
         {headings.map(h=>{const items=current.result!.candidates.filter(c=>c.evidence===h.evidence);return items.length>0&&<section key={h.evidence} className={css.role} data-evidence={h.evidence}>
           <h4>{h.title} · {items.length}</h4><p>{h.text}</p>
           <div className={css.previewGrid}>{items.map(c=><div key={c.id}><PanelProductCard product={c} evidence={c.evidence} maxQuantity={maxQuantity} close={close}/>{c.reason&&<p className={css.unknown}>{c.reason}</p>}</div>)}</div>

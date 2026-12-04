@@ -77,3 +77,16 @@ test("equipment result preserves published price and stock, no invented photo",(
   assert.equal(result.candidates[0].image,null);
   assert.ok(canAddEquipment(result.candidates[0]));
 });
+
+test("reviewed fields explain parameter matches, while quick purchase requires explicit fit",()=>{
+  const facts={kind:"part" as const,engine:null,tire:"5.00-12",axle:null};
+  const machine=item("machine",{product_type:"MOTOBLOCK",reviewed_fitment:{...facts,kind:"model",engine:"170F"}});
+  const tire=item("wheel",{product_type:"TIRE",reviewed_fitment:facts});
+  const engine=item("engine",{product_type:"ENGINE",reviewed_fitment:{...facts,engine:"170F",tire:null}});
+  const conflict=item("wrong",{product_type:"ENGINE",reviewed_fitment:{...facts,engine:"177F"}});
+  const explicit=item("plow",{product_type:"AGRI_ATTACHMENT",relations:[{type:"fits",product_id:"machine"}]});
+  const result=equipmentResult({...catalog,products:[machine,tire,engine,conflict,explicit]},"machine")!;
+  assert.deepEqual(result.candidates.map(c=>[c.id,c.evidence]),[["plow","fits"],["wheel","same_size"],["engine","parameter"]]);
+  assert.match(result.candidates[2].reason!,/170F/);
+  assert.equal(canAddEquipment({...result.candidates[2],price:50,availability:"in_stock"}),false);
+});
