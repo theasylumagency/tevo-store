@@ -49,7 +49,13 @@ async function InfoContent({ params }: PageProps<"/info/[slug]">) {
           <Link href="/info/warranty">{t("legal.warranty")}</Link>
         </div>}
         {(slug === "warranty" || slug === "delivery") && <Link href="/info/contact" className="mt-4 inline-block underline">{t("legal.contact")}</Link>}
-        {slug === "privacy" && <AnalyticsPreferenceControl />}
+        {(slug === "warranty" || slug === "terms") && <p className="mt-4">
+          <a className="underline" href="https://gcca.gov.ge/index.php?m=401">განცხადების წარდგენა კონკურენციისა და მომხმარებლის დაცვის სააგენტოში</a>
+        </p>}
+        {slug === "privacy" && <>
+          <p className="my-4"><a className="underline" href="https://pdp.sao.ge/ka/content/1047/General-Information">პერსონალური მონაცემების შესახებ საჩივრის წარდგენა</a></p>
+          <AnalyticsPreferenceControl />
+        </>}
       </article>
     </div>
   );
