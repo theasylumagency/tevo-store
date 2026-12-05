@@ -63,3 +63,13 @@ export function selectRodoGroups(doc: HomeDocument, catalog: Catalog, sales: str
   return [{ id: "rodo-fallback", title: "კატალოგიდან", text: "", href: "/search", fallback: true,
     source: "fallback", products: catalog.products.filter(p => p.visible).slice(0,4) }];
 }
+
+/** Placeholder for the future "ახლა ნახულობენ" shelf near the close of the page.
+ * Extra configured groups take this place; otherwise ATVs, never repeating the opening shelf. */
+export const RODO_CLOSING_FALLBACK_TYPE = "ATV";
+export function selectRodoClosingGroups(doc: HomeDocument, catalog: Catalog, opening: RodoGroupView[]): RodoGroupView[] {
+  if (opening.length > 1) return opening.slice(1);
+  const used = new Set(opening.flatMap(view => view.products.map(p => p.id)));
+  const view = resolveGroup(newRodoGroup("rodo-closing-fallback", RODO_CLOSING_FALLBACK_TYPE), catalog, [], used);
+  return view.products.length ? [{ ...view, fallback: true }] : [];
+}

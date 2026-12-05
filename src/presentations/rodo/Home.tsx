@@ -9,6 +9,8 @@ import { SearchBox } from "@/components/SearchBox";
 import type { IronCardModel } from "@/lib/homepage/iron";
 import { ValikoSection } from "@/components/homepage/ValikoSection";
 import { IronInNumbers } from "./IronInNumbers";
+import { HowToBuy } from "./HowToBuy";
+import type { RodoGroupView } from "@/lib/homepage/rodo-groups";
 import { ChevronIcon } from "@/components/StoreIcons";
 import foundation from "@/components/storefront/foundation.module.css";
 import shared from "@/components/homepage/home.module.css";
@@ -62,6 +64,18 @@ function HeroVisual({ model }: { model: HomePresentationModel }) {
   </div>;
 }
 
+function RodoShelf({ group, model, block, index }: { group: RodoGroupView; model: HomePresentationModel; block: string; index: number }) {
+  return <section className={shared.section} data-home-block={block} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
+    <div className={shared.sectionHead}>
+      <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
+      <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
+    </div>
+    {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
+    {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
+    {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
+  </section>;
+}
+
 /** Dialogue first; work tools and exploration remain optional. */
 export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresentationModel; searchIndex: CatalogSearchIndex; ironCards: IronCardModel[] }) {
   const { doc, available, introPhoto, previewScreen, entryBrands, entryTasks, contact, hasIntroAction, introTarget } = model;
@@ -111,10 +125,13 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         </div>
       </div>
       {priority.length > 0 && <HomeSections model={{ ...model, sections: priority }} offerIsPageHeading={false} afterPrimaryOffer={null}/>}
+      {/* Real products and prices right under the hero, so the first scroll reads as a store. */}
+      {model.rodoGroups[0] && <RodoShelf group={model.rodoGroups[0]} model={model} block="picks" index={0}/>}
       <div className={css.paths}>
         <DecisionEntry appearance="rodo" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
       <IronInNumbers cards={ironCards}/>
+      <HowToBuy contact={contact} delivery={model.purchase.delivery} pickupAddress={model.purchase.pickupAddress}/>
       <ValikoSection content={{ ...doc.valiko, filmTitles }} previewScreen={previewScreen} className={theme.iron} covers={covers}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
@@ -127,16 +144,8 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       <HomeSections model={{ ...model, sections: editorial }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <HomeDailyPick model={model}/>
       <HomeSections model={{ ...model, sections: closingService }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
-      {/* Decision point: after the whole story, products to choose from, then the category directory. */}
-      {model.rodoGroups.map((group,index) => <section key={group.id} className={shared.section} data-home-block={index === 0 ? "picks" : "rodo-group"} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
-        <div className={shared.sectionHead}>
-          <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
-          <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
-        </div>
-        {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
-        {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
-        {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
-      </section>)}
+      {/* Close: a second shelf (placeholder for "ახლა ნახულობენ"), then the category directory. */}
+      {model.rodoClosingGroups.map((group,index) => <RodoShelf key={group.id} group={group} model={model} block="rodo-group" index={index + 1}/>)}
       <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <HomeSections model={{ ...model, sections: closingCatalog }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
     </div>

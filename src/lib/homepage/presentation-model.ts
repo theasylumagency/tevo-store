@@ -8,7 +8,7 @@ import { machineTypes } from "@/lib/decisions/mega-panel";
 import { formatPrice } from "@/lib/format";
 import { featuredCategories, homeSelection, resolveHomeTarget } from "./selection";
 import type { HomeDocument, ServiceItem } from "./model";
-import { selectRodoGroups } from "./rodo-groups";
+import { selectRodoClosingGroups, selectRodoGroups } from "./rodo-groups";
 
 interface HomePresentationSources {
   index: CatalogIndex;
@@ -67,9 +67,10 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const offerPhoto = candidate && available.has(candidate) ? candidate : available.has(doc.offer.mobilePhoto) ? doc.offer.mobilePhoto : "";
   const adviceHref = resolveHomeTarget(doc.advice.target, index.catalog);
   const selectedServices = doc.service.items.flatMap(id => services[id] ? [{ id, ...services[id]! }] : []);
+  const rodoGroups = selectRodoGroups(doc, index.catalog, sales);
   return {
     doc, offer, picks, seasonal, popular, sections, available, review, introPhoto, categories, categoryPhotos,
-    rodoGroups: selectRodoGroups(doc, index.catalog, sales),
+    rodoGroups, rodoClosingGroups: selectRodoClosingGroups(doc, index.catalog, rodoGroups),
     introTarget, hasIntroAction, badges, brands: index.brands, contact, entryBrands, entryTasks,
     primaryOffer, primaryGuide, offerPhoto, adviceHref, selectedServices,
   };

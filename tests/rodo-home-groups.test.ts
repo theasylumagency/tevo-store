@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import type { Catalog, Product } from "../src/lib/catalog/types";
 import { initialHome, newRodoGroup, normalizeHome } from "../src/lib/homepage/model";
-import { effectiveRodoGroups, selectRodoGroups } from "../src/lib/homepage/rodo-groups";
+import { effectiveRodoGroups, selectRodoClosingGroups, selectRodoGroups } from "../src/lib/homepage/rodo-groups";
 import { parseHome } from "../src/lib/homepage/validation";
 
 const source: Catalog = JSON.parse(readFileSync("data/catalog.json","utf8"));
@@ -33,4 +33,18 @@ test("missing selections fall back honestly; no catalog products are invented",(
   const doc=initialHome();doc.rodoGroups=[{...newRodoGroup("sales"),source:"sales",title:"ყველაზე გაყიდვადი"}];
   assert.equal(selectRodoGroups(doc,catalog,[])[0].fallback,true);
   assert.equal(selectRodoGroups(doc,{...catalog,products:[]},[])[0].products.length,0);
+});
+
+test("closing shelf: extra configured groups take the slot, otherwise ATVs without repeating the opening shelf",()=>{
+  const doc=initialHome();
+  const opening=selectRodoGroups(doc,catalog,[]);
+  const closing=selectRodoClosingGroups(doc,catalog,opening);
+  assert.equal(closing.length,1);
+  assert.ok(closing[0].products.length>0 && closing[0].products.every(p=>p.product_type==="ATV"));
+  assert.ok(!closing[0].products.some(p=>opening[0].products.includes(p)));
+  doc.rodoGroups=[newRodoGroup("a"),newRodoGroup("b")];
+  const configured=selectRodoGroups(parseHome(doc),catalog,[]);
+  assert.deepEqual(selectRodoClosingGroups(doc,catalog,configured).map(g=>g.id),["b"]);
+  const noAtv:Catalog={...catalog,products:catalog.products.filter(p=>p.product_type!=="ATV")};
+  assert.deepEqual(selectRodoClosingGroups(initialHome(),noAtv,selectRodoGroups(initialHome(),noAtv,[])),[]);
 });
