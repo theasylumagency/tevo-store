@@ -1,14 +1,7 @@
 import { Fragment } from "react";
 import type { StoreConfig } from "@/config/store";
 import type { Block } from "@/content/legal";
-
-
-function lookup(store: StoreConfig, key: string): string | null {
-  if (key === "site") return (process.env.PUBLIC_BASE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "") || null;
-  const [group, field] = key.split(".") as ["legal" | "contact", string];
-  const v = (store[group] as unknown as Record<string, string | null> | undefined)?.[field];
-  return v ?? null;
-}
+import { legalValue } from "@/content/purchase-documents";
 
 /** Renders "{{legal.name}}"-style placeholders; missing public values are disclosed without internal field names. */
 function Fill({ text, store }: { text: string; store: StoreConfig }) {
@@ -18,7 +11,7 @@ function Fill({ text, store }: { text: string; store: StoreConfig }) {
       {parts.map((part, i) => {
         const m = part.match(/^\{\{([a-zA-Z.]+)\}\}$/);
         if (!m) return <Fragment key={i}>{part}</Fragment>;
-        const v = lookup(store, m[1]);
+        const v = legalValue(store, m[1]);
         return v ? <Fragment key={i}>{v}</Fragment>
           : <mark key={i} className="rounded bg-warn-soft px-1 text-warn">მონაცემი ჯერ გამოქვეყნებული არ არის</mark>;
       })}

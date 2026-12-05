@@ -43,6 +43,11 @@ function merge(base: StoreSettings, saved: unknown): StoreSettings {
   };
 }
 
+export function storeProfileFromSettings(store: StoreConfig, saved: unknown): StoreConfig {
+  const { legal, contact } = merge(defaults(store), saved);
+  return { ...store, legal, contact };
+}
+
 async function load(storeId: string, base: StoreSettings) {
   const db = await getDb();
   const [row] = await db.select().from(storeSettings).where(eq(storeSettings.storeId, storeId));

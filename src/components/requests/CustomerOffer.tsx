@@ -36,7 +36,11 @@ export function CustomerOffer({ id, token, offers, convertedOrderUrl, result, cl
           <input type="checkbox" name="terms" required className="mt-1" />
           <span>ვეთანხმები შეთავაზების სრულ ღირებულებას, მიღების პირობებსა და <Link href="/info/terms" target="_blank" className="underline">წესებს და პირობებს</Link>. თანხას გადავიხდი მიღებისას.</span>
         </label>
-        <button type="submit" className={ui.primaryAction} data-testid="accept-offer">მიღება და შეკვეთის გაფორმება</button>
+        <p className="flex flex-wrap gap-4 text-sm underline">
+          <Link href="/info/returns" target="_blank">დაბრუნების პირობები</Link>
+          <Link href="/info/warranty" target="_blank">გარანტია და სერვისი</Link>
+        </p>
+        <button type="submit" className={ui.primaryAction} data-testid="accept-offer">შეთავაზების მიღება და შეკვეთა მიღებისას გადახდით</button>
       </form>
       <form action={decideOfferAction} className="space-y-2 border-t border-line pt-3">
         {hidden()}<input type="hidden" name="decision" value="clarify" />

@@ -4,10 +4,11 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Catalog } from "../../src/lib/catalog/types";
+import { getStore } from "../../src/config/store";
 import { getDb, schema } from "../../src/db";
 import { readPublication } from "../../src/lib/catalog/published";
 import { quotePublication } from "../../src/lib/orders/quote";
-import { CheckoutError, createOrder } from "../../src/lib/orders/service";
+import { CheckoutError, createOrder, getOrderDocument } from "../../src/lib/orders/service";
 import { availablePaymentMethods } from "../../src/lib/payments/providers";
 
 test("confirmed terms are mandatory before an order or payment can be created", async () => {
@@ -44,6 +45,13 @@ test("confirmed terms are mandatory before an order or payment can be created", 
     assert.equal((await db.select().from(schema.payments)).length, 0);
     assert.deepEqual(quotePublication([items[0]], catalog).problems, []);
     assert.equal(quotePublication([items[0]], catalog).deliveryFee, null);
+    await db.insert(schema.storeSettings).values({ storeId: "standard", data: { legal: { name: "ორიგინალი გამყიდველი" } } });
+    const order = await createOrder({ ...base, termsVersion: getStore().termsVersion, items: [items[0]], paymentMethod: "cash", deliveryMethod: "pickup" });
+    await db.update(schema.storeSettings).set({ data: { legal: { name: "შემდეგი გამყიდველი" } } });
+    const saved = await getOrderDocument(order.order.id);
+    assert.ok(saved && saved.includes("ორიგინალი გამყიდველი"));
+    assert.ok(saved.includes("ხელშეკრულებაზე უარის თქმის ფორმა") && saved.includes(confirmed.name));
+    assert.ok(!saved.includes("შემდეგი გამყიდველი") && !saved.includes("{{"));
     process.env.PAYMENTS_MODE = "live";
     Object.assign(process.env, { BOG_CLIENT_ID_STANDARD: "fixture", BOG_CLIENT_SECRET_STANDARD: "fixture",
       TBC_API_KEY_STANDARD: "fixture", TBC_CLIENT_ID_STANDARD: "fixture", TBC_CLIENT_SECRET_STANDARD: "fixture" });

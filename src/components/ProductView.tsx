@@ -124,6 +124,8 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
               </li>}
             </ul>
             <Link href="/info/delivery" className={ui.quietAction}>{productCopy.deliveryDetails}</Link>
+            <Link href="/info/returns" className={ui.quietAction}>დაბრუნების პირობები</Link>
+            <Link href="/info/warranty" className={ui.quietAction}>გარანტია და სერვისი</Link>
           </div>}
         </section>
 

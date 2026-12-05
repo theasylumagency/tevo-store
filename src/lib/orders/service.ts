@@ -178,6 +178,12 @@ export async function getOrderForCustomer(number: string, token: string | undefi
   return data;
 }
 
+export async function getOrderDocument(orderId: string) {
+  const db = await getDb();
+  const [document] = await db.select().from(schema.orderDocuments).where(eq(schema.orderDocuments.orderId, orderId));
+  return document?.body ?? null;
+}
+
 /** /o/<code> → full order link (used in SMS). */
 export async function resolveShortCode(code: string) {
   if (!/^[0-9A-Za-z]{8}$/.test(code)) return null;

@@ -232,6 +232,9 @@ try {
   await blockedProduct.waitForURL(url => url.pathname.startsWith("/order/") && url.searchParams.has("t"));
   const offerOrderUrl = blockedProduct.url();
   await visible(blockedProduct.getByTestId("order-thanks")).waitFor();
+  const documentLink = visible(blockedProduct.locator('a[download^="order-"]'));
+  const documentBody = decodeURIComponent((await documentLink.getAttribute("href")).split(",").slice(1).join(","));
+  assert.ok(documentBody.includes("ხელშეკრულებაზე უარის თქმის ფორმა") && documentBody.includes("გარანტია და სერვისი"));
   assert.match(await visible(blockedProduct.getByTestId("order-total")).innerText(), /1235/);
   await blockedProduct.goto(receiptUrl);
   assert.equal(await visible(blockedProduct.getByRole("link", { name: "შეკვეთის ნახვა", exact: true })).getAttribute("href"), new URL(offerOrderUrl).pathname + new URL(offerOrderUrl).search);

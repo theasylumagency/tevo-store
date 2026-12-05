@@ -52,15 +52,18 @@ const STORES: Record<string, Base> = {
     deliveryFee: null, maxQuantityPerLine: 20,
     contact: { phone: null, email: null, hours: null, pickupAddress: null, serviceAddress: null },
     legal: { name: null, idCode: null, legalAddress: null, director: null },
-    termsVersion: "2026-11-28", legalReviewed: false,
+    termsVersion: "2026-12-05", legalReviewed: false,
   },
   rodo: {
     id: "rodo", name: "Rodo", shortName: "Rodo", locale: "ka", currency: "GEL", phone: null,
     orderPrefix: "R", paymentMethods: ["card", "installment", "cash"], deliveryMethods: ["delivery", "pickup"],
     deliveryFee: null, maxQuantityPerLine: 20,
-    contact: { phone: null, email: null, hours: null, pickupAddress: null, serviceAddress: null },
-    legal: { name: null, idCode: null, legalAddress: null, director: null },
-    termsVersion: "2026-11-28", legalReviewed: false,
+    // Public merchant details from agro-trade.ge/contact-us. Saved storefront settings take precedence.
+    contact: { phone: "+995598850503", email: "agrotradegeo@gmail.com", hours: null,
+      pickupAddress: "თბილისი, წერეთლის გამზირი 147", serviceAddress: null },
+    legal: { name: "შპს „აგრო თრეიდი“", idCode: "431952452",
+      legalAddress: "საქართველო, თერჯოლის მუნიციპალიტეტი, სოფელი ზედა საზანო", director: null },
+    termsVersion: "2026-12-05", legalReviewed: false,
   },
 };
 
