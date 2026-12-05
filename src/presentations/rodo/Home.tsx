@@ -82,7 +82,8 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
   const extraCollections = collections.filter(({ key }) => key !== "picks");
   const closing = remaining.filter(({ key }) => key === "catalog" || key === "service");
   const editorial = remaining.filter(section => !collections.includes(section) && !closing.includes(section));
-  const orderedClosing = [...closing.filter(({ key }) => key === "service"), ...closing.filter(({ key }) => key === "catalog")];
+  const closingService = closing.filter(({ key }) => key === "service");
+  const closingCatalog = closing.filter(({ key }) => key === "catalog");
 
   return <div className={`${shared.home} ${theme.field} ${css.lab}`} data-home-preset={doc.preset} data-home-presentation="rodo" data-home-renderer="rodo">
     <div className={`${shared.stack} ${css.stack}`}>
@@ -114,16 +115,6 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         <DecisionEntry appearance="rodo" brands={entryBrands} tasks={entryTasks} contact={contact}/>
       </div>
       <IronInNumbers cards={ironCards}/>
-      {model.rodoGroups.map((group,index) => <section key={group.id} className={shared.section} data-home-block={index === 0 ? "picks" : "rodo-group"} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
-        <div className={shared.sectionHead}>
-          <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
-          <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
-        </div>
-        {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
-        {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
-        {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
-      </section>)}
-      <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <ValikoSection content={{ ...doc.valiko, filmTitles }} previewScreen={previewScreen} className={theme.iron} covers={covers}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
@@ -135,7 +126,19 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       </section>}
       <HomeSections model={{ ...model, sections: editorial }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <HomeDailyPick model={model}/>
-      <HomeSections model={{ ...model, sections: orderedClosing }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      <HomeSections model={{ ...model, sections: closingService }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      {/* Decision point: after the whole story, products to choose from, then the category directory. */}
+      {model.rodoGroups.map((group,index) => <section key={group.id} className={shared.section} data-home-block={index === 0 ? "picks" : "rodo-group"} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
+        <div className={shared.sectionHead}>
+          <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
+          <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
+        </div>
+        {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
+        {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
+        {group.products.length ? <HomeProductCards products={group.products} model={model}/> : <p className={foundation.lead}>პროდუქტები ჯერ არ ჩანს.</p>}
+      </section>)}
+      <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      <HomeSections model={{ ...model, sections: closingCatalog }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
     </div>
   </div>;
 }

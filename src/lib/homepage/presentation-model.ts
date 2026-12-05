@@ -30,6 +30,16 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
     available.has(doc.intro.mobilePhoto) ? doc.intro.mobilePhoto : "";
   const chosenCategories = featuredCategories(doc.categoryIds, nav);
   const categories = chosenCategories.length ? chosenCategories : nav;
+  // A chosen work-process photo wins; otherwise the first in-stock catalog photo keeps the card illustrated.
+  const categoryPhotos: Record<string, { file: string; editorial: boolean }> = {};
+  for (const category of categories) {
+    const chosen = doc.rodoCategoryPhotos[category.id];
+    if (chosen && available.has(chosen)) { categoryPhotos[category.id] = { file: chosen, editorial: true }; continue; }
+    const candidates = index.visible.filter(p => p.category === category.id);
+    const ranked = [...candidates.filter(p => p.availability.status === "in_stock"), ...candidates.filter(p => p.availability.status !== "in_stock")];
+    const file = ranked.map(p => mainImage(p)?.file).find(file => !!file && available.has(file));
+    if (file) categoryPhotos[category.id] = { file, editorial: false };
+  }
   const introTarget = resolveHomeTarget(doc.intro.target, index.catalog);
   const hasIntroAction = !!introTarget && !!doc.intro.target.label.trim();
   const contact=contactPresentation(store.contact);
@@ -58,7 +68,7 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const adviceHref = resolveHomeTarget(doc.advice.target, index.catalog);
   const selectedServices = doc.service.items.flatMap(id => services[id] ? [{ id, ...services[id]! }] : []);
   return {
-    doc, offer, picks, seasonal, popular, sections, available, review, introPhoto, categories,
+    doc, offer, picks, seasonal, popular, sections, available, review, introPhoto, categories, categoryPhotos,
     rodoGroups: selectRodoGroups(doc, index.catalog, sales),
     introTarget, hasIntroAction, badges, brands: index.brands, contact, entryBrands, entryTasks,
     primaryOffer, primaryGuide, offerPhoto, adviceHref, selectedServices,
