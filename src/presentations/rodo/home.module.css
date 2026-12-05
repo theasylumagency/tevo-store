@@ -155,3 +155,61 @@
 }
 
 .lab [data-home-block="rodo-group"] { border-top: 1px solid var(--line); padding-top: 1rem; }
+
+/* Illustrated category cards: photo, a dark translucent layer, then text.
+   The work-process photo is chosen per category in the homepage editor;
+   until then the first in-stock catalog photo keeps the card illustrated. */
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: clamp(14rem, 26cqi, 18rem);
+  border-color: transparent; background: var(--rodo-iron); color: var(--rodo-paper);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] [data-category-media] {
+  position: absolute; inset: 0; z-index: -2; width: auto; height: auto; margin: 0; background: var(--rodo-paper-raised);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] [data-category-media] img {
+  object-fit: cover; transition: transform var(--rodo-motion) ease-out;
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo]::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(20,19,17,.30) 0%, rgba(20,19,17,.42) 38%, rgba(20,19,17,.86) 72%, rgba(20,19,17,.94) 100%);
+}
+/* Catalog shots are usually on white: keep the machine readable, darken only where text sits. */
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo="catalog"] [data-category-media] img {
+  object-position: 50% 30%;
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo="catalog"]::after {
+  background: linear-gradient(180deg, rgba(20,19,17,.10) 0%, rgba(20,19,17,.18) 40%, rgba(20,19,17,.88) 66%, rgba(20,19,17,.96) 100%);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] [data-category-media] + span {
+  border-color: rgba(250,247,242,.28); background: rgba(20,19,17,.55); color: var(--rodo-lime);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] h3 {
+  margin-top: auto; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] > p { color: rgba(250,247,242,.82); }
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] > span:last-child {
+  width: 100%; margin-top: 0; padding-top: .6rem; border-top: 1px solid rgba(250,247,242,.22); color: var(--rodo-lime);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo]:hover {
+  border-color: var(--accent); background: var(--rodo-iron);
+}
+.lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo]:hover [data-category-media] img { transform: scale(1.03); }
+@container (max-width: 37.99rem) {
+  /* Photo cards replace the compact one-line mobile list with a two-column grid. */
+  .lab[data-home-presentation="rodo"] [data-home-category-grid]:has(> a[data-category-photo]) { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] {
+    display: flex; flex-direction: column; align-items: flex-start; min-height: 11.5rem; padding: .7rem; gap: .4rem;
+  }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] [data-category-media] + span { width: 2.3rem; height: 2.3rem; margin: 0; }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] h3 { font-size: .9rem; line-height: 1.35; }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] > p { display: none; }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] > span:last-child {
+    flex-direction: row; width: 100%; padding-top: .45rem; font-size: .75rem; white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo] [data-category-media] img { transition: none; }
+  .lab[data-home-presentation="rodo"] [data-home-category-grid] > a[data-category-photo]:hover [data-category-media] img { transform: none; }
+}
