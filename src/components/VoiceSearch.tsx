@@ -6,7 +6,7 @@ import { openVoiceMeter, watchVoicePause } from "./voice-pause";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Stage = "idle" | "permission" | "listening" | "transcribing";
-const labels: Record<Stage,string> = { idle: "ხმით ძებნა", permission: "მიკროფონი…", listening: "დასრულება", transcribing: "გადაგვაქვს…" };
+const labels: Record<Stage,string> = { idle: "ხმით ძიება", permission: "მიკროფონი…", listening: "დასრულება", transcribing: "გადაგვაქვს…" };
 export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [notice, setNotice] = useState("");
