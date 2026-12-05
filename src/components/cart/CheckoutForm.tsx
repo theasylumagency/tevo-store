@@ -20,9 +20,10 @@ interface Props {
   deliveryMethods: DeliveryMethod[];
   regions: readonly string[];
   testMode: boolean;
+  termsVersion: string;
 }
 
-export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode }: Props) {
+export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, termsVersion }: Props) {
   const cart = useCart();
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
@@ -120,6 +121,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
       // checked controls aligned with React state; successful checkout clears the cart and redirects.
       onReset={(event) => event.preventDefault()}
       className={styles.checkoutGrid} noValidate aria-busy={pending}>
+      <input type="hidden" name="termsVersion" value={termsVersion} />
       <input type="hidden" name="checkoutId" ref={attemptRef} />
       <input type="hidden" name="prices" value={JSON.stringify(Object.fromEntries((quote?.lines ?? []).map(l => [l.productId, l.unitPrice])))} />
       <input type="hidden" name="items" value={JSON.stringify(cart.items.map((i) => ({ productId: i.productId, qty: i.qty })))} />
@@ -213,6 +215,11 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
         {pricePending && <p className={`${ui.notice} ${styles.warning}`}>პროდუქტის ფასი დასაზუსტებელია. შეკვეთის გასაგრძელებლად გადახედეთ კალათას.</p>}
         {stockPending && <p className={`${ui.notice} ${styles.warning}`}>მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. <Link href="/request" className="underline underline-offset-4">მოთხოვნის გაგზავნა</Link>.</p>}
         {deliveryPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="delivery-confirmation-required">{cartCopy.deliveryConfirmation} <Link href="/request?delivery=delivery" className="underline underline-offset-4">სრული პირობების დაზუსტება</Link>.</p>}
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm underline">
+          <Link href="/info/delivery" target="_blank">{t("legal.delivery")}</Link>
+          <Link href="/info/returns" target="_blank">დაბრუნების პირობები</Link>
+          <Link href="/info/warranty" target="_blank">{t("legal.warranty")}</Link>
+        </div>
         <label className={styles.terms}>
           <input type="checkbox" name="terms" defaultChecked={v.terms === "on"} data-testid="terms"
                  disabled={fieldsDisabled} required aria-invalid={Boolean(err("terms"))} aria-describedby={err("terms") ? "checkout-terms-error" : undefined} />

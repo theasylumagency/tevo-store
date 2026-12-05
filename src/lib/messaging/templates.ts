@@ -66,7 +66,7 @@ function textItems(items: OrderItem[], o: Order) {
 
 /** All messages an event produces. Pure function: easy to read, easy to test. */
 export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[], store: StoreConfig,
-                              staff: { emails: string[]; telegram: string[] }): OutgoingMessage[] {
+                              staff: { emails: string[]; telegram: string[] }, purchaseDocument?: string | null): OutgoingMessage[] {
   const out: OutgoingMessage[] = [];
   const n = o.number!;
   const vars = { store: store.shortName, n, total: formatTetri(o.total)!, link: shortLink(o),
@@ -79,10 +79,11 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
   const customerEmail = (suffix: string, subjectKey: MessageKey, leadKey: MessageKey) => {
     if (!o.customerEmail) return;
     const subject = t(subjectKey, vars), lead = t(leadKey, vars);
+    const copy = purchaseDocument && (event === "order_created" || event === "payment_succeeded" || (event === "status_changed" && o.status === "confirmed")) ? purchaseDocument : "";
     out.push({ channel: "email", audience: "customer", recipient: o.customerEmail, subject,
-      body: `${lead}\n\n${textItems(items, o)}\n\n${t("msg.email.link")}: ${orderLink}`,
+      body: `${lead}\n\n${textItems(items, o)}\n\n${t("msg.email.link")}: ${orderLink}${copy ? "\n\n" + copy : ""}`,
       html: emailShell(store, subject, `<p style="margin:0 0 16px">${esc(lead)}</p>${itemsTable(items, o)}
-        <p style="margin:20px 0 0"><a href="${orderLink}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>`),
+        <p style="margin:20px 0 0"><a href="${orderLink}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
       dedupe: key(suffix, "email", o.customerEmail) });
   };
   const staffNew = () => {

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LEGAL, LEGAL_SLUGS, type LegalSlug } from "@/content/legal";
 import { ContactDetails } from "@/components/ContactDetails";
+import { WithdrawalForm } from "@/components/WithdrawalForm";
 import { LegalText } from "@/components/LegalText";
 import { AnalyticsPreferenceControl } from "@/components/analytics/AnalyticsPreference";
 import { getStoreProfile } from "@/lib/settings";
@@ -26,9 +27,9 @@ async function InfoContent({ params }: PageProps<"/info/[slug]">) {
   const store = await getStoreProfile();
   return (
     <div className="grid gap-8 md:grid-cols-[220px_1fr]">
-      <nav className="space-y-1 text-sm">
+      <nav aria-label="მყიდველის ინფორმაცია" className="space-y-1 text-sm">
         {LEGAL_SLUGS.map((s) => (
-          <Link key={s} href={`/info/${s}`}
+          <Link key={s} href={`/info/${s}`} aria-current={s === slug ? "page" : undefined}
                 className={`block rounded px-2 py-1.5 ${s === slug ? "bg-accent-soft text-accent" : "text-ink-2 hover:text-ink"}`}>
             {t(LEGAL[s].title)}
           </Link>
@@ -42,7 +43,19 @@ async function InfoContent({ params }: PageProps<"/info/[slug]">) {
         )}
         {slug === "contact" && <ContactDetails contact={store.contact} />}
         <LegalText blocks={slug === "contact" ? page.blocks.slice(1) : page.blocks} store={store} />
-        {slug === "privacy" && <AnalyticsPreferenceControl />}
+        {slug === "withdrawal-form" && <WithdrawalForm store={store} />}
+        {slug === "returns" && <div className="mt-4 flex flex-wrap gap-4 underline">
+          <Link href="/info/withdrawal-form">{t("legal.withdrawalForm")}</Link>
+          <Link href="/info/warranty">{t("legal.warranty")}</Link>
+        </div>}
+        {(slug === "warranty" || slug === "delivery") && <Link href="/info/contact" className="mt-4 inline-block underline">{t("legal.contact")}</Link>}
+        {(slug === "warranty" || slug === "terms") && <p className="mt-4">
+          <a className="underline" href="https://gcca.gov.ge/index.php?m=401">განცხადების წარდგენა კონკურენციისა და მომხმარებლის დაცვის სააგენტოში</a>
+        </p>}
+        {slug === "privacy" && <>
+          <p className="my-4"><a className="underline" href="https://pdp.sao.ge/ka/content/1047/General-Information">პერსონალური მონაცემების შესახებ საჩივრის წარდგენა</a></p>
+          <AnalyticsPreferenceControl />
+        </>}
       </article>
     </div>
   );

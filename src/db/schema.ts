@@ -60,6 +60,12 @@ export const orders = pgTable("orders", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("orders_store_created_idx").on(t.storeId, t.createdAt), index("orders_status_idx").on(t.status)]);
 
+/** Write-once customer copy. Existing orders retain their original version reference. */
+export const orderDocuments = pgTable("order_documents", {
+  orderId: uuid("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+});
+
 export const orderItems = pgTable("order_items", {
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),

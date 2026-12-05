@@ -7,7 +7,7 @@ import { getDb, schema } from "@/db";
 import type { Tx } from "@/lib/catalog/lock";
 import { unseal } from "@/lib/khidi/credentials";
 import { notify } from "@/lib/notify";
-import { insertValidatedOrder } from "./persist";
+import { captureConditions, insertValidatedOrder } from "./persist";
 import type { CheckoutInput } from "./service";
 import type { Quote } from "./quote";
 import type { OrderStatus } from "./status";
@@ -15,7 +15,7 @@ import type { OrderStatus } from "./status";
 const { showcaseCheckouts: attempts, orders, orderEvents, khidiConnections } = schema;
 type Attempt = typeof attempts.$inferSelect;
 type Input = CheckoutInput & { termsVersion: string };
-export type FrozenCheckout = { input: Input; quote: Quote; deliveryFee: number };
+export type FrozenCheckout = { input: Input; quote: Quote; deliveryFee: number; conditions?: string | null };
 export class ReservationFailure extends Error {
   constructor(readonly reason: "declined" | "pending" | "changed" | "staff") { super(reason); }
 }
@@ -47,8 +47,9 @@ export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) 
   const [catalog] = await tx.select({ key: schema.storeCatalogs.pairedStoreKey }).from(schema.storeCatalogs)
     .where(eq(schema.storeCatalogs.storeId, storeId)).for("share");
   if (catalog?.key !== active.storeKey) throw new ReservationFailure("pending");
+  const conditions = await captureConditions(tx, getStore(), payload.input.termsVersion);
   await tx.insert(attempts).values({ id, storeId, storeKey: active.storeKey, fingerprint: checkoutFingerprint(payload.input),
-    state: "pending", confirmBy: new Date(Date.now() + 15 * 60_000), payload }).onConflictDoNothing();
+    state: "pending", confirmBy: new Date(Date.now() + 15 * 60_000), payload: { ...payload, conditions } }).onConflictDoNothing();
   await existingAttempt(tx, id, payload.input);
 }
 
@@ -93,7 +94,7 @@ export async function finishAttempt(id: string) {
       return null;
     }
     const order = await insertValidatedOrder(tx, getStore(), frozen.input, frozen.quote, frozen.deliveryFee,
-      "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.hubKey);
+      "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.hubKey, frozen.conditions ?? null);
     await tx.update(orders).set({ khidiSyncedAt: new Date() }).where(eq(orders.id, order.id));
     await tx.update(attempts).set({ state: "accepted", orderId: order.id, fulfillmentId, payload: null,
       checkedAt: new Date() }).where(eq(attempts.id, id));

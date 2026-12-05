@@ -29,6 +29,8 @@ test("claims a Hub invitation with a durable credential, recovers lost acknowled
     },
     async status() { calls.push("GET"); return decision; }
   };
+  // An administrator can deliberately clear the seeded RODO merchant profile.
+  await saveSettings({ ...settings, legal: { ...settings.legal, name: null, idCode: null } });
   assert.equal((await startPairing(code, "Admin", remote)).issue, "profile");
   assert.equal(calls.length, 0);
   await saveSettings({ ...settings, legal: { ...settings.legal, name: "Fixture seller", idCode: "123456789" } });

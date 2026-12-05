@@ -61,6 +61,8 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
     ["name", "phone", "email", "deliveryMethod", "region", "city", "address", "comment", "paymentMethod", "terms"]
       .map((k) => [k, String(form.get(k) ?? "")]),
   );
+  const termsVersion = getStore().termsVersion;
+  if (form.get("termsVersion") !== termsVersion) return { formError: "checkout.error.terms_changed", values };
   let items: unknown = [];
   try { items = JSON.parse(String(form.get("items") ?? "[]")); } catch { /* treated as empty */ }
   const cart = cartSchema.safeParse(items);
@@ -85,7 +87,7 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
 
   try {
     const { redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices, email: parsed.data.email || null,
-                                                termsVersion: getStore().termsVersion });
+                                                termsVersion });
     return { ok: true, redirectUrl };
   } catch (e) {
     if (e instanceof ReservationFailure) {

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { LEGAL } from "@/content/legal";
+import { PURCHASE_PAGES } from "@/content/purchase-documents";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getIndex, getNavigation } from "@/lib/catalog";
@@ -24,10 +26,6 @@ export async function Header() {
   return <header data-storefront-header="standard" className="relative z-30 border-b border-line bg-surface">{review}{navigation}</header>;
 }
 
-const FOOTER_LINKS = ["delivery", "returns", "warranty", "terms", "privacy", "contact"] as const;
-const FOOTER_TITLES = { delivery: "legal.delivery", returns: "legal.returns", warranty: "legal.warranty",
-                        terms: "legal.terms", privacy: "legal.privacy", contact: "legal.contact" } as const;
-
 /** Match the checkout's runtime payment capabilities, including production payments-off mode. */
 async function PaymentNote() {
   await connection();
@@ -49,8 +47,8 @@ export async function Footer() {
   const links = <div>
           <p className="mb-2 font-semibold">{t("footer.info")}</p>
           <ul className="space-y-1">
-            {FOOTER_LINKS.map((s) => (
-              <li key={s}><Link href={`/info/${s}`} className="text-ink-2 hover:text-ink">{t(FOOTER_TITLES[s])}</Link></li>
+            {PURCHASE_PAGES.map((s) => (
+              <li key={s}><Link href={`/info/${s}`} className="text-ink-2 hover:text-ink">{t(LEGAL[s].title)}</Link></li>
             ))}
           </ul>
         </div>;

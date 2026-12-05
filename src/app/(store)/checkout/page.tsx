@@ -25,7 +25,7 @@ async function Form() {
     ? ["pickup" as const, ...store.deliveryMethods.filter(method => method !== "pickup")] : store.deliveryMethods;
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
-    <CheckoutForm paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash")}
+    <CheckoutForm termsVersion={store.termsVersion} paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash")}
                   deliveryMethods={deliveryMethods} regions={GEORGIA_REGIONS}
                   testMode={!manual && paymentsMode() === "test"} /></>
   );

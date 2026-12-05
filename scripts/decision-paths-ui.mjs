@@ -97,6 +97,12 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     await page.goto(base+"/info/contact");
     await visible(page.getByTestId("public-contact")).waitFor();
     assert.ok(!(await page.locator("main").innerText()).includes("[შესავსებია:"));
+    await visible(page.locator('footer a[href="/info/withdrawal-form"]')).click();
+    const template = visible(page.locator('main a[download="withdrawal-form.txt"]'));
+    await template.waitFor();
+    const form = decodeURIComponent((await template.getAttribute("href")).split(",").slice(1).join(","));
+    assert.ok(form.includes("ხელმოწერა") && form.includes("შეკვეთის თარიღი"));
+    assert.ok(!form.includes("{{") && !form.includes("შეკვეთის ნომერი"));
     await page.goto(base+"/choose/soil");
     const section=visible(page.getByTestId("task-products"));
     await section.locator("[data-product-card]").first().waitFor();

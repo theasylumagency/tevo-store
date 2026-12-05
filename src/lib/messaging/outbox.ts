@@ -19,7 +19,9 @@ export async function enqueue(event: MessageEvent, order: Order) {
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(orderItems.id);
   const [store, settings] = await Promise.all([getStoreProfile(), getSettings()]);
   const telegram = settings.staff.telegram && telegramConfigured() ? (await activeChats()).map((c) => c.chatId) : [];
-  const msgs = buildMessages(event, order, items, store, { emails: settings.staff.emails, telegram });
+  const [document] = order.customerEmail ? await db.select({ body: schema.orderDocuments.body }).from(schema.orderDocuments)
+    .where(eq(schema.orderDocuments.orderId, order.id)) : [];
+  const msgs = buildMessages(event, order, items, store, { emails: settings.staff.emails, telegram }, document?.body);
   if (!msgs.length) return [];
   const rows = await db.insert(notifications).values(msgs.map((m) => ({
     orderId: order.id, event, channel: m.channel, audience: m.audience, recipient: m.recipient,
