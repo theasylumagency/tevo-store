@@ -43,7 +43,7 @@ export function SearchBoxFallback({ appearance = "header" }: { appearance?: Sear
       <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
         <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
-        <button className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
+        <button type="submit" className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
       </div>
     </form>
   );
