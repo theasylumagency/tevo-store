@@ -441,6 +441,13 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
           {!!doc.categoryIds.length && categories.some(c => !doc.categoryIds.includes(c.value)) && <Choice label="კატეგორიის დამატება" value="" empty="აირჩიე კატეგორია"
             options={categories.filter(c => !doc.categoryIds.includes(c.value))} onChange={id => { if (id) update("categoryIds", [...doc.categoryIds, id]); }}/>}
           <p className="text-xs text-ink-2">აქ იცვლება მთავარ გვერდზე გამორჩეული კატეგორიები. კატალოგის სახელები და სტრუქტურა საერთო კატალოგში იმართება.</p>
+          {presentation === "rodo" && <div className="space-y-3 border-t border-line pt-3" data-testid="rodo-category-photos">
+            <h3 className="text-sm font-semibold">კატეგორიების ფოტოები</h3>
+            <p className="text-xs text-ink-2">სასურველია სამუშაო პროცესის ფოტო. ფოტოს თავზე მუქი გამჭვირვალე ფენა და ტექსტი დაიდება. „ნაგულისხმევი“ ნიშნავს კატეგორიის პირველ ხელმისაწვდომ კატალოგის ფოტოს.</p>
+            {(doc.categoryIds.length ? doc.categoryIds : categories.map(c => c.value)).map(id => <PhotoField key={id} label={categories.find(c => c.value === id)?.label ?? id}
+              value={doc.rodoCategoryPhotos[id] ?? ""} photos={photos} uploading={uploading} onUpload={uploadPhoto}
+              onChange={file => edit(prev => { const next = { ...prev.rodoCategoryPhotos }; if (file) next[id] = file; else delete next[id]; return { ...prev, rodoCategoryPhotos: next }; })}/>)}
+          </div>}
         </>}
         {section === "picks" && presentation === "rodo" && <RodoGroupFields groups={rodoGroups} catalog={catalog} products={products} types={types} categories={categories} photos={photoSet} sales={sales} doc={doc} onChange={(groups: RodoGroup[]) => update("rodoGroups",groups)}/>}
         {(section === "seasonal" || (section === "picks" && presentation !== "rodo")) && <CollectionFields key={section} collectionKey={section}

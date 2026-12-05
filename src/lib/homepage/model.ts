@@ -77,6 +77,8 @@ export interface HomeDocument {
   rodoGroups: RodoGroup[];
   rodoHero: HomePhoto;
   rodoFilmCovers: Record<ValikoFilm,string>;
+  /** Optional work-process photo per catalog category id; empty falls back to a catalog photo. */
+  rodoCategoryPhotos: Record<string,string>;
   rodoFilmTitles: Record<ValikoFilm,string>;
   preset: Preset;
   layouts: Record<Preset, Block[]>;
@@ -100,6 +102,7 @@ export function initialHome(): HomeDocument {
     rodoGroups: [],
     rodoHero: { photo: "", mobilePhoto: "", focalX: 50, focalY: 50 },
     rodoFilmCovers: { valiko: "", goga: "", nino: "" },
+    rodoCategoryPhotos: {},
     rodoFilmTitles: { ...rodoFilmTitleDefaults },
     preset: "catalog",
     layouts: { catalog: ["catalog", "picks"], offer: ["offer", "catalog", "picks"], guide: ["guide", "catalog", "picks"] },
@@ -133,6 +136,8 @@ export function normalizeHome(input: unknown): HomeDocument {
     rodoGroups: Array.isArray(source.rodoGroups) ? source.rodoGroups.slice(0, MAX_RODO_GROUPS) : [],
     rodoHero: { ...base.rodoHero, ...source.rodoHero },
     rodoFilmCovers: { ...base.rodoFilmCovers, ...source.rodoFilmCovers },
+    rodoCategoryPhotos: source.rodoCategoryPhotos && typeof source.rodoCategoryPhotos === "object" && !Array.isArray(source.rodoCategoryPhotos)
+      ? Object.fromEntries(Object.entries(source.rodoCategoryPhotos).filter(([, file]) => typeof file === "string" && !!file)) : {},
     rodoFilmTitles: { ...base.rodoFilmTitles, ...source.rodoFilmTitles },
     layouts: { ...base.layouts, ...source.layouts },
     intro: { ...base.intro, ...source.intro, target: { ...base.intro.target, ...source.intro?.target } },

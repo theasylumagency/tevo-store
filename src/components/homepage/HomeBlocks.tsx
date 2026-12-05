@@ -77,7 +77,7 @@ export function HomeProductCards({ products, model }: { products: Product[]; mod
   </ul></div>;
 }
 export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = model.primaryOffer }: Props & { afterPrimaryOffer: ReactNode; offerIsPageHeading?: boolean }) {
-  const { doc, offer, picks, seasonal, popular, sections, available, categories, badges,
+  const { doc, offer, picks, seasonal, popular, sections, available, categories, categoryPhotos, badges,
     primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
   const rodo = getStorefrontPresentation() === "rodo";
 
@@ -86,7 +86,11 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
           {doc.categoryIds.length > 0 && <Link href="/search" className={foundation.quietAction}>ყველა კატეგორია<ChevronIcon size={18}/></Link>}
         </div>
-        {categories.length ? <div className={css.categories} data-home-category-grid="">{categories.map(c => <Link key={c.id} href={"/catalog/" + c.slug} className={css.category}>
+        {categories.length ? <div className={css.categories} data-home-category-grid="">{categories.map(c => <Link key={c.id} href={"/catalog/" + c.slug} className={css.category}
+          data-category-photo={rodo && categoryPhotos[c.id] ? (categoryPhotos[c.id].editorial ? "editorial" : "catalog") : undefined}>
+          {rodo && categoryPhotos[c.id] && <span data-category-media="" aria-hidden="true">
+            <Image src={"/media/" + categoryPhotos[c.id].file} alt="" fill sizes="(max-width: 650px) 46vw, (max-width: 1200px) 24vw, 320px"/>
+          </span>}
           <span className={css.categoryIcon}><CategoryIcon category={c.id} size={26}/></span>
           <h3>{c.name}</h3>
           <p className={css.categoryTypes}>{c.types.slice(0, 3).map(type => type.name).join(" · ")}</p>
