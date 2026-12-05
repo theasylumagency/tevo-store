@@ -22,7 +22,9 @@ export async function prepareHome({ doc: input, offerOpen, previewScreen, previe
   const active = doc.layouts[doc.preset];
   const [index, nav, media, sales, store, badges] = await Promise.all([getIndex(), getNavigation(), getAvailableMedia(),
     (active.includes("popular") || doc.rodoGroups.some(group => group.source === "sales")) ? getTopSellers() : [], getStoreProfile(), previewScreen ? badgeView(doc, previewAt) : badgeView()]);
-  return { ...buildHomePresentation(doc, offerOpen, { index, nav, media, sales, store, badges, review: getStore().showReview }), previewScreen };
+  // Delivery facts come from the same store profile checkout uses; payment methods are resolved per request in HowToBuy.
+  const purchase = { delivery: store.deliveryMethods, pickupAddress: store.contact.pickupAddress?.trim() || null };
+  return { ...buildHomePresentation(doc, offerOpen, { index, nav, media, sales, store, badges, review: getStore().showReview }), previewScreen, purchase };
 }
 
 export type HomePresentationModel = Awaited<ReturnType<typeof prepareHome>>;
