@@ -122,11 +122,23 @@ try {
   console.log("Mobile draft saved, preview private, editor restricted.");
   await login(page, admin, "/admin");
   await page.goto(base + "/admin/settings");
+  // Exercise missing-profile recovery explicitly now that RODO ships with a merchant.
+  const sellerField = () => visible(page.locator('input[name="legal.idCode"]'));
+  const saveSettings = async () => {
+    await visible(page.getByTestId("settings-form").getByRole("button", { name: "შენახვა" })).click();
+    await visible(page.getByRole("status").filter({ hasText: "შენახულია" })).waitFor();
+  };
+  const initialSellerId = await sellerField().inputValue();
+  assert.equal(initialSellerId, "431952452");
+  await sellerField().fill("");
+  await saveSettings();
   await page.getByRole("link", { name: "ხიდთან დაკავშირება", exact: true }).click();
   await page.getByRole("heading", { name: "ხიდთან დაკავშირება" }).waitFor();
   assert.ok(await page.getByRole("button", { name: "განაცხადის გაგზავნა" }).isDisabled(), "incomplete seller/domain prevent sending an invitation");
   await page.getByRole("link", { name: "გამყიდველის რეკვიზიტების შევსება" }).click();
   await page.waitForURL("**/admin/settings#seller");
+  await sellerField().fill(initialSellerId);
+  await saveSettings();
   await page.goto(base + "/admin");
   await visible(page.locator('main a[href="/admin/catalog?status=draft"]')).click();
   // Follow the handoff directly into the catalog's existing draft filter.
