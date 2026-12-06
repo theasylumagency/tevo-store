@@ -172,6 +172,12 @@ async function homePresentationMetrics(home) {
   assert.ok(metrics, "heading and shared product grid are available for preview comparison");
   return metrics;
 }
+async function waitForCatalogHeading(page) {
+  await page.waitForFunction(() => [...document.querySelectorAll("#home-catalog-title")].some(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight;
+  }));
+}
 /** The presentation is a deployment concern, not a design-selection admin feature. */
 async function testPublicCatalogDesign({ customer, base }) {
   const presentation = process.env.STOREFRONT_PRESENTATION ?? "standard";
@@ -187,15 +193,13 @@ async function testPublicCatalogDesign({ customer, base }) {
     await browse.click();
     if (rodo) {
       await shopper.waitForURL(url => url.pathname === "/" && url.hash === "#catalog");
-      await shopper.waitForFunction(() => {
-        const rect = document.querySelector("#home-catalog-title")?.getBoundingClientRect();
-        return rect && rect.top >= 0 && rect.bottom <= innerHeight;
-      });
+      await waitForCatalogHeading(shopper);
       assert.equal(await shopper.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "smooth");
       await shopper.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(await shopper.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
       await shopper.goto(base + "/search?q=%20");
       await shopper.waitForURL(url => url.pathname === "/" && url.hash === "#catalog");
+      await waitForCatalogHeading(shopper);
     } else {
       await shopper.waitForURL(url => url.pathname === "/search");
       await assertShell(shopper, "inner");

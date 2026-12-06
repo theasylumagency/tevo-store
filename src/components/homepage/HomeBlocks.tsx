@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import Image, { getImageProps } from "next/image";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
+import { RodoCatalogSection } from "@/presentations/rodo/CatalogSection";
 import { ProductBadge } from "@/components/badges/ProductBadge";
 import { toSlug, type Product } from "@/lib/catalog";
 import { blockNames, initialHome, type HomePhoto } from "@/lib/homepage/model";
@@ -81,8 +82,10 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
     primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
   const rodo = getStorefrontPresentation() === "rodo";
 
+  const CatalogSection = rodo ? RodoCatalogSection : "section";
+
   return <>{sections.map(({ key, fallback }) => {
-      if (key === "catalog") return <section key={key} id="catalog" tabIndex={rodo ? -1 : undefined} aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
+      if (key === "catalog") return <CatalogSection key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
           {!rodo && doc.categoryIds.length > 0 && <Link href="/search" className={foundation.quietAction}>ყველა კატეგორია<ChevronIcon size={18}/></Link>}
         </div>
@@ -100,7 +103,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
           <p className={foundation.stateCopy}>გთხოვ, მოგვიანებით სცადო ან დაგვიკავშირდე პროდუქტის შესარჩევად.</p>
           <Link href="/info/contact" className={foundation.secondaryAction}>დაგვიკავშირდი</Link>
         </div>}
-      </section>;
+      </CatalogSection>;
       if (key === "offer" && offer) {
         const photo = offerPhoto;
         const Heading = offerIsPageHeading ? "h1" : "h2";
