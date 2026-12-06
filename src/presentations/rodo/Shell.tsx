@@ -1,16 +1,17 @@
+import { RodoCatalogProvider } from "@/components/storefront/StoreCatalogLink";
 import type { ReactNode } from "react";
 import type { ShellProps } from "@/presentations/contracts";
 import theme from "./theme.module.css";
 import css from "./shell.module.css";
 
 export function RodoShell({ header, footer, skipLink, children }: ShellProps) {
-  return <div data-storefront-shell="rodo" className={`${theme.field} ${css.shell}`}>
+  return <RodoCatalogProvider><div data-storefront-shell="rodo" className={`${theme.field} ${css.shell}`}>
     {skipLink}
     {header}
     {/* Route content must be mounted once. Never duplicate interactive children in a fallback. */}
     <main id="main-content" tabIndex={-1} data-storefront-presentation="rodo" className={css.main}>{children}</main>
     {footer}
-  </div>;
+  </div></RodoCatalogProvider>;
 }
 
 export function RodoHeaderFrame({ review, children }: { review?: ReactNode; children: ReactNode }) {

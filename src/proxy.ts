@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getStorefrontPresentation, RODO_CATALOG_HREF } from "@/config/presentation";
 import { isKnownPath, knownRoutes } from "@/lib/catalog/routes";
 import { getDecisionTask } from "@/lib/decisions/tasks";
 
@@ -9,6 +10,13 @@ import { getDecisionTask } from "@/lib/decisions/tasks";
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname === "/search") {
+    if (getStorefrontPresentation() === "rodo" && !request.nextUrl.searchParams.get("q")?.trim()) {
+      return NextResponse.redirect(new URL(RODO_CATALOG_HREF, request.url));
+    }
+    return NextResponse.next();
+  }
 
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login" || pathname === "/admin/join" || request.cookies.get("admin_session")?.value) return NextResponse.next();
@@ -42,4 +50,4 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*", "/p/:path*", "/catalog/:path*", "/info/:path*", "/choose/:path*"] };
+export const config = { matcher: ["/search", "/admin/:path*", "/p/:path*", "/catalog/:path*", "/info/:path*", "/choose/:path*"] };

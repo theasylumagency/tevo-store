@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { quoteAction } from "@/app/actions/checkout";
 import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
@@ -187,7 +188,7 @@ export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
               </li>
             ))}
           </ul>
-          <Link href="/search" className={`${ui.quietAction} ${styles.continueLink}`}>{t("cart.continue")}</Link>
+          <StoreCatalogLink className={`${ui.quietAction} ${styles.continueLink}`}>{t("cart.continue")}</StoreCatalogLink>
         </section>
         <aside className={styles.summary} aria-labelledby="cart-summary-heading">
           <h2 id="cart-summary-heading" className={styles.summaryTitle}>შეკვეთის შეჯამება</h2>

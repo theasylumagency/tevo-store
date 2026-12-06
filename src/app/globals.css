@@ -90,6 +90,10 @@ button:disabled, select:disabled { cursor: not-allowed; }
 }
 .skip-link:focus { transform: translateY(0); opacity: 1; pointer-events: auto; }
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-storefront-shell="rodo"] #catalog:target) { scroll-behavior: smooth; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

@@ -68,7 +68,7 @@ function RodoShelf({ group, model, block, index }: { group: RodoGroupView; model
   return <section className={shared.section} data-home-block={block} data-rodo-group={group.id} aria-labelledby={`rodo-group-${index}-title`}>
     <div className={shared.sectionHead}>
       <h2 id={`rodo-group-${index}-title`} className={foundation.sectionTitle}>{group.title}</h2>
-      <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>
+      {group.href && <Link href={group.href} className={foundation.quietAction}>ყველას ნახვა <ChevronIcon size={18}/></Link>}
     </div>
     {group.text && <p className={shared.sectionCopy}>{group.text}</p>}
     {group.source === "sales" && <p className={shared.sectionCopy}>ბოლო 30 დღის დადასტურებული გაყიდვების მიხედვით.</p>}
@@ -106,7 +106,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
         <header className={css.hero} data-testid="lab-hero">
           <div className={css.heroCopy}>
             <p className={css.kicker}>FIG. 001 / HUMAN AUTHORITY</p>
-            <h1 className={css.headline}><span>შენი საქმე.</span>{" "}<span>მეტი შესაძლებლობა.</span></h1>
+            <h1 className={css.headline}><span>შენი საქმე.</span>{" "}<span>მეტი შესაძლებლობა</span></h1>
             <p className={css.lead}>სასოფლო-სამეურნეო ტექნიკა, ხელსაწყოები და ნაწილები. მოძებნე მოდელი ან მოგვიყევი, რისი გაკეთება გინდა.</p>
             <div id="lab-search" className={css.searchFrame} data-testid="lab-dialogue" inert={!!previewScreen}>
               <SearchBox index={searchIndex} appearance="rodo-home"/>
@@ -121,7 +121,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
             <Link href="/info/delivery">მიწოდება და თვითგატანა</Link>
             <Link href="/choose/parts">ნაწილები და თავსებადობა</Link>
           </nav>
-          <Link href="/search" className={css.catalogLink}>სრული კატალოგი <ChevronIcon size={20}/></Link>
+          <a href="#catalog" className={css.catalogLink}>სრული კატალოგი <ChevronIcon size={20}/></a>
         </div>
       </div>
       {priority.length > 0 && <HomeSections model={{ ...model, sections: priority }} offerIsPageHeading={false} afterPrimaryOffer={null}/>}

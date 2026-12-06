@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getPublicRequest } from "@/lib/requests/service";
@@ -47,7 +48,7 @@ async function Receipt({ params, searchParams }: PageProps<"/request/[id]">) {
       <p className="text-sm text-ink-2">პასუხი არ არის შეკვეთა ან გადახდის მოთხოვნა.</p>
     </section>
     <CustomerOffer id={request.id} token={String(sp.t)} offers={request.offers} convertedOrderUrl={request.convertedOrderUrl} closed={request.status === "closed"} result={typeof sp.offer === "string" ? sp.offer : undefined} />
-    <div className={ui.actions}><Link href="/cart" className={ui.secondaryAction}>კალათა</Link><Link href="/search" className={ui.quietAction}>კატალოგი</Link></div>
+    <div className={ui.actions}><Link href="/cart" className={ui.secondaryAction}>კალათა</Link><StoreCatalogLink className={ui.quietAction}>კატალოგი</StoreCatalogLink></div>
   </div>;
 }
 

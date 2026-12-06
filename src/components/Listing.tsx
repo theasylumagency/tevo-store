@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { StoreCatalogLink } from "./storefront/StoreCatalogLink";
 import { getIndex } from "@/lib/catalog";
 import { applyQuery, buildFacets, facetValues, getSearchResult, parseQuery, type SearchParams } from "@/lib/catalog/filters";
 import { activeFilterCount, listingHref, withoutFilters, type FacetRecord } from "@/lib/catalog/filter-state";
@@ -105,8 +107,10 @@ export async function Listing({ base, types, pathname, searchParams }: {
             </div>}
             <div className={ui.actions}>
               {filtered && <Link href={clearHref} className={ui.primaryAction}>{t("listing.reset")}</Link>}
-              {query.q && <Link href="/search" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</Link>}
-              <Link href="/search" className={filtered || query.q ? ui.quietAction : ui.primaryAction}>{t("search.catalog")}</Link>
+              {query.q && (getStorefrontPresentation() === "rodo"
+                ? <a href="#rodo-search-query" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</a>
+                : <Link href="/search" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</Link>)}
+              <StoreCatalogLink className={filtered || query.q ? ui.quietAction : ui.primaryAction}>{t("search.catalog")}</StoreCatalogLink>
               {pathname === "/search" && query.q && <Link href="/choose" className={ui.quietAction}>სცადე არჩევა სამუშაოს მიხედვით</Link>}
             </div>
           </div>

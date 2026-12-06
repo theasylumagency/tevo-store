@@ -48,3 +48,16 @@ test("closing shelf: extra configured groups take the slot, otherwise ATVs witho
   const noAtv:Catalog={...catalog,products:catalog.products.filter(p=>p.product_type!=="ATV")};
   assert.deepEqual(selectRodoClosingGroups(initialHome(),noAtv,selectRodoGroups(initialHome(),noAtv,[])),[]);
 });
+
+test("shelf links open the matching listing and preserve price order", () => {
+  const doc = initialHome();
+  const group = newRodoGroup("motors");
+  doc.rodoGroups = [{ ...group, sort: "price_desc" }];
+  const typePath = "/catalog/" + motor.category.toLowerCase().replaceAll("_", "-") + "/motoblock";
+  assert.equal(selectRodoGroups(doc, catalog, [])[0].href, typePath + "?sort=price_desc");
+
+  doc.rodoGroups = [{ ...group, source: "manual", ids: [motor.id] }];
+  assert.equal(selectRodoGroups(doc, source, [])[0].href, null);
+  doc.rodoGroups = [{ ...group, source: "sales" }];
+  assert.equal(selectRodoGroups(doc, catalog, [catalog.products[0].id])[0].href, null);
+});

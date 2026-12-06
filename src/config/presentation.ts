@@ -14,6 +14,8 @@ export function getStorefrontPresentation(): StorefrontPresentation {
   return resolveStorefrontPresentation(process.env.STOREFRONT_PRESENTATION);
 }
 
+export const RODO_CATALOG_HREF = "/#catalog";
+
 /** These presentations share behavioral guardrails, not brand-owned markup. */
 export function isIndustrialPresentation(presentation: StorefrontPresentation): boolean {
   return presentation === "asylum-lab" || presentation === "rodo";

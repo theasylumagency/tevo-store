@@ -13,7 +13,7 @@ import css from "./shell.module.css";
 function RouteSearch({ index }: { index: CatalogSearchIndex }) {
   // The homepage already owns the dialogue. Every other route has full search here.
   const pathname = usePathname();
-  return pathname === "/" ? null : <div className={css.search}><SearchBox index={index}/></div>;
+  return pathname === "/" ? null : <div className={css.search}><SearchBox index={index} inputId="rodo-search-query"/></div>;
 }
 
 export function RodoWordmark() {

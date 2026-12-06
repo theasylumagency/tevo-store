@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { isIndustrialPresentation, type StorefrontPresentation } from "@/config/presentation";
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
@@ -170,7 +171,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
             <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
           </div>}
           <nav aria-label="მომხმარებლის დახმარება" className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-line bg-bg/60 px-5 py-3 lg:px-6">
-            <Link href="/search" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</Link>
+            <StoreCatalogLink onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</StoreCatalogLink>
             <Link href="/info/delivery" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.delivery}</Link>
             {(contact.phone||contact.email)&&<Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>}
           </nav>

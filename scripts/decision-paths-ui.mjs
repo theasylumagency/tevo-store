@@ -92,8 +92,17 @@ export async function testDecisionPaths({browser,base,productUrl}) {
     await visible(page.getByTestId("catalog-trigger")).click();
     await visible(page.getByRole("dialog")).waitFor();
     assert.equal(await visible(page.getByTestId("mega-tab-categories")).getAttribute("aria-pressed"),"true");
-    assert.ok(await visible(page.getByRole("dialog")).locator('a[href="/search"]').count());
-    await page.keyboard.press("Escape");
+    const fullCatalog = visible(page.getByRole("dialog")).getByRole("link", { name: "სრული კატალოგი" });
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+      assert.equal(await fullCatalog.getAttribute("href"), "/#catalog");
+      await fullCatalog.click();
+      await page.waitForURL(url => url.pathname === "/" && url.hash === "#catalog");
+      await visible(page.locator("#catalog")).waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0);
+    } else {
+      assert.equal(await fullCatalog.getAttribute("href"), "/search");
+      await page.keyboard.press("Escape");
+    }
     await page.goto(base+"/info/contact");
     await visible(page.getByTestId("public-contact")).waitFor();
     assert.ok(!(await page.locator("main").innerText()).includes("[შესავსებია:"));

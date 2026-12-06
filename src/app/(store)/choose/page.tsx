@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { getIndex } from "@/lib/catalog";
 import { availableTasks } from "@/lib/decisions/tasks";
@@ -29,7 +30,7 @@ async function TaskDirectory() {
     <section className={ui.panel}><div className={css.support}>
       <h2 className={ui.sectionTitle}>სხვა სამუშაო გაქვს ან ჯერ არ იცი, რა გჭირდება?</h2>
       <p className={ui.lead}>შეგიძლია პირდაპირ კატალოგში მოძებნო პროდუქტი ან გაეცნო არჩევანის საერთო წესებს.</p>
-      <div className={ui.actions}><Link href="/help" className={ui.secondaryAction}>დახმარება არჩევაში</Link><Link href="/search" className={ui.quietAction}>სრული კატალოგი</Link></div>
+      <div className={ui.actions}><Link href="/help" className={ui.secondaryAction}>დახმარება არჩევაში</Link><StoreCatalogLink className={ui.quietAction}>სრული კატალოგი</StoreCatalogLink></div>
     </div></section>
   </div>;
 }

@@ -431,7 +431,7 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
         {section === "catalog" && <>
           <TextField label="სექციის სათაური" value={doc.catalogTitle} onChange={value => update("catalogTitle", value)}/>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!doc.categoryIds.length}
-            onChange={e => update("categoryIds", e.target.checked ? [] : categories.map(c => c.value))}/>ყველა კატეგორიის ჩვენება</label>
+            onChange={e => update("categoryIds", e.target.checked ? [] : categories.map(c => c.value))}/>{presentation === "rodo" ? "კატალოგის ძირითადი რიგითობა" : "ყველა კატეგორიის ჩვენება"}</label>
           {!!doc.categoryIds.length && <ol className="space-y-2">{doc.categoryIds.map((id, index) => <li key={id} className="flex flex-wrap items-center gap-2 rounded-card border border-line p-2">
             <span className="mr-auto text-sm">{categories.find(c => c.value === id)?.label ?? id}</span>
             <button type="button" className={button} disabled={!index} aria-label="კატეგორია ზემოთ" onClick={() => update("categoryIds", move(doc.categoryIds, index, -1))}>↑</button>
@@ -440,11 +440,11 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
           </li>)}</ol>}
           {!!doc.categoryIds.length && categories.some(c => !doc.categoryIds.includes(c.value)) && <Choice label="კატეგორიის დამატება" value="" empty="აირჩიე კატეგორია"
             options={categories.filter(c => !doc.categoryIds.includes(c.value))} onChange={id => { if (id) update("categoryIds", [...doc.categoryIds, id]); }}/>}
-          <p className="text-xs text-ink-2">აქ იცვლება მთავარ გვერდზე გამორჩეული კატეგორიები. კატალოგის სახელები და სტრუქტურა საერთო კატალოგში იმართება.</p>
+          <p className="text-xs text-ink-2">{presentation === "rodo" ? "არჩეული კატეგორიები გამოჩნდება პირველ რიგში. დანარჩენი კატეგორიები მათ შემდეგ დაემატება." : "აქ იცვლება მთავარ გვერდზე გამორჩეული კატეგორიები. კატალოგის სახელები და სტრუქტურა საერთო კატალოგში იმართება."}</p>
           {presentation === "rodo" && <div className="space-y-3 border-t border-line pt-3" data-testid="rodo-category-photos">
             <h3 className="text-sm font-semibold">კატეგორიების ფოტოები</h3>
             <p className="text-xs text-ink-2">სასურველია სამუშაო პროცესის ფოტო. ფოტოს თავზე მუქი გამჭვირვალე ფენა და ტექსტი დაიდება. „ნაგულისხმევი“ ნიშნავს კატეგორიის პირველ ხელმისაწვდომ კატალოგის ფოტოს.</p>
-            {(doc.categoryIds.length ? doc.categoryIds : categories.map(c => c.value)).map(id => <PhotoField key={id} label={categories.find(c => c.value === id)?.label ?? id}
+            {categories.map(({ value: id, label }) => <PhotoField key={id} label={label}
               value={doc.rodoCategoryPhotos[id] ?? ""} photos={photos} uploading={uploading} onUpload={uploadPhoto}
               onChange={file => edit(prev => { const next = { ...prev.rodoCategoryPhotos }; if (file) next[id] = file; else delete next[id]; return { ...prev, rodoCategoryPhotos: next }; })}/>)}
           </div>}

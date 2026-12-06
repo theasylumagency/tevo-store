@@ -26,7 +26,8 @@ async function assertHomeGuardrails(home, context) {
     assert.equal(await dialogue.count(), 1, `${context}: one dialogue-first search entry`);
     assert.equal(await home.locator('form[action="/search"]').count(), 1, `${context}: no duplicated home search`);
     assert.ok(await dialogue.locator('input[name="q"]').count(), `${context}: genuine search field`);
-    assert.match(await home.locator("h1").innerText(), /შენი საქმე\.\s*მეტი შესაძლებლობა\./);
+    const headline = (await home.locator("h1").innerText()).replace(/\s+/g, " ").trim();
+    assert.equal(headline, presentation === "rodo" ? "შენი საქმე. მეტი შესაძლებლობა" : "შენი საქმე. მეტი შესაძლებლობა.");
     assert.equal(await entry.locator('form[action="/search"]').count(), 0, `${context}: no second model-search form`);
     assert.ok(await entry.locator('a[href="/choose"]').count(), `${context}: optional exploration path`);
     const order = await home.evaluate(el => {
@@ -71,7 +72,8 @@ async function assertHomeGuardrails(home, context) {
   if(await contact.count())assert.ok(await contact.locator('a[href^="tel:"],a[href^="mailto:"]').count(),`${context}: contact is actionable`);
   assert.ok(await entry.getByRole("heading",{name:"სამუშაო მაქვს"}).count(),`${context}: task entry`);
   assert.ok(await entry.getByRole("heading",{name:"ტექნიკა მაქვს"}).count(),`${context}: equipment entry`);
-  assert.ok(await home.locator('a[href="/search"]').filter({ visible: true }).count(), `${context}: visible full-catalog escape`);
+  const catalogHref = presentation === "rodo" ? "#catalog" : "/search";
+  assert.ok(await home.locator(`a[href="${catalogHref}"]`).filter({ visible: true }).count(), `${context}: visible full-catalog escape`);
   const width = await home.evaluate(element => ({ client: element.clientWidth, scroll: element.scrollWidth }));
   assert.ok(width.scroll <= width.client + 1, `${context}: no horizontal content overflow (${width.scroll}/${width.client})`);
 }
@@ -180,10 +182,26 @@ async function testPublicCatalogDesign({ customer, base }) {
     const shopper = await context.newPage();
     await shopper.goto(base);
     await assertShell(shopper, "home");
-    await visible(shopper.locator("main a[href=\"/search\"]")).click();
-    await shopper.waitForURL(url => url.pathname === "/search");
-    await assertShell(shopper, "inner");
-    const categoryLink = visible(shopper.locator('section[aria-labelledby="search-directory-title"] a[href^="/catalog/"]'));
+    const rodo = presentation === "rodo";
+    const browse = visible(shopper.locator(rodo ? 'main a[href="#catalog"]' : 'main a[href="/search"]'));
+    await browse.click();
+    if (rodo) {
+      await shopper.waitForURL(url => url.pathname === "/" && url.hash === "#catalog");
+      await shopper.waitForFunction(() => {
+        const rect = document.querySelector("#home-catalog-title")?.getBoundingClientRect();
+        return rect && rect.top >= 0 && rect.bottom <= innerHeight;
+      });
+      assert.equal(await shopper.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "smooth");
+      await shopper.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await shopper.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
+      await shopper.goto(base + "/search?q=%20");
+      await shopper.waitForURL(url => url.pathname === "/" && url.hash === "#catalog");
+    } else {
+      await shopper.waitForURL(url => url.pathname === "/search");
+      await assertShell(shopper, "inner");
+    }
+    const directory = rodo ? "#catalog" : 'section[aria-labelledby="search-directory-title"]';
+    const categoryLink = visible(shopper.locator(directory + ' a[href^="/catalog/"]'));
     await categoryLink.waitFor();
     const category = await categoryLink.getAttribute("href");
     assert.ok(category, "real category is available");
