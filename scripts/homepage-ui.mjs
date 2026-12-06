@@ -209,6 +209,12 @@ async function testPublicCatalogDesign({ customer, base }) {
     await categoryLink.waitFor();
     const category = await categoryLink.getAttribute("href");
     assert.ok(category, "real category is available");
+    if (rodo) {
+      await shopper.goto(base + "/search?q=zzzzz8723");
+      await visible(shopper.getByRole("link", { name: "ძიების შეცვლა" })).click();
+      await shopper.waitForFunction(() => document.activeElement?.id === "rodo-search-query");
+      assert.equal(await shopper.locator("#rodo-search-query:focus").inputValue(), "zzzzz8723");
+    }
     const alternate = presentation === "standard" ? "asylum-lab" : "standard";
     await shopper.goto(base + category + "?presentation=" + alternate);
     const intro = visible(shopper.locator("[data-catalog-presentation]"));

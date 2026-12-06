@@ -98,6 +98,17 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
   const listId = `${id}-suggestions`;
   const activeItem = active >= 0 ? suggestions[active] : undefined;
 
+  // A fragment can arrive while the server-rendered fallback still owns the input.
+  useEffect(() => {
+    if (!inputId) return;
+    const focusQuery = () => {
+      if (location.hash === "#" + inputId && inputRef.current?.getClientRects().length) inputRef.current.focus();
+    };
+    focusQuery();
+    window.addEventListener("hashchange", focusQuery);
+    return () => window.removeEventListener("hashchange", focusQuery);
+  }, [inputId]);
+
   // Preserve the query when Activity caches a route, but close transient UI.
   useLayoutEffect(() => {
     return () => {
