@@ -38,7 +38,7 @@ export function HowToBuy({ contact, delivery, pickupAddress }: {
   const steps = [
     { id: "choose", title: "აირჩიე", text: "მოძებნე მოდელით ან აღწერე, რისი გაკეთება გინდა. საინტერესო მოდელები გვერდიგვერდ შეადარე.",
       facts: <ul className={css.facts}>
-        <li><Link href="/search" className={css.inline}>სრული კატალოგი</Link></li>
+        <li><a href="#catalog" className={css.inline}>სრული კატალოგი</a></li>
         {contact.phone && <li><span>არ ხარ დარწმუნებული?</span> <a href={contact.phone.href} className={css.inline}>{contact.phone.label}</a></li>}
       </ul> },
     { id: "order", title: "შეუკვეთე", text: "კალათიდან შეკვეთის გასაფორმებლად სახელი და ტელეფონი საკმარისია, კურიერით მიღებისას მისამართიც.",

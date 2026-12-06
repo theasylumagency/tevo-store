@@ -15,7 +15,7 @@ export function effectiveRodoGroups(doc: HomeDocument): RodoGroup[] {
 }
 
 export interface RodoGroupView {
-  id: string; title: string; text: string; products: Product[]; href: string;
+  id: string; title: string; text: string; products: Product[]; href: string | null;
   source: RodoGroup["source"] | "fallback"; fallback: boolean;
 }
 
@@ -40,8 +40,11 @@ function resolveGroup(group: RodoGroup, catalog: Catalog, sales: string[], used:
   }
   const defaultTitle = group.source === "type" ? type?.name_plural : group.source === "category" ? category?.name
     : group.source === "offers" ? "მოქმედი აქციები" : group.source === "sales" ? "ყველაზე გაყიდვადი" : "ჩვენი შერჩევა";
-  const href = group.source === "type" && type ? "/catalog/" + slug(type.category) + "/" + slug(type.id)
-    : group.source === "category" && category ? "/catalog/" + slug(category.id) : "/search";
+  const listing = group.source === "type" && type ? "/catalog/" + slug(type.category) + "/" + slug(type.id)
+    : group.source === "category" && category ? "/catalog/" + slug(category.id) : null;
+  // The listing supports price sorting, but cannot reproduce offer-only or stock-only shelves.
+  const sort = group.sort === "price_asc" || group.sort === "price_desc" ? "?sort=" + group.sort : "";
+  const href = listing && !group.onlyInStock && group.sort !== "offers" ? listing + sort : null;
   return { id: group.id, title: group.title.trim() || defaultTitle || "პროდუქტები", text: group.text,
     products: matches.slice(0, 4), href, source: group.source, fallback: false };
 }
@@ -60,7 +63,7 @@ export function selectRodoGroups(doc: HomeDocument, catalog: Catalog, sales: str
   if (views.length) return views;
   const defaultView = resolveGroup(newRodoGroup("rodo-fallback"), catalog, [], used);
   if (defaultView.products.length) return [{ ...defaultView, fallback: true, source: "fallback" }];
-  return [{ id: "rodo-fallback", title: "კატალოგიდან", text: "", href: "/search", fallback: true,
+  return [{ id: "rodo-fallback", title: "კატალოგიდან", text: "", href: null, fallback: true,
     source: "fallback", products: catalog.products.filter(p => p.visible).slice(0,4) }];
 }
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getIndex } from "@/lib/catalog";
@@ -53,7 +54,7 @@ async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">
           <Suspense fallback={<ListingSkeleton />}><Listing base={products} types={groups.map(g => g.type)} pathname={path} searchParams={searchParams} /></Suspense>
           <p className={ui.lead}>შეინახე ვარიანტები, რომლებიც გაინტერესებს. ერთი ტიპის პროდუქტები შეგიძლია შეადარო მათ გამოქვეყნებულ მონაცემებზე დაყრდნობით.</p>
           <div className={ui.actions}><Link href="/compare" className={ui.secondaryAction}>შედარების ნახვა</Link><Link href="/saved" className={ui.quietAction}>შენახული პროდუქტები</Link></div>
-        </> : <div className={ui.state}><p className={ui.stateTitle}>ამ ჯგუფის პროდუქტები ჯერ არ ჩანს</p><p className={ui.stateCopy}>ეს არ ნიშნავს, რომ სამუშაოს შესრულება შეუძლებელია. სხვა არჩევანისთვის გამოიყენე კატალოგი ან დაუკავშირდი მაღაზიას.</p><Link href="/search" className={ui.secondaryAction}>სრული კატალოგი</Link></div>}
+        </> : <div className={ui.state}><p className={ui.stateTitle}>ამ ჯგუფის პროდუქტები ჯერ არ ჩანს</p><p className={ui.stateCopy}>ეს არ ნიშნავს, რომ სამუშაოს შესრულება შეუძლებელია. სხვა არჩევანისთვის გამოიყენე კატალოგი ან დაუკავშირდი მაღაზიას.</p><StoreCatalogLink className={ui.secondaryAction}>სრული კატალოგი</StoreCatalogLink></div>}
       </section>
       <DecisionFeedback key={task.id} area="task" />
     </div>

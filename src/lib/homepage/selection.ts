@@ -38,9 +38,9 @@ export function featuredCategories<T extends Pick<Category, "id">>(ids: string[]
 }
 
 /** Targets are catalog entities, never an administrator-supplied URL. */
-export function resolveHomeTarget(target: HomeTarget, catalog: Catalog): string | null {
+export function resolveHomeTarget(target: HomeTarget, catalog: Catalog, catalogHref = "/search"): string | null {
   if (target.kind === "none") return null;
-  if (target.kind === "catalog") return "/search";
+  if (target.kind === "catalog") return catalogHref;
   const visible = catalog.products.filter(homeEligible);
   if (target.kind === "product") {
     const p = visible.find(p => p.id === target.value);

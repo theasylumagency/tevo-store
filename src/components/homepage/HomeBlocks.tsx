@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import Image, { getImageProps } from "next/image";
 import { DecisionEntry } from "@/components/decisions/DecisionEntry";
+import { RodoCatalogSection } from "@/presentations/rodo/CatalogSection";
 import { ProductBadge } from "@/components/badges/ProductBadge";
 import { toSlug, type Product } from "@/lib/catalog";
 import { blockNames, initialHome, type HomePhoto } from "@/lib/homepage/model";
@@ -81,10 +82,12 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
     primaryOffer, previewScreen, offerPhoto, adviceHref, selectedServices } = model;
   const rodo = getStorefrontPresentation() === "rodo";
 
+  const CatalogSection = rodo ? RodoCatalogSection : "section";
+
   return <>{sections.map(({ key, fallback }) => {
-      if (key === "catalog") return <section key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
+      if (key === "catalog") return <CatalogSection key={key} id="catalog" aria-labelledby="home-catalog-title" data-home-block={key} className={css.section}>
         <div className={css.sectionHead}><h2 id="home-catalog-title" className={foundation.sectionTitle}>{doc.catalogTitle.trim() || initialHome().catalogTitle}</h2>
-          {doc.categoryIds.length > 0 && <Link href="/search" className={foundation.quietAction}>ყველა კატეგორია<ChevronIcon size={18}/></Link>}
+          {!rodo && doc.categoryIds.length > 0 && <Link href="/search" className={foundation.quietAction}>ყველა კატეგორია<ChevronIcon size={18}/></Link>}
         </div>
         {categories.length ? <div className={css.categories} data-home-category-grid="">{categories.map(c => <Link key={c.id} href={"/catalog/" + c.slug} className={css.category}
           data-category-photo={rodo && categoryPhotos[c.id] ? (categoryPhotos[c.id].editorial ? "editorial" : "catalog") : undefined}>
@@ -100,7 +103,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
           <p className={foundation.stateCopy}>გთხოვ, მოგვიანებით სცადო ან დაგვიკავშირდე პროდუქტის შესარჩევად.</p>
           <Link href="/info/contact" className={foundation.secondaryAction}>დაგვიკავშირდი</Link>
         </div>}
-      </section>;
+      </CatalogSection>;
       if (key === "offer" && offer) {
         const photo = offerPhoto;
         const Heading = offerIsPageHeading ? "h1" : "h2";
@@ -113,7 +116,7 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
             <p className={css.availability}>{t(`product.availability.${offer.availability.status}`)}</p>
             <div className={foundation.actions}>
               <Link className={primaryOffer ? foundation.primaryAction : foundation.secondaryAction} href={"/p/" + offer.slug}>პროდუქტის ნახვა<ChevronIcon size={18}/></Link>
-              {primaryOffer && <CatalogLink />}
+              {primaryOffer && (rodo ? <a href="#catalog" className={foundation.quietAction}>სრული კატალოგი<ChevronIcon size={18}/></a> : <CatalogLink />)}
             </div>
           </div>
           {photo && <HomeImage file={photo} options={doc.offer} available={available} priority={offerIsPageHeading} previewScreen={previewScreen}/>}

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
 import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
@@ -148,7 +149,7 @@ export function CompareView({ sharedIds, initial, trimmed = false, showRelativeD
           {products.length === 0 ? <section className={ui.state}>
             <h2 className={ui.stateTitle}>შეარჩიე პროდუქტები შესადარებლად</h2>
             <p className={ui.stateCopy}>კატალოგში ან პროდუქტის გვერდზე მონიშნე „შედარება“. აქ ერთ სივრცეში ნახავ ფასს, მახასიათებლებსა და ხელმისაწვდომობას.</p>
-            <div className={ui.actions}><Link href="/search" className={ui.primaryAction}>კატალოგის ნახვა</Link><Link href="/saved" className={ui.secondaryAction}>შენახული პროდუქტები</Link></div>
+            <div className={ui.actions}><StoreCatalogLink className={ui.primaryAction}>კატალოგის ნახვა</StoreCatalogLink><Link href="/saved" className={ui.secondaryAction}>შენახული პროდუქტები</Link></div>
           </section> : <>
             <div className={css.toolbar}>
               {sameType && <label className={css.toggle}><input type="checkbox" checked={differencesActive} disabled={products.length < 2} onChange={(event) => { setDifferencesOnly(event.target.checked); if (event.target.checked) void reportDecisionEvent("compare_differences"); }} />მხოლოდ განსხვავებები</label>}

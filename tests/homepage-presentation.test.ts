@@ -81,3 +81,17 @@ test("shared model retains editorial shortcuts, category fallback and actionable
   const withContact = buildHomePresentation(doc, true, input);
   assert.equal(withContact.selectedServices.find(item => item.id === "contact")?.href, "mailto:test@example.com");
 });
+
+test("RODO's directory keeps featured categories first and includes the rest", () => {
+  const doc = initialHome();
+  const input = sources();
+  input.nav = [...input.nav, { ...input.nav[0], id: "SECOND" }];
+  doc.categoryIds = ["SECOND"];
+  doc.intro.target = { kind: "catalog", value: "", label: "კატალოგი" };
+  const rodo = buildHomePresentation(doc, false, { ...input, presentation: "rodo" });
+  assert.deepEqual(rodo.categories.map(c => c.id), ["SECOND", nav[0].id]);
+  assert.equal(rodo.introTarget, "#catalog");
+  const standard = buildHomePresentation(doc, false, input);
+  assert.deepEqual(standard.categories.map(c => c.id), ["SECOND"]);
+  assert.equal(standard.introTarget, "/search");
+});

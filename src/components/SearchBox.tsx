@@ -22,27 +22,27 @@ const searchHref = (query: string, exact = false) => `/search?${new URLSearchPar
 
 type SearchAppearance = "header" | "home" | "rodo-home";
 const searchStyles = (appearance: SearchAppearance) => appearance === "rodo-home" ? rodoHomeSearch : labHomeSearch;
-type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance };
+type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance; inputId?: string };
 const placeholder = (appearance: SearchAppearance) => appearance === "rodo-home" ? "მოდელი, კოდი, ნაწილი ან სამუშაო" : appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
 
-export function SearchBox({ index, appearance = "header" }: SearchBoxProps) {
-  return <Suspense fallback={<SearchBoxFallback appearance={appearance} />}><SearchBoxWithLocation index={index} appearance={appearance} /></Suspense>;
+export function SearchBox({ index, appearance = "header", inputId }: SearchBoxProps) {
+  return <Suspense fallback={<SearchBoxFallback inputId={inputId} appearance={appearance} />}><SearchBoxWithLocation inputId={inputId} index={index} appearance={appearance} /></Suspense>;
 }
 
-function SearchBoxWithLocation({ index, appearance = "header" }: SearchBoxProps) {
+function SearchBoxWithLocation({ index, appearance = "header", inputId }: SearchBoxProps) {
   const params = useSearchParams();
   const pathname = usePathname();
   const initialQuery = pathname === "/search" ? params.get("q") ?? "" : "";
   const initialExact = pathname === "/search" && params.get("exact") === "1";
-  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} index={index} initialQuery={initialQuery} initialExact={initialExact} appearance={appearance} />;
+  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} index={index} inputId={inputId} initialQuery={initialQuery} initialExact={initialExact} appearance={appearance} />;
 }
 
-export function SearchBoxFallback({ appearance = "header" }: { appearance?: SearchAppearance } = {}) {
+export function SearchBoxFallback({ appearance = "header", inputId }: Pick<SearchBoxProps, "appearance" | "inputId"> = {}) {
   return (
     <form action="/search" method="get" role="search" className={"relative w-full" + (appearance !== "header" ? " " + searchStyles(appearance).form : "")} aria-label={text.search}>
       <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
-        <input type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
+        <input id={inputId} type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
         <button type="submit" className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
       </div>
     </form>
@@ -58,7 +58,7 @@ type Suggestion = {
   count?: number;
 };
 
-function SearchBoxControl({ index, initialQuery, initialExact, appearance }: { index: CatalogSearchIndex; initialQuery: string; initialExact: boolean; appearance: SearchAppearance }) {
+function SearchBoxControl({ index, initialQuery, initialExact, appearance, inputId }: SearchBoxProps & { initialQuery: string; initialExact: boolean; appearance: SearchAppearance }) {
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -97,6 +97,17 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance }: { i
   }, [index, query, result, exact]);
   const listId = `${id}-suggestions`;
   const activeItem = active >= 0 ? suggestions[active] : undefined;
+
+  // A fragment can arrive while the server-rendered fallback still owns the input.
+  useEffect(() => {
+    if (!inputId) return;
+    const focusQuery = () => {
+      if (location.hash === "#" + inputId && inputRef.current?.getClientRects().length) inputRef.current.focus();
+    };
+    focusQuery();
+    window.addEventListener("hashchange", focusQuery);
+    return () => window.removeEventListener("hashchange", focusQuery);
+  }, [inputId]);
 
   // Preserve the query when Activity caches a route, but close transient UI.
   useLayoutEffect(() => {
@@ -210,7 +221,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance }: { i
       <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
         <input
-          ref={inputRef} type="search" name="q" role="combobox" aria-label={text.search}
+          id={inputId} ref={inputRef} type="search" name="q" role="combobox" aria-label={text.search}
           aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && activeItem ? `${id}-option-${active}` : undefined}
           autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}

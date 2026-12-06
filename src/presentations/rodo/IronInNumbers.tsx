@@ -108,7 +108,7 @@ export function IronInNumbers({ cards }: { cards: IronCardModel[] }) {
       </div>
       <div className={css.headerAside}>
         <span className={css.stamp} aria-hidden="true">NO GLOSS.<br/>ONLY IRON.</span>
-        <Link href="/search" className={css.catalogLink}>სრული კატალოგი ↗</Link>
+        <a href="#catalog" className={css.catalogLink}>სრული კატალოგი ↗</a>
       </div>
     </header>
     <div className={css.grid} data-iron-grid="" data-count={cards.length} tabIndex={0} role="group" aria-label="ტექნიკის სქემები">

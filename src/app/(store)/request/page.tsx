@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getStore } from "@/config/store";
@@ -20,7 +20,7 @@ async function RequestContent({ searchParams }: PageProps<"/request">) {
   if (sp.product !== undefined && !product) return <section className={ui.state}>
     <h2 className={ui.stateTitle}>პროდუქტი ვერ მოიძებნა</h2>
     <p className={ui.stateCopy}>მოთხოვნისთვის ხელახლა შეარჩიეთ პროდუქტი.</p>
-    <Link href="/search" className={ui.primaryAction}>კატალოგი</Link>
+    <StoreCatalogLink className={ui.primaryAction}>კატალოგი</StoreCatalogLink>
   </section>;
   const initialDelivery: RequestDelivery = sp.delivery === "delivery" && store.deliveryMethods.includes("delivery") ? "delivery"
     : sp.delivery === "pickup" && store.deliveryMethods.includes("pickup") ? "pickup" : "undecided";

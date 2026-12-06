@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getOrderDocument, getOrderForCustomer } from "@/lib/orders/service";
@@ -21,7 +22,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   if (!data) return <section className={ui.state}>
     <h1 className={ui.stateTitle}>{t("order.not_found")}</h1>
     <p className={ui.stateCopy}>გახსენით შეკვეთის მიღებისას მოწოდებული სრული ბმული. დახმარებისთვის დაგვიკავშირდით.</p>
-    <div className={ui.actions}><Link href="/info/contact" className={ui.primaryAction}>კონტაქტი</Link><Link href="/search" className={ui.secondaryAction}>{t("cart.continue")}</Link></div>
+    <div className={ui.actions}><Link href="/info/contact" className={ui.primaryAction}>კონტაქტი</Link><StoreCatalogLink className={ui.secondaryAction}>{t("cart.continue")}</StoreCatalogLink></div>
   </section>;
   const { order, items } = data;
   const purchaseDocument = await getOrderDocument(order.id);
@@ -54,7 +55,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
           href={`data:text/plain;charset=utf-8,${encodeURIComponent("\uFEFF" + purchaseDocument)}`}>შეკვეთისა და მიღებული პირობების ჩამოტვირთვა</a>}
         <Link href="/info/withdrawal-form" className={ui.quietAction}>{t("legal.withdrawalForm")}</Link>
         <p>კითხვებისთვის მოგვწერეთ ან დაგვირეკეთ და მიუთითეთ შეკვეთის ნომერი.</p>
-        <div className={ui.actions}><Link href="/info/contact" className={ui.secondaryAction}>დაკავშირება</Link><Link href="/search" className={ui.quietAction}>{t("cart.continue")}</Link></div>
+        <div className={ui.actions}><Link href="/info/contact" className={ui.secondaryAction}>დაკავშირება</Link><StoreCatalogLink className={ui.quietAction}>{t("cart.continue")}</StoreCatalogLink></div>
       </div>
     </div>
   );

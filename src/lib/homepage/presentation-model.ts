@@ -1,3 +1,4 @@
+import type { StorefrontPresentation } from "@/config/presentation";
 import type { StoreConfig } from "@/config/store";
 import type { badgeView } from "@/lib/badges/public";
 import type { CatalogIndex, getNavigation } from "@/lib/catalog";
@@ -18,6 +19,7 @@ interface HomePresentationSources {
   store: StoreConfig;
   badges: Pick<Awaited<ReturnType<typeof badgeView>>, "byId" | "dayProduct" | "seasonOpen">;
   review: boolean;
+  presentation?: StorefrontPresentation;
 }
 
 /** Pure editorial decisions, independent of database, clock and renderer. The caller supplies a normalized document and resolved sources. */
@@ -29,7 +31,10 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const introPhoto = available.has(doc.intro.photo) ? doc.intro.photo :
     available.has(doc.intro.mobilePhoto) ? doc.intro.mobilePhoto : "";
   const chosenCategories = featuredCategories(doc.categoryIds, nav);
-  const categories = chosenCategories.length ? chosenCategories : nav;
+  const rodo = sources.presentation === "rodo";
+  const categories = rodo && doc.categoryIds.length
+    ? [...chosenCategories, ...nav.filter(c => !doc.categoryIds.includes(c.id))]
+    : chosenCategories.length ? chosenCategories : nav;
   // A chosen work-process photo wins; otherwise the first in-stock catalog photo keeps the card illustrated.
   const categoryPhotos: Record<string, { file: string; editorial: boolean }> = {};
   for (const category of categories) {
@@ -40,7 +45,7 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
     const file = ranked.map(p => mainImage(p)?.file).find(file => !!file && available.has(file));
     if (file) categoryPhotos[category.id] = { file, editorial: false };
   }
-  const introTarget = resolveHomeTarget(doc.intro.target, index.catalog);
+  const introTarget = resolveHomeTarget(doc.intro.target, index.catalog, rodo ? "#catalog" : "/search");
   const hasIntroAction = !!introTarget && !!doc.intro.target.label.trim();
   const contact=contactPresentation(store.contact);
   const services: Record<ServiceItem, { title: string; text: string; href: string } | null> = {
@@ -65,7 +70,7 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const primaryGuide = doc.preset === "guide";
   const candidate = offer ? (available.has(doc.offer.photo) ? doc.offer.photo : mainImage(offer)?.file) : undefined;
   const offerPhoto = candidate && available.has(candidate) ? candidate : available.has(doc.offer.mobilePhoto) ? doc.offer.mobilePhoto : "";
-  const adviceHref = resolveHomeTarget(doc.advice.target, index.catalog);
+  const adviceHref = resolveHomeTarget(doc.advice.target, index.catalog, rodo ? "#catalog" : "/search");
   const selectedServices = doc.service.items.flatMap(id => services[id] ? [{ id, ...services[id]! }] : []);
   const rodoGroups = selectRodoGroups(doc, index.catalog, sales);
   return {

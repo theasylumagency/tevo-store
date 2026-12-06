@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/Header";
 import { DecisionSignals } from "@/components/analytics/DecisionSignals";
@@ -28,7 +29,7 @@ export default function HelpPage() {
       <section className={ui.panel + " " + css.support}>
         <h2 className={ui.sectionTitle}>ჯერ კიდევ გაურკვეველია?</h2>
         <p className={ui.lead}>თუ პროდუქტის სპეციფიკაცია ან თავსებადობა ვერ ადასტურებს შენს მოთხოვნას, არ გამოიცნო. შეგიძლია შეკითხვა გაუგზავნო მაღაზიას ან მოგვიანებით დაბრუნდე. არ არის საჭირო აუცილებლად ახლა იყიდო.</p>
-        <div className={ui.actions}><Link href="/info/contact" className={ui.secondaryAction}>მაღაზიასთან დაკავშირება</Link><Link href="/search" className={ui.quietAction}>კატალოგი და ძიება</Link></div>
+        <div className={ui.actions}><Link href="/info/contact" className={ui.secondaryAction}>მაღაზიასთან დაკავშირება</Link><StoreCatalogLink className={ui.quietAction}>კატალოგი და ძიება</StoreCatalogLink></div>
       </section>
     </div>
   </>;

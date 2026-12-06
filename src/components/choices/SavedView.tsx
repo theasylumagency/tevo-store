@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { useRef, useState } from "react";
 import { Price } from "@/components/Price";
 import { t } from "@/i18n";
@@ -79,7 +80,7 @@ export function SavedView() {
       {products.length === 0 ? <section className={ui.state} aria-labelledby="saved-empty-title">
         <h2 id="saved-empty-title" className={ui.stateTitle}>{choices.savedIds.length ? "შენახული პროდუქტები ახლა არ ჩანს" : "მოგეწონა? შეინახე და მოგვიანებით დაუბრუნდი"}</h2>
         <p className={ui.stateCopy}>პროდუქტის ბარათზე ან გვერდზე შენახვის ნიშნით შეაგროვე საინტერესო ვარიანტები. შემდეგ ერთი ტიპის პროდუქტები ერთმანეთს შეადარე.</p>
-        <Link href="/search" className={ui.primaryAction}>კატალოგის ნახვა</Link>
+        <StoreCatalogLink className={ui.primaryAction}>კატალოგის ნახვა</StoreCatalogLink>
       </section> : <>
         <div className={css.toolbar}>
           <div><h2 className={ui.sectionTitle}>{products.length} შენახული პროდუქტი</h2><p>შესადარებლად აირჩიე ერთი ტიპის მაქსიმუმ 4 პროდუქტი.</p></div>
@@ -109,7 +110,7 @@ export function SavedView() {
             </div>
           </li>)}
         </ul>
-        <Link href="/search" className={ui.quietAction}>კატალოგში დაბრუნება</Link>
+        <StoreCatalogLink className={ui.quietAction}>კატალოგში დაბრუნება</StoreCatalogLink>
       </>}
     </>}
   </div>;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useActionState, useState } from "react";
@@ -39,7 +40,7 @@ export function RequestForm({ product, token, methods, maxQuantity, initialDeliv
   if (!selected.length) return <section className={ui.state}>
     <h2 className={ui.stateTitle}>ჯერ პროდუქტი არ გაქვთ შერჩეული</h2>
     <p className={ui.stateCopy}>დაამატეთ პროდუქტები კალათაში ან მოითხოვეთ ინფორმაცია კონკრეტული პროდუქტის გვერდიდან.</p>
-    <Link className={ui.primaryAction} href="/search">კატალოგი</Link>
+    <StoreCatalogLink className={ui.primaryAction}>კატალოგი</StoreCatalogLink>
   </section>;
 
   return <form action={action} className="grid gap-6 lg:grid-cols-2" aria-busy={pending}

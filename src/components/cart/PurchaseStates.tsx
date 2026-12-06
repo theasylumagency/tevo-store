@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { PackageIcon } from "@/components/StoreIcons";
 import { t } from "@/i18n";
 import ui from "@/components/storefront/foundation.module.css";
@@ -9,7 +9,7 @@ export function EmptyCart() {
     <div className={styles.emptyIcon}><PackageIcon size={40} /></div>
     <h2 id="empty-cart-title" className={ui.stateTitle}>{t("cart.empty")}</h2>
     <p className={ui.stateCopy}>აირჩიეთ პროდუქტი კატალოგში და დაამატეთ კალათაში. შეკვეთის გაფორმება რეგისტრაციის გარეშე შეგიძლიათ.</p>
-    <div className={ui.actions}><Link href="/search" className={ui.primaryAction}>{t("cart.continue")}</Link></div>
+    <div className={ui.actions}><StoreCatalogLink className={ui.primaryAction}>{t("cart.continue")}</StoreCatalogLink></div>
   </section>;
 }
 
