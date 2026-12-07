@@ -32,9 +32,12 @@ const campaignPhotos = [
   { src: "/valiko/rodo-campaign/guria-workshop.webp", srcSet: "/valiko/rodo-campaign/guria-workshop-600.webp 600w, /valiko/rodo-campaign/guria-workshop.webp 1536w", width: 1536, height: 1024, caption: "გურია · სახელოსნოში", alt: "ვალიკო სახელოსნოში ლითონის ჩარჩოს ადუღებს, მეორე ხელოსანი კი ჩარჩოს ამაგრებს.", sizes: "(max-width: 660px) 90vw, (max-width: 1300px) 31vw, 440px" },
 ];
 
-export function ValikoJournal() {
+export function ValikoJournal({ shareUrl }: { shareUrl: string }) {
   return <article className={css.journal}>
-    <div className={css.topline}><span>RODO <i aria-hidden="true">/</i> ვალიკოს გვერდი</span><SharePage/></div>
+    <div className={css.topline}><span>RODO <i aria-hidden="true">/</i> ვალიკოს გვერდი</span><details className={css.shareMenu}>
+      <summary>გაზიარება</summary>
+      <SharePage url={shareUrl}/>
+    </details></div>
     <header className={css.hero}>
       <div className={css.intro}><p className={css.eyebrow}>ფერმერი · აგროტექნიკის ექსპერტი</p>
         <h1>გაიცანით<br/><em>ვალიკო</em></h1>
@@ -88,6 +91,7 @@ export function ValikoJournal() {
       </div>
       <Link className={css.textLink} href={RODO_CATALOG_HREF}>RODO-ს კატალოგი</Link></div>
       <div><p className={css.eyebrow}>სოციალური ქსელები</p><h3>სად მნახავთ</h3><p>ჩემი Facebook და TikTok გვერდები მზადდება. მანამდე ჩემს ჩანაწერებს აქ წაიკითხავთ.</p></div>
+      <div><h3>გააზიარე ვალიკოს გვერდი</h3><SharePage url={shareUrl}/></div>
     </footer>
   </article>;
 }

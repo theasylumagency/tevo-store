@@ -1,42 +1,62 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { reportDecisionEvent } from "@/lib/analytics/client";
+import { valikoShareTitle } from "./share";
 import css from "./journal.module.css";
 
 const mediaRoot = "/valiko/journal-v1";
 
-export function SharePage() {
-  const [status, setStatus] = useState("");
-  const [manualUrl, setManualUrl] = useState("");
-  async function share() {
-    const url = new URL(window.location.href);
-    url.search = "";
-    url.hash = "";
-    setStatus("");
-    setManualUrl("");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "გაიცანით ვალიკო", url: url.href });
-        return;
-      } catch (error) {
-        if (error instanceof Error && error.name === "AbortError") return;
-      }
+const noSubscription = () => () => {};
+const canShare = () => typeof navigator.share === "function";
+
+export function SharePage({ url }: { url: string }) {
+  const nativeShare = useSyncExternalStore(noSubscription, canShare, () => false);
+  const [feedback, setFeedback] = useState<"idle" | "copied" | "manual">("idle");
+  const manual = useRef<HTMLInputElement>(null);
+  const encoded = encodeURIComponent(url);
+  const links = [
+    { name: "Facebook", href: "https://www.facebook.com/sharer/sharer.php?u=" + encoded },
+    { name: "WhatsApp", href: "https://wa.me/?text=" + encoded },
+    { name: "Telegram", href: "https://t.me/share/url?url=" + encoded + "&text=" + encodeURIComponent(valikoShareTitle) },
+  ];
+
+  useEffect(() => {
+    if (feedback === "manual") {
+      manual.current?.focus();
+      manual.current?.select();
     }
+  }, [feedback]);
+
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(url.href);
-      setStatus("ბმული დაკოპირებულია");
+      await navigator.clipboard.writeText(url);
+      setFeedback("copied");
     } catch {
-      setManualUrl(url.href);
+      setFeedback("manual");
     }
   }
-  return <div className={css.share}>
-    <button type="button" onClick={share}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
-      გაზიარება
-    </button>
-    <span aria-live="polite">{status}</span>
-    {manualUrl && <label>დასაკოპირებელი ბმული<input readOnly value={manualUrl} onFocus={event => event.target.select()} autoFocus /></label>}
+
+  async function share() {
+    setFeedback("idle");
+    try {
+      await navigator.share({ title: valikoShareTitle, url });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) setFeedback("manual");
+    }
+  }
+
+  return <div className={css.share} role="group" aria-label="ვალიკოს გვერდის გაზიარება">
+    <div className={css.shareActions}>
+      {links.map(link => <a key={link.name} href={link.href} target="_blank" rel="noopener noreferrer"
+        aria-label={link.name + "-ზე გაზიარება"}>{link.name}</a>)}
+      <button type="button" onClick={copy}>ბმულის კოპირება</button>
+      {nativeShare && <button type="button" onClick={share}>სხვა აპები…</button>}
+    </div>
+    <span role="status">{feedback === "copied" ? "ბმული დაკოპირებულია" : ""}</span>
+    {feedback === "manual" && <label>დააკოპირე ბმული
+      <input ref={manual} readOnly value={url} onFocus={event => event.target.select()}/>
+    </label>}
   </div>;
 }
 
