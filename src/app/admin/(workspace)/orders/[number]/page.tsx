@@ -37,6 +37,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         <span className="text-sm text-ink-2">{dt.format(order.createdAt)}</span>
       </div>
 
+      {payments.some(p => p.hubPending) && <p role="status">ბანკის პასუხი მიღებულია. ხიდის დასტურს ველოდებით. საქონლის გაცემამდე გადაამოწმეთ ჯავშანი.</p>}
       {sp.stock === "check" && <p role="alert">გადაამოწმეთ ჯავშანი ხიდში. მომზადება და გაცემა საწყობის თანამშრომელმა უნდა დაადასტუროს.</p>}
       <section className="rounded-card border border-line bg-surface p-4">
         <h2 className="mb-3 font-semibold">{t("admin.change_status")}</h2>

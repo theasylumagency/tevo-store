@@ -28,7 +28,7 @@ async function connection(tx: Tx, storeId: string) {
 }
 
 export function checkoutFingerprint(input: Input) {
-  return createHash("sha256").update(JSON.stringify([input.name, input.phone, input.email ?? "",
+  return createHash("sha256").update(JSON.stringify([...(input.bankProvider ? [input.bankProvider] : []), input.name, input.phone, input.email ?? "",
     input.deliveryMethod, input.region ?? "", input.city ?? "", input.address ?? "", input.comment ?? "",
     input.paymentMethod, input.termsVersion, input.items.map(i => [i.productId, i.qty]).sort(),
     Object.entries(input.displayedPrices ?? {}).sort()])).digest("hex");
@@ -55,7 +55,7 @@ export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) 
 
 const statusSchema = z.object({status: z.enum(["REQUESTED","PICKING","PICKED","ACTION_REQUIRED","CANCELLED","HANDED_OVER"])});
 const receiptSchema = z.object({status: z.literal("REQUESTED"), fulfillmentRequestId: z.uuid()});
-async function command(tx: Tx, attempt: Pick<Attempt, "storeId" | "storeKey" | "hubKey">, body: Record<string, unknown>) {
+export async function showcaseCommand(tx: Tx, attempt: Pick<Attempt, "storeId" | "storeKey" | "hubKey">, body: Record<string, unknown>) {
   const active = await connection(tx, attempt.storeId);
   if (active.storeKey !== attempt.storeKey) throw new ReservationFailure("pending");
   const token = unseal(active.sealedBearer, attempt.storeId, active.id + ":bearer");
@@ -82,11 +82,11 @@ export async function finishAttempt(id: string) {
     const frozen = a.payload!;
     let fulfillmentId: string;
     try {
-      const receipt = receiptSchema.parse(await command(tx, a, { action: "reserve", delivery: frozen.input.deliveryMethod,
+      const receipt = receiptSchema.parse(await showcaseCommand(tx, a, { action: "reserve", delivery: frozen.input.deliveryMethod,
         confirmBy: a.confirmBy.toISOString(), items: frozen.quote.lines.map(line => ({
           productId: line.productId, quantity: line.qty, unitPrice: line.unitPrice })) }));
       fulfillmentId = receipt.fulfillmentRequestId;
-      const current = statusSchema.parse(await command(tx, a, { action: "status", fulfillmentRequestId: fulfillmentId }));
+      const current = statusSchema.parse(await showcaseCommand(tx, a, { action: "status", fulfillmentRequestId: fulfillmentId }));
       if (current.status === "CANCELLED") throw new ReservationFailure("declined");
     } catch (error) {
       if (!(error instanceof ReservationFailure && error.reason === "declined")) throw new ReservationFailure("pending");
@@ -106,7 +106,7 @@ export async function finishAttempt(id: string) {
 }
 
 async function fulfillment(tx: Tx, a: Attempt) {
-  return statusSchema.parse(await command(tx, a, { action: "status", fulfillmentRequestId: a.fulfillmentId })).status;
+  return statusSchema.parse(await showcaseCommand(tx, a, { action: "status", fulfillmentRequestId: a.fulfillmentId })).status;
 }
 
 /** Bound the bank session to the existing Khidi reservation, including on payment retries. */
@@ -125,7 +125,7 @@ export async function checkStaffTransition(tx: Tx, orderId: string, to: OrderSta
   if (to === "cancelled") {
     if (state !== "CANCELLED") {
       if (state === "HANDED_OVER") throw new ReservationFailure("staff");
-      const response = statusSchema.parse(await command(tx, a, { action: "cancel", fulfillmentRequestId: a.fulfillmentId }));
+      const response = statusSchema.parse(await showcaseCommand(tx, a, { action: "cancel", fulfillmentRequestId: a.fulfillmentId }));
       if (response.status !== "CANCELLED") throw new ReservationFailure("staff");
     }
   } else if (state === "CANCELLED" || (["shipped", "completed"].includes(to) && state !== "HANDED_OVER")
@@ -177,6 +177,6 @@ export async function expireDueShowcaseHolds() {
     const [catalog] = await tx.select({key:schema.storeCatalogs.pairedStoreKey}).from(schema.storeCatalogs)
       .where(and(eq(schema.storeCatalogs.storeId, storeId),
         sql`${schema.storeCatalogs.source}->'source'->>'orders' = 'staff_reservation'`));
-    if (catalog?.key) await command(tx, {storeId, storeKey:catalog.key, hubKey:randomUUID()}, {action:"expire_due"});
+    if (catalog?.key) await showcaseCommand(tx, {storeId, storeKey:catalog.key, hubKey:randomUUID()}, {action:"expire_due"});
   });
 }

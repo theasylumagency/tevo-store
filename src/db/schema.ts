@@ -36,6 +36,8 @@ export const orders = pgTable("orders", {
   number: text("number").unique(),
   storeId: text("store_id").notNull(),
   status: text("status").notNull(),                 // see lib/orders/status.ts
+  bankProvider: text("bank_provider"),
+  bankStoreKey: text("bank_store_key"),
   paymentMethod: text("payment_method").notNull(),  // card | installment | cash
   paymentStatus: text("payment_status").notNull(),  // unpaid | pending | paid | failed | refunded
   customerName: text("customer_name").notNull(),
@@ -98,6 +100,8 @@ export const payments = pgTable("payments", {
   status: text("status").notNull(),        // created | pending | succeeded | failed | cancelled
   amount: integer("amount").notNull(),
   currency: text("currency").notNull().default("GEL"),
+  hubPending: boolean("hub_pending").notNull().default(false),
+  holdUntil: timestamp("hold_until", { withTimezone: true }),
   providerRef: text("provider_ref"),
   redirectUrl: text("redirect_url"),
   raw: jsonb("raw"),

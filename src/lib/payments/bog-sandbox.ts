@@ -24,7 +24,7 @@ export interface BankOrder {
 }
 
 export function sandboxCredentials(store: string) {
-  if (process.env.PAYMENTS_MODE !== "bog-sandbox") return null;
+  if (!["bog-sandbox", "bank-sandbox"].includes(process.env.PAYMENTS_MODE ?? "")) return null;
   const id = process.env["BOG_SANDBOX_CLIENT_ID_" + store.toUpperCase()];
   const secret = process.env["BOG_SANDBOX_CLIENT_SECRET_" + store.toUpperCase()];
   return id && secret ? { id, secret } : null;

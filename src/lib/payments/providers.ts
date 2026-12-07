@@ -1,5 +1,7 @@
 import "server-only";
 import { openBankOrder, sandboxCredentials, signedCallback } from "./bog-sandbox";
+import { flittCallback, openFlitt } from "./flitt";
+import { installmentCredentials, openInstallment } from "./tbc-installments";
 import type { OnlineMethod, PaymentProvider } from "./types";
 
 /** Built-in test bank: lets the whole order flow run end-to-end without bank credentials. */
@@ -57,9 +59,9 @@ export function tbcProvider(storeId: string): PaymentProvider | null {
  * off  = online payment hidden; customers can still order with "pay on delivery"
  * Default: test in development, off in production.
  */
-export function paymentsMode(): "test" | "bog-sandbox" | "live" | "off" {
+export function paymentsMode(): "bank-sandbox" | "test" | "bog-sandbox" | "live" | "off" {
   const m = process.env.PAYMENTS_MODE ?? (process.env.NODE_ENV === "production" ? "off" : "test");
-  if (m === "bog-sandbox") return m;
+  if (m === "bog-sandbox" || m === "bank-sandbox") return m;
   if (m === "live") return "live";
   if (m === "test") return process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_PAYMENTS === "1" ? "test" : "off";
   return "off";
@@ -80,9 +82,27 @@ export function sandboxProvider(storeId: string): PaymentProvider | null {
     } };
 }
 
+export function externalBank(id: string | undefined | null) {
+  return id === "flitt-sandbox" || id === "tbc-installment-sandbox";
+}
+
+export function bankOptions(method: OnlineMethod, store: string): PaymentProvider[] {
+  if (paymentsMode() !== "bank-sandbox") return [];
+  const candidates: (PaymentProvider | null)[] = method === "card" ? [sandboxProvider(store),
+    { id: "flitt-sandbox", supports: m => m === "card", create: openFlitt, resolveCallback: flittCallback }]
+    : [installmentCredentials(store) ? { id: "tbc-installment-sandbox", supports: m => m === "installment",
+        create: openInstallment, resolveCallback: async () => null } : null];
+  return candidates.filter((p): p is PaymentProvider => p !== null);
+}
+
 /** Which provider handles a method for this store. Test mode always uses the mock bank. */
-export function providerFor(method: OnlineMethod, storeId: string): PaymentProvider | null {
+export function providerFor(method: OnlineMethod, storeId: string, choice?: string | null): PaymentProvider | null {
   const mode = paymentsMode();
+  if (mode === "bank-sandbox") {
+    const options = bankOptions(method, storeId);
+    return (choice ? options.find(p => p.id === choice) : options[0]) ?? null;
+  }
+  if (choice && choice !== "bog-sandbox") return null;
   if (mode === "bog-sandbox") return method === "card" ? sandboxProvider(storeId) : null;
   if (mode === "off") return null;
   if (mode === "test") return mockProvider;
@@ -92,6 +112,7 @@ export function providerFor(method: OnlineMethod, storeId: string): PaymentProvi
 
 export function providerById(id: string, storeId: string): PaymentProvider | null {
   if (id === "bog-sandbox") return sandboxProvider(storeId);
+  if (externalBank(id)) return bankOptions(id === "flitt-sandbox" ? "card" : "installment", storeId).find(p => p.id === id) ?? null;
   if (id === "mock") return paymentsMode() === "test" ? mockProvider : null;
   if (id === "bog") return bogProvider(storeId);
   if (id === "tbc") return tbcProvider(storeId);

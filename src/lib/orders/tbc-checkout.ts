@@ -1,0 +1,152 @@
+import "server-only";
+import { z } from "zod";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import type { Order } from "@/db/schema";
+import { getStore } from "@/config/store";
+import type { Tx } from "@/lib/catalog/lock";
+import { siteUrl } from "@/lib/site";
+import { flittState } from "@/lib/payments/flitt";
+import { decideInstallment, installmentState } from "@/lib/payments/tbc-installments";
+import { externalBank } from "@/lib/payments/providers";
+import type { PaymentOutcome, PaymentProvider } from "@/lib/payments/types";
+import { ReservationFailure, showcaseCommand } from "./showcase";
+import { applyPaymentResult } from "./service";
+
+const { orders, orderItems, payments, showcaseCheckouts } = schema;
+type Payment = typeof payments.$inferSelect;
+const terminal = ["succeeded", "failed", "cancelled"];
+
+async function command(tx: Tx, order: Order, attempt: Payment, body: Record<string, unknown>) {
+  const response = await showcaseCommand(tx, { storeId: order.storeId, storeKey: order.bankStoreKey!, hubKey: attempt.id }, body);
+  return z.object({ status: z.string(), expiresAt: z.iso.datetime().optional(), fulfillmentRequestId: z.uuid().optional() }).parse(response);
+}
+
+export async function beginTbcCheckout(order: Order, provider: PaymentProvider, localUrl: string, retryId?: string) {
+  const db = await getDb();
+  const attempt = await db.transaction(async tx => {
+    const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for("update");
+    if (current.status !== "pending_payment" || current.paymentStatus === "paid" || current.bankProvider !== provider.id) return;
+    const [last] = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)).limit(1);
+    if (last && !terminal.includes(last.status)) return last;
+    if (last && (last.hubPending || last.id !== retryId || last.status === "succeeded")) return;
+    const [next] = await tx.insert(payments).values({ orderId: order.id, method: order.paymentMethod,
+      provider: provider.id, amount: order.total, currency: "GEL", status: "created" }).returning();
+    await tx.update(orders).set({ paymentStatus: "pending" }).where(eq(orders.id, order.id));
+    return next;
+  });
+  if (!attempt) return localUrl;
+  const redirect = (url: string) => provider.id === "tbc-installment-sandbox" ? localUrl : url;
+  if (attempt.redirectUrl) return redirect(attempt.redirectUrl);
+  if (attempt.status !== "created") return localUrl;
+
+  const lines = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+  // Claim once before opening a remote session. TBC has no documented create idempotency.
+  const claimed = await db.transaction(async tx => {
+    const [pay] = await tx.select().from(payments).where(eq(payments.id, attempt.id)).for("update");
+    if (pay.status !== "created") return;
+    let holdUntil: Date | null = null;
+    if (order.bankStoreKey) {
+      try {
+        const result = await command(tx, order, pay, { action: "reserve", orderNumber: order.number,
+          onlinePayment: order.paymentMethod === "card" ? "CARD" : "BANK_INSTALLMENT", delivery: order.deliveryMethod,
+          confirmBy: new Date(pay.createdAt.getTime() + 15 * 60000).toISOString(),
+          items: lines.map(l => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice })) });
+        if (result.status !== "RESERVED" || !result.expiresAt) throw new Error("Invalid reservation");
+        holdUntil = new Date(result.expiresAt);
+      } catch (error) {
+        if (!(error instanceof ReservationFailure && error.reason === "declined")) throw error;
+        await tx.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
+        await tx.update(orders).set({ paymentStatus: "failed" }).where(eq(orders.id, order.id));
+        return;
+      }
+    }
+    const [row] = await tx.update(payments).set({ holdUntil, status: "opening", updatedAt: new Date() })
+      .where(eq(payments.id, pay.id)).returning();
+    return row;
+  });
+  if (!claimed) return localUrl;
+  try {
+    const ttl = claimed.holdUntil ? Math.floor((claimed.holdUntil.getTime() - Date.now()) / 60000) - 1 : 15;
+    if (ttl < 1) return localUrl;
+    const result = await provider.create({ paymentId: attempt.id, orderNumber: order.number!, amount: order.total,
+      currency: "GEL", method: order.paymentMethod === "card" ? "card" : "installment", storeId: order.storeId,
+      ttl, deliveryFee: order.deliveryFee ?? 0, returnUrl: siteUrl() + localUrl,
+      callbackUrl: siteUrl() + "/api/payments/" + provider.id + "/callback",
+      items: lines.map(l => ({ name: l.name, qty: l.quantity, unitPrice: l.unitPrice, productId: l.productId })) });
+    const saved = await db.update(payments).set({ providerRef: result.providerRef, redirectUrl: result.redirectUrl,
+      status: "pending", updatedAt: new Date() }).where(and(eq(payments.id, attempt.id), eq(payments.status, "opening"))).returning({ id: payments.id });
+    return saved.length ? redirect(result.redirectUrl) : localUrl;
+  } catch {
+    // An unrecorded URL is never handed to a customer. Recovery releases its hold after the network deadline.
+    return localUrl;
+  }
+}
+
+async function synchronize(order: Order, payment: Payment) {
+  if (!order.bankStoreKey) return;
+  const db = await getDb();
+  await db.transaction(async tx => {
+    const [pay] = await tx.select().from(payments).where(eq(payments.id, payment.id)).for("update");
+    if (!pay.hubPending) return;
+    const success = pay.status === "succeeded";
+    const result = await command(tx, order, pay, { action: success ? "bank_commit" : "bank_release" });
+    if (success) {
+      if (result.status !== "REQUESTED" || !result.fulfillmentRequestId) throw new Error("Missing fulfillment");
+      await tx.insert(showcaseCheckouts).values({ id: pay.id, hubKey: pay.id, storeId: order.storeId, storeKey: order.bankStoreKey!,
+        fingerprint: pay.id, state: "accepted", orderId: order.id, fulfillmentId: result.fulfillmentRequestId, confirmBy: pay.holdUntil! });
+      await tx.update(orders).set({ khidiSyncedAt: new Date() }).where(eq(orders.id, order.id));
+    } else if (!["RELEASED", "EXPIRED"].includes(result.status)) throw new Error("Hold was not released");
+    await tx.update(payments).set({ hubPending: false, updatedAt: new Date() }).where(eq(payments.id, pay.id));
+  });
+}
+
+export async function reconcileTbcPayment(order: Order, pay: Payment) {
+  if (!externalBank(pay.provider) || order.bankProvider !== pay.provider || pay.amount !== order.total ||
+    pay.orderId !== order.id || pay.currency !== "GEL" || order.currency !== "GEL" || order.storeId !== getStore().id) throw new Error("Payment mismatch");
+  if (terminal.includes(pay.status)) {
+    if (pay.hubPending) await synchronize(order, pay);
+    return;
+  }
+  let outcome: PaymentOutcome = "pending";
+  if (pay.status === "opening" && !pay.redirectUrl) {
+    if (Date.now() - pay.updatedAt.getTime() < 120000) return;
+    outcome = "failed";
+  } else if (pay.status !== "pending" || !pay.providerRef) return;
+  else if (pay.provider === "flitt-sandbox") outcome = await flittState(pay.id, order.total);
+  else {
+    const status = await installmentState(order.storeId, pay.providerRef, order.total);
+    if (status === 5) {
+      const available = !order.bankStoreKey || await (await getDb()).transaction(async tx => {
+        const hold = await command(tx, order, pay, { action: "bank_status" });
+        return hold.status === "RESERVED" && Date.parse(hold.expiresAt ?? "") > Date.now() + 60000;
+      });
+      await decideInstallment(order.storeId, pay.providerRef, available && order.status === "pending_payment" ? "confirm" : "cancel");
+    }
+    outcome = status === 8 ? "succeeded" : status === 6 ? "failed" : [3, 4, 7].includes(status) ? "cancelled" : "pending";
+  }
+  if (outcome === "pending") return;
+  await applyPaymentResult(pay.id, outcome, undefined, { provider: pay.provider });
+  await synchronize(order, pay);
+}
+
+export async function cancelCustomerInstallment(order: Order, pay: Payment) {
+  if (order.storeId !== getStore().id || order.status !== "pending_payment" || order.paymentStatus === "paid"
+    || pay.orderId !== order.id || pay.provider !== "tbc-installment-sandbox" || pay.status !== "pending" || !pay.providerRef) return;
+  const status = await installmentState(order.storeId, pay.providerRef, order.total);
+  if ([0, 1, 2, 5, 10, 11].includes(status)) await decideInstallment(order.storeId, pay.providerRef, "cancel");
+  await reconcileTbcPayment(order, pay);
+}
+
+export async function pollTbcPayments() {
+  const db = await getDb();
+  const rows = await db.select({ order: orders, pay: payments }).from(payments).innerJoin(orders, eq(payments.orderId, orders.id))
+    .where(and(eq(orders.storeId, getStore().id), inArray(payments.provider, ["flitt-sandbox", "tbc-installment-sandbox"]),
+      or(eq(payments.hubPending, true), inArray(payments.status, ["opening", "pending"]))))
+    .orderBy(asc(payments.updatedAt)).limit(16);
+  for (const { order, pay } of rows) {
+    try { await reconcileTbcPayment(order, pay); }
+    catch { console.error("Bank reconciliation pending", order.number, pay.id); }
+    if (pay.status !== "opening") await db.update(payments).set({ updatedAt: new Date() }).where(eq(payments.id, pay.id));
+  }
+}
