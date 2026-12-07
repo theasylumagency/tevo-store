@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../../src/db";
+import { seal } from "../../src/lib/khidi/credentials";
 import { readPublication } from "../../src/lib/catalog/published";
 
-import { changeStatus, createOrder, getOrderAdmin, getOrderForCustomer, handleProviderCallback, orderUrl, startPayment, unsyncedOrders } from "../../src/lib/orders/service";
+import { changeStatus, createOrder, getOrderAdmin, getOrderForCustomer, handleProviderCallback, orderUrl, reconcilePendingBankPayments, startPayment, unsyncedOrders } from "../../src/lib/orders/service";
 import { purchaseUnits, receiptState, signedCallback } from "../../src/lib/payments/bog-sandbox";
 
 test("BOG basket includes delivery and checks receipt amounts in tetri", () => {
@@ -23,10 +24,16 @@ test("BOG basket includes delivery and checks receipt amounts in tetri", () => {
     assert.throws(() => receiptState({ ...receipt, purchase_units: { ...receipt.purchase_units, ...change } }, id, order));
   }
   assert.equal(signedCallback(Buffer.from("{}"), "invalid"), null);
+  const key = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pub = String(key.publicKey.export({ type: "spki", format: "pem" }));
+  const raw = Buffer.from(JSON.stringify({ event: "order_payment", body: { order_id: id, external_order_id: order.attemptId } }));
+  const signature = sign("RSA-SHA256", raw, key.privateKey).toString("base64");
+  assert.deepEqual(signedCallback(raw, signature, pub), { bankId: id, attemptId: order.attemptId });
+  assert.equal(signedCallback(Buffer.concat([raw, Buffer.from(" ")]), signature, pub), null);
 });
 
 test("RODO checkout, bank return, retry and duplicate submission keep one paid operational order", async t => {
-  Object.assign(process.env, { STORE_ID: "rodo", DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file",
+  Object.assign(process.env, { STORE_ID: "rodo", DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file", SESSION_SECRET: "local-bog-sandbox-fixture-secret",
     PAYMENTS_MODE: "bog-sandbox", PUBLIC_BASE_URL: "https://rodo.ge",
     BOG_SANDBOX_CLIENT_ID_RODO: "fixture", BOG_SANDBOX_CLIENT_SECRET_RODO: "fixture" });
   const db = await getDb();
@@ -42,7 +49,15 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
     paymentMethod: "card" as const, deliveryMethod: "pickup" as const };
   const refs = new Map<string, string>();
   let result = "processing", loseReply = true;
+  let available = 4, reserved = 0, hubStatus = "REQUESTED";
+  const hubReceipt = randomUUID();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url === "https://api.khidi.app/api/v1/storefront/store-fixture/showcase") {
+      const body = JSON.parse(String(init.body));
+      if (body.action === "reserve") { reserved++; available -= body.items[0].quantity; return Response.json({ status: hubStatus, fulfillmentRequestId: hubReceipt }); }
+      assert.equal(body.action, "status");
+      return Response.json({ status: hubStatus });
+    }
     if (url.startsWith("https://oauth2-sandbox.bog.ge/")) return Response.json({ access_token: "test-token" });
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-token");
     if (url === "https://api-sandbox.bog.ge/payments/v1/ecommerce/orders") {
@@ -103,4 +118,34 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   assert.ok((await db.select().from(schema.notifications)).some(n => n.orderId === order.id && n.event === "payment_succeeded"));
   for (const status of ["confirmed", "ready_for_pickup", "completed"] as const) await changeStatus(order.number!, status, null);
   assert.equal((await getOrderAdmin(order.number!))?.order.status, "completed");
+
+  const paired = randomUUID();
+  await db.insert(schema.khidiConnections).values({ storeId: "rodo", active: { id: paired, storeKey: "store-fixture",
+    sealedBearer: seal("fixture-bearer", "rodo", paired + ":bearer") } });
+  catalog.source = { kind: "khidi_api", mode: "showcase", orders: "staff_reservation" };
+  await db.update(schema.storeCatalogs).set({ published: catalog, pairedStoreKey: "store-fixture" }).where(eq(schema.storeCatalogs.storeId, "rodo"));
+  const pairedInput = { ...input, checkoutId: randomUUID() };
+  const sale = await createOrder(pairedInput);
+  const repeated = await createOrder(pairedInput);
+  assert.equal(repeated.order.id, sale.order.id);
+  assert.equal(available, 2);
+  assert.equal(reserved, 1);
+  const refusal = await getOrderForCustomer(sale.order.number!, sale.order.accessToken);
+  assert.equal(refusal?.order.paymentStatus, "failed");
+  result = "processing";
+  await startPayment(sale.order, "card", refusal!.payments[0].id);
+  result = "completed";
+  await Promise.all([reconcilePendingBankPayments(), getOrderForCustomer(sale.order.number!, sale.order.accessToken)]);
+  const purchased = await getOrderAdmin(sale.order.number!);
+  assert.equal(purchased?.order.paymentStatus, "paid");
+  assert.equal(purchased?.order.status, "new");
+  assert.equal(purchased?.events.filter(e => e.type === "payment" && e.toStatus === "new").length, 1);
+  assert.equal((await unsyncedOrders()).some(o => o.id === sale.order.id), false, "reservation already exists in Khidi");
+  await changeStatus(sale.order.number!, "confirmed", null);
+  hubStatus = "PICKED";
+  await changeStatus(sale.order.number!, "ready_for_pickup", null);
+  hubStatus = "HANDED_OVER";
+  await changeStatus(sale.order.number!, "completed", null);
+  assert.equal(reserved, 1);
+  assert.equal(available, 2);
 });

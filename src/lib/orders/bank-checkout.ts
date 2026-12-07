@@ -32,9 +32,12 @@ export async function beginBankCheckout(order: Order, provider: PaymentProvider,
     if (last && !reusable && last.id !== retryId) return null;
     const ttl = await bankHoldMinutes(tx, current.id);
     if (ttl === 0) return { blocked: true as const };
-    if (reusable) return { payment: last, ttl };
+    if (reusable) {
+      const original = last.raw as { ttl?: number } | null;
+      return { payment: last, ttl: original?.ttl };
+    }
     const [payment] = await tx.insert(payments).values({ orderId: current.id, provider: provider.id, method: "card",
-      status: "created", amount: current.total, currency: current.currency }).returning();
+      status: "created", amount: current.total, currency: current.currency, raw: ttl ? { ttl } : null }).returning();
     await tx.update(orders).set({ paymentStatus: "pending", updatedAt: new Date() }).where(eq(orders.id, current.id));
     return { payment, ttl };
   });

@@ -1,3 +1,4 @@
+import { reconcilePendingBankPayments } from "@/lib/orders/service";
 import { revalidateTag } from "next/cache";
 import { getDb, schema } from "@/db";
 import { getStore } from "@/config/store";
@@ -66,6 +67,6 @@ async function refreshCanonicalPhotos() {
  */
 export async function POST(req: Request) {
   if (!hasBearer(req, "CRON_TOKEN")) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), refreshCanonicalPhotos(), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable")), purgeKhidiWebhookReceipts().catch(() => console.error("webhook receipt retention unavailable"))]);
+  const [result] = await Promise.all([dispatch(undefined, 100), refreshActiveShowcase(), refreshCanonicalPhotos(), reconcilePendingBankPayments().catch(() => console.error("BOG payment reconciliation unavailable")), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable")), purgeKhidiWebhookReceipts().catch(() => console.error("webhook receipt retention unavailable"))]);
   return Response.json(result);
 }

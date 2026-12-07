@@ -93,8 +93,8 @@ export async function readBankState(store: string, bankId: string, order: Pick<B
   return receiptState(receipt, bankId, order);
 }
 
-export function signedCallback(raw: Buffer, signature: string | null) {
-  if (!signature || !verify("RSA-SHA256", raw, callbackKey, Buffer.from(signature, "base64"))) return null;
+export function signedCallback(raw: Buffer, signature: string | null, verificationKey = callbackKey) {
+  if (!signature || !verify("RSA-SHA256", raw, verificationKey, Buffer.from(signature, "base64"))) return null;
   try {
     const payload = JSON.parse(raw.toString("utf8"));
     const attemptId = payload?.body?.external_order_id;

@@ -3,7 +3,7 @@ import { lockedPublication } from "@/lib/catalog/published";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore, type DeliveryMethod, type PaymentMethod } from "@/config/store";
@@ -164,6 +164,21 @@ async function reconcileBankPayment(paymentId: string, bankId: string) {
   if (status === "pending") return null;
   return applyPaymentResult(paymentId, status === "completed" ? "succeeded" : "failed", { bankStatus: status },
     { provider: "bog-sandbox", bankId });
+}
+
+/** A browser can close before returning and the bank can exhaust its callback retries. */
+export async function reconcilePendingBankPayments() {
+  const storeId = getStore().id;
+  if (!providerById("bog-sandbox", storeId)) return;
+  const db = await getDb();
+  const pending = await db.select({ id: payments.id, bankId: payments.providerRef }).from(payments)
+    .innerJoin(orders, eq(orders.id, payments.orderId)).where(and(eq(orders.storeId, storeId), eq(payments.provider, "bog-sandbox"),
+      eq(payments.status, "pending"), isNotNull(payments.providerRef))).orderBy(asc(payments.updatedAt)).limit(4);
+  await Promise.all(pending.map(async p => {
+    try { await reconcileBankPayment(p.id, p.bankId!); }
+    catch { console.error("BOG sandbox receipt unavailable", p.id); }
+    await db.update(payments).set({ updatedAt: new Date() }).where(and(eq(payments.id, p.id), eq(payments.status, "pending")));
+  }));
 }
 
 export async function handleProviderCallback(providerId: string, req: Request) {
