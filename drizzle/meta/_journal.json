@@ -155,6 +155,13 @@
       "when": 1796601600000,
       "tag": "0021_checkout_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796659200000,
+      "tag": "0022_showcase_card_sync",
+      "breakpoints": true
     }
   ]
 }
