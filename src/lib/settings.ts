@@ -76,11 +76,13 @@ export async function getStoreProfile(): Promise<StoreConfig> {
   return { ...store, legal: s.legal, contact: s.contact };
 }
 
-/** Admin: uncached read with the last change time. */
-export async function readSettingsForAdmin() {
+/** Direct read for admin and background order processing, independent of the Next.js rendering cache. */
+export async function readStoreSettings() {
   const store = getStore();
   return load(store.id, defaults(store));
 }
+
+export const readSettingsForAdmin = readStoreSettings;
 
 export async function saveSettings(data: StoreSettings) {
   const db = await getDb();
