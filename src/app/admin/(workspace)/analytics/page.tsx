@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth/admin";
+import { getStorefrontPresentation } from "@/config/presentation";
 import { getStore } from "@/config/store";
 import { businessSummary, decisionSummary, type ReportingDays } from "@/lib/analytics/service";
 import { SearchReport } from "@/components/analytics/SearchReport";
@@ -115,6 +116,7 @@ async function Dashboard({ searchParams }: PageProps<"/admin/analytics">) {
   const days: ReportingDays = sp.days === "7" ? 7 : 30;
   const review = sp.mode === "review" ? true : sp.mode === "public" ? false : getStore().showReview;
   const [{ totals, days: daily }, business] = await Promise.all([decisionSummary(days, review), businessSummary(days)]);
+  const isRodo = getStorefrontPresentation() === "rodo";
   const search = searchTotal(totals);
   const href = (d: ReportingDays, r: boolean) => "/admin/analytics?days=" + d + "&mode=" + (r ? "review" : "public");
   const tab = (label: string, url: string, active: boolean) => <Link key={url} href={url} aria-current={active ? "page" : undefined}
@@ -147,12 +149,19 @@ async function Dashboard({ searchParams }: PageProps<"/admin/analytics">) {
       <h2 className="text-lg font-semibold">{g.title}</h2><p className="text-sm text-ink-2">{g.description}</p>
       <MetricRows counts={totals} metrics={g.metrics} />
     </section>)}</div>
+    {isRodo && <section className={panel}>
+      <h2 className="text-lg font-semibold">ვალიკოს გვერდი</h2>
+      <MetricRows counts={totals} metrics={[
+        ["valiko_profile_open", "ვალიკოს გვერდზე გადასვლა"],
+        ["valiko_story_open", "სრული ისტორიის გაშლა"],
+      ]} />
+    </section>}
     <section className={panel}>
       <h2 className="text-lg font-semibold">დღიური დინამიკა</h2>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm" data-testid="analytics-daily">
-        <thead className="border-b border-line text-xs text-ink-2"><tr>{["თარიღი", "ძიება", "უშედეგო", "შედარება", "დაბრკოლებები*", "პასუხები"].map(h => <th key={h} className="px-2 py-2">{h}</th>)}</tr></thead>
+        <thead className="border-b border-line text-xs text-ink-2"><tr>{["თარიღი", "ძიება", "უშედეგო", "შედარება", "დაბრკოლებები*", "პასუხები", ...(isRodo ? ["ვალიკოს გვერდზე გადასვლა", "ისტორიის გაშლა"] : [])].map(h => <th key={h} className="px-2 py-2">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-line">{daily.map(({ day, counts }) => <tr key={day}>
-          <td className="whitespace-nowrap px-2 py-2">{day}</td>{[searchTotal(counts), counts.search_no_results, counts.compare_ready, friction(counts), feedbackTotal(counts)].map((n, i) => <td key={i} className="px-2 py-2 tabular-nums">{fmt(n)}</td>)}
+          <td className="whitespace-nowrap px-2 py-2">{day}</td>{[searchTotal(counts), counts.search_no_results, counts.compare_ready, friction(counts), feedbackTotal(counts), ...(isRodo ? [counts.valiko_profile_open, counts.valiko_story_open] : [])].map((n, i) => <td key={i} className="px-2 py-2 tabular-nums">{fmt(n)}</td>)}
         </tr>)}</tbody>
       </table></div>
       <p className="text-xs text-ink-2">* სხვადასხვა დაბრკოლების ჯამი; არა უნიკალური ვიზიტების რაოდენობა. დღეები ჩანაწერის გარეშე არ არის ნაჩვენები.</p>

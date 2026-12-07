@@ -29,7 +29,9 @@ test("storefront links produce fixed action events, not destination payloads", (
   assert.equal(decisionLinkEvent("tel:", origin), undefined);
   assert.equal(decisionLinkEvent("/request?product=private-fixture", origin), "request_open_click");
   assert.equal(decisionLinkEvent(origin + "/cart/", origin), "cart_open_click");
-  for (const href of ["/request/private", "/cart/other", "/info/contact", "/checkout", "mailto:a@example.com", "https://else.example/cart", "javascript:void(0)", "http://["]) {
+  assert.equal(decisionLinkEvent("/valiko", origin), "valiko_profile_open");
+  assert.ok(isDecisionEvent("valiko_story_open"));
+  for (const href of ["/valiko#about", "#about", "https://else.example/valiko", "/request/private", "/cart/other", "/info/contact", "/checkout", "mailto:a@example.com", "https://else.example/cart", "javascript:void(0)", "http://["]) {
     assert.equal(decisionLinkEvent(href, origin), undefined, href);
   }
   for (const event of ["phone_click", "request_open_click", "cart_open_click"]) assert.ok(isDecisionEvent(event));
