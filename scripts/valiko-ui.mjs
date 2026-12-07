@@ -41,6 +41,13 @@ export async function testValiko(page, base) {
     assert.ok(Math.abs(geometry.aspect - (mobile ? 1 : 1672 / 941)) < .025);
     assert.equal(geometry.shelfScroll > 1, mobile);
     if (process.env.STOREFRONT_PRESENTATION === "rodo") assert.ok(Math.abs(geometry.cover - 4/3) < .04, "only the RODO poster has a 4:3 ratio");
+    const profile = section.getByRole("link", { name: "ვალიკოს გვერდზე გადასვლა" });
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+      assert.equal(await profile.getAttribute("href"), "/valiko");
+      assert.ok((await profile.boundingBox()).height >= 44);
+    } else {
+      assert.equal(await profile.count(), 0);
+    }
     assert.equal(await cards.count(), 3);
     if (process.env.STOREFRONT_PRESENTATION === "rodo") {
       assert.deepEqual(await cards.locator("img").evaluateAll(images => images.map(img => new URL(img.src).pathname)), [
@@ -112,5 +119,24 @@ export async function testValiko(page, base) {
       assert.doesNotMatch(response.headers()["content-disposition"] ?? "", /attachment/i);
       assert.equal((await response.body()).length, 32);
     }
+  }
+
+  if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+    const responseFor = metric => page.waitForResponse(response =>
+      response.url().endsWith("/api/storefront/decision-events") && response.request().headers()["x-decision-event"] === metric);
+    const profile = section.getByRole("link", { name: "ვალიკოს გვერდზე გადასვლა" });
+    const [visit] = await Promise.all([responseFor("valiko_profile_open"), profile.click()]);
+    assert.equal(visit.status(), 204);
+    await page.waitForURL(base + "/valiko");
+    const story = page.locator('#about:visible details[data-story]');
+    assert.equal(await story.getAttribute("open"), null);
+    const [expand] = await Promise.all([responseFor("valiko_story_open"), story.locator("summary").click()]);
+    assert.equal(expand.status(), 204);
+    assert.ok(await story.getByText("და ვინც ვალიკოს იცნობს, იცის, რომ დაურეკავს.").isVisible());
+    await story.locator("summary").press("Enter");
+    assert.equal(await story.getAttribute("open"), null);
+    const photos = page.locator('#rodo-photos:visible figure img');
+    assert.deepEqual(await photos.evaluateAll(images => images.map(image => image.getAttribute("src").split("/").pop())),
+      ["kakheti-sunset.webp", "racha-forest.webp", "guria-workshop.webp"]);
   }
 }

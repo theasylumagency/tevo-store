@@ -132,7 +132,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       </div>
       <IronInNumbers cards={ironCards}/>
       <HowToBuy contact={contact} delivery={model.purchase.delivery} pickupAddress={model.purchase.pickupAddress}/>
-      <ValikoSection content={{ ...doc.valiko, filmTitles }} previewScreen={previewScreen} className={theme.iron} covers={covers}/>
+      <ValikoSection profileHref="/valiko" content={{ ...doc.valiko, filmTitles }} previewScreen={previewScreen} className={theme.iron} covers={covers}/>
       {showEditorial && <section className={css.editorial} aria-labelledby="lab-editorial-title">
         <div className={css.editorialCopy}>
           <h2 id="lab-editorial-title" data-testid="lab-editorial-title" className={foundation.sectionTitle}>{editorialTitle || defaults.title}</h2>

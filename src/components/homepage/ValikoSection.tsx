@@ -1,12 +1,14 @@
+import Link from "next/link";
 import type { HomeScreen } from "./prepare";
 import { valikoDefaults, type ValikoEditorial, type ValikoFilm } from "@/lib/homepage/model";
 import { ValikoVideos } from "./ValikoVideos";
 import css from "./valiko.module.css";
 
-export function ValikoSection({ content, previewScreen, className, covers }: {
+export function ValikoSection({ content, previewScreen, className, covers, profileHref }: {
   content: ValikoEditorial;
   previewScreen?: HomeScreen;
   className?: string;
+  profileHref?: string;
   covers?: Partial<Record<ValikoFilm,string>>;
 }) {
   const mobile = previewScreen === "mobile";
@@ -23,6 +25,7 @@ export function ValikoSection({ content, previewScreen, className, covers }: {
         <p className={css.disclosure}>ვალიკო — RODO-ს AI ამბასადორი.</p>
         <h2 id="valiko-title">{content.title || valikoDefaults.title}</h2>
         {content.description && <p className={css.lead}>{content.description}</p>}
+        {profileHref && <Link className={css.profileLink} href={profileHref}>ვალიკოს გვერდზე გადასვლა <span aria-hidden="true">→</span></Link>}
       </div>
     </div>
     <ValikoVideos content={content} covers={covers}/>
