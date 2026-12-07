@@ -3,12 +3,14 @@ import { lockedPublication } from "@/lib/catalog/published";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore, type DeliveryMethod, type PaymentMethod } from "@/config/store";
 import { notify } from "@/lib/notify";
 import { providerById, providerFor } from "@/lib/payments/providers";
+import { readBankState, uuid } from "@/lib/payments/bog-sandbox";
+import { beginBankCheckout, lockCardCheckout } from "./bank-checkout";
 import type { OnlineMethod, PaymentOutcome } from "@/lib/payments/types";
 import { quotePublication, type CartInputLine, type QuoteProblem } from "./quote";
 import { canTransition, type OrderStatus } from "./status";
@@ -53,13 +55,19 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
 
   const db = await getDb();
   const id = input.checkoutId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.checkoutId) ? input.checkoutId : undefined;
+  const bankCard = online && providerFor(input.paymentMethod as OnlineMethod, store.id)?.id === "bog-sandbox";
+  if (bankCard && (!id || !input.displayedPrices)) throw new CheckoutError("cart_changed");
   const outcome = await db.transaction(async (tx) => {
     if (id && await existingAttempt(tx, id, input)) return { attemptId: id };
+    if (bankCard && id) {
+      const previous = await lockCardCheckout(tx, id, store.id, input);
+      if (previous) return { order: previous, duplicate: true };
+    }
     const catalog = await lockedPublication(tx, store.id);
     if (!catalog) throw new CheckoutError("empty_cart");
     const manual = hasStaffReservations(catalog);
     if (isShowcaseCatalog(catalog) && !manual) throw new CheckoutError("stock_unconfirmed");
-    if (manual && online) throw new CheckoutError("method_unavailable");
+    if (manual && online && !bankCard) throw new CheckoutError("method_unavailable");
     const quote = quotePublication(input.items, catalog);
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
@@ -73,24 +81,27 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
       await stageAttempt(tx, id, { input, quote, deliveryFee });
       return { attemptId: id };
     }
-    return { order: await insertValidatedOrder(tx, store, input, quote, deliveryFee) };
+    const order = await insertValidatedOrder(tx, store, input, quote, deliveryFee);
+    if (bankCard && id) await tx.update(schema.cardCheckoutReceipts).set({ orderId: order.id }).where(eq(schema.cardCheckoutReceipts.id, id));
+    return { order };
   });
   if (outcome.attemptId) {
     const order = await finishAttempt(outcome.attemptId);
-    return { order, redirectUrl: orderUrl(order) };
+    return { order, redirectUrl: bankCard ? await startPayment(order, "card") : orderUrl(order) };
   }
   const order = outcome.order!;
 
-  await notify("order_created", order);
+  if (!outcome.duplicate) await notify("order_created", order);
   const redirectUrl = online ? await startPayment(order, input.paymentMethod as OnlineMethod) : orderUrl(order);
   return { order, redirectUrl };
 }
 
 /** Creates a payment attempt at the bank and returns where to send the customer. Also used for retries. */
-export async function startPayment(order: Order, method: OnlineMethod) {
+export async function startPayment(order: Order, method: OnlineMethod, retryId?: string) {
   if (order.deliveryMethod === "delivery" && order.deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
   const provider = providerFor(method, order.storeId);
   if (!provider) throw new CheckoutError("method_unavailable");
+  if (provider.id === "bog-sandbox") return beginBankCheckout(order, provider, orderUrl(order), retryId);
   const db = await getDb();
   const [pay] = await db.insert(payments).values({
     orderId: order.id, provider: provider.id, method, status: "created", amount: order.total, currency: order.currency,
@@ -115,7 +126,7 @@ export async function startPayment(order: Order, method: OnlineMethod) {
 }
 
 /** Idempotent: a bank may call back more than once. Final states are never overwritten. */
-export async function applyPaymentResult(paymentId: string, outcome: PaymentOutcome, raw?: unknown) {
+export async function applyPaymentResult(paymentId: string, outcome: PaymentOutcome, raw?: unknown, expected?: { provider: string; bankId?: string }) {
   if (outcome === "pending") return null;
   const db = await getDb();
   const result = await db.transaction(async (tx) => {
@@ -143,13 +154,43 @@ export async function applyPaymentResult(paymentId: string, outcome: PaymentOutc
   return result?.order ?? null;
 }
 
+async function reconcileBankPayment(paymentId: string, bankId: string) {
+  const found = await getPayment(paymentId);
+  if (!found || found.payment.provider !== "bog-sandbox" || found.order.storeId !== getStore().id
+      || found.payment.amount !== found.order.total || found.order.currency !== "GEL" || found.payment.currency !== "GEL"
+      || (found.payment.providerRef && found.payment.providerRef !== bankId)) throw new Error("BOG payment reference mismatch");
+  if (!["created", "pending"].includes(found.payment.status)) return null;
+  const status = await readBankState(found.order.storeId, bankId, { attemptId: paymentId, total: found.order.total });
+  if (status === "pending") return null;
+  return applyPaymentResult(paymentId, status === "completed" ? "succeeded" : "failed", { bankStatus: status },
+    { provider: "bog-sandbox", bankId });
+}
+
+/** A browser can close before returning and the bank can exhaust its callback retries. */
+export async function reconcilePendingBankPayments() {
+  const storeId = getStore().id;
+  if (!providerById("bog-sandbox", storeId)) return;
+  const db = await getDb();
+  const pending = await db.select({ id: payments.id, bankId: payments.providerRef }).from(payments)
+    .innerJoin(orders, eq(orders.id, payments.orderId)).where(and(eq(orders.storeId, storeId), eq(payments.provider, "bog-sandbox"),
+      eq(payments.status, "pending"), isNotNull(payments.providerRef))).orderBy(asc(payments.updatedAt)).limit(4);
+  await Promise.all(pending.map(async p => {
+    try { await reconcileBankPayment(p.id, p.bankId!); }
+    catch { console.error("BOG sandbox receipt unavailable", p.id); }
+    await db.update(payments).set({ updatedAt: new Date() }).where(and(eq(payments.id, p.id), eq(payments.status, "pending")));
+  }));
+}
+
 export async function handleProviderCallback(providerId: string, req: Request) {
   const storeId = getStore().id;
   const provider = providerById(providerId, storeId);
   if (!provider) return { ok: false as const, status: 404 };
   const res = await provider.resolveCallback(req);
   if (!res) return { ok: false as const, status: 400 };
-  await applyPaymentResult(res.paymentId, res.outcome, res.raw);
+  if (provider.id === "bog-sandbox") {
+    if (!res.providerRef || !uuid.test(res.providerRef)) return { ok: false as const, status: 400 };
+    await reconcileBankPayment(res.paymentId, res.providerRef);
+  } else await applyPaymentResult(res.paymentId, res.outcome, res.raw, { provider: provider.id });
   return { ok: true as const, status: 200 };
 }
 
@@ -175,6 +216,12 @@ export async function getOrderForCustomer(number: string, token: string | undefi
   if (!token) return null;
   const data = await loadOrder(eq(orders.number, number));
   if (!data || !sameToken(data.order.accessToken, token)) return null;
+  const attempt = data.payments[0];
+  if (attempt?.provider === "bog-sandbox" && attempt.providerRef && ["created", "pending"].includes(attempt.status)
+      && data.order.storeId === getStore().id && providerById("bog-sandbox", data.order.storeId)) {
+    try { if (await reconcileBankPayment(attempt.id, attempt.providerRef)) return loadOrder(eq(orders.id, data.order.id)); }
+    catch { /* Bank unavailable: retain the last confirmed state. */ }
+  }
   return data;
 }
 
@@ -226,6 +273,10 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
   const order = await db.transaction(async (tx) => {
     const [o] = await tx.select().from(orders).where(eq(orders.number, number)).for("update");
     if (!o) throw new Error("not_found");
+    if (o.status === "pending_payment" && to !== "cancelled" && o.paymentStatus !== "paid") {
+      const [bank] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.orderId, o.id), eq(payments.provider, "bog-sandbox"))).limit(1);
+      if (bank) throw new Error("bad_transition");
+    }
     if (!canTransition(o.status, to)) throw new Error("bad_transition");
     await checkStaffTransition(tx, o.id, to);
     const [u] = await tx.update(orders).set({ status: to, updatedAt: new Date() }).where(eq(orders.id, o.id)).returning();

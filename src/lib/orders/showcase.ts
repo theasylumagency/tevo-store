@@ -109,6 +109,15 @@ async function fulfillment(tx: Tx, a: Attempt) {
   return statusSchema.parse(await command(tx, a, { action: "status", fulfillmentRequestId: a.fulfillmentId })).status;
 }
 
+/** Bound the bank session to the existing Khidi reservation, including on payment retries. */
+export async function bankHoldMinutes(tx: Tx, orderId: string) {
+  const [hold] = await tx.select().from(attempts).where(eq(attempts.orderId, orderId));
+  if (!hold) return undefined;
+  const minutes = Math.floor((hold.confirmBy.getTime() - Date.now()) / 60_000);
+  if (minutes < 2 || await fulfillment(tx, hold) === "CANCELLED") return 0;
+  return Math.min(minutes, 15);
+}
+
 export async function checkStaffTransition(tx: Tx, orderId: string, to: OrderStatus) {
   const [a] = await tx.select().from(attempts).where(eq(attempts.orderId, orderId));
   if (!a) return;
@@ -132,7 +141,7 @@ export async function reconcileShowcase() {
     try { await finishAttempt(a.id); } catch { await db.update(attempts).set({checkedAt:new Date()}).where(eq(attempts.id,a.id)); }
   }
   const open = await db.select({ id: orders.id }).from(orders).innerJoin(attempts, eq(attempts.orderId, orders.id))
-    .where(and(eq(orders.storeId, storeId), inArray(orders.status, ["new", "confirmed", "ready_for_pickup", "shipped"])))
+    .where(and(eq(orders.storeId, storeId), inArray(orders.status, ["pending_payment", "new", "confirmed", "ready_for_pickup", "shipped"])))
     .orderBy(asc(attempts.checkedAt)).limit(8);
   for (const { id } of open) {
     try {

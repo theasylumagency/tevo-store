@@ -1,4 +1,5 @@
 import "server-only";
+import { openBankOrder, sandboxCredentials, signedCallback } from "./bog-sandbox";
 import type { OnlineMethod, PaymentProvider } from "./types";
 
 /** Built-in test bank: lets the whole order flow run end-to-end without bank credentials. */
@@ -56,16 +57,33 @@ export function tbcProvider(storeId: string): PaymentProvider | null {
  * off  = online payment hidden; customers can still order with "pay on delivery"
  * Default: test in development, off in production.
  */
-export function paymentsMode(): "test" | "live" | "off" {
+export function paymentsMode(): "test" | "bog-sandbox" | "live" | "off" {
   const m = process.env.PAYMENTS_MODE ?? (process.env.NODE_ENV === "production" ? "off" : "test");
+  if (m === "bog-sandbox") return m;
   if (m === "live") return "live";
   if (m === "test") return process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_PAYMENTS === "1" ? "test" : "off";
   return "off";
 }
 
+export function sandboxProvider(storeId: string): PaymentProvider | null {
+  if (!sandboxCredentials(storeId)) return null;
+  return { id: "bog-sandbox", supports: method => method === "card",
+    async create(input) {
+      if (input.method !== "card" || input.deliveryFee === undefined) throw new Error("Invalid sandbox payment");
+      const bank = await openBankOrder(storeId, { attemptId: input.paymentId, total: input.amount, ttl: input.ttl,
+        deliveryFee: input.deliveryFee, items: input.items }, input.callbackUrl, input.returnUrl);
+      return { providerRef: bank.bankId, redirectUrl: bank.redirectUrl };
+    },
+    async resolveCallback(req) {
+      const event = signedCallback(Buffer.from(await req.arrayBuffer()), req.headers.get("Callback-Signature"));
+      return event ? { paymentId: event.attemptId, providerRef: event.bankId, outcome: "pending" } : null;
+    } };
+}
+
 /** Which provider handles a method for this store. Test mode always uses the mock bank. */
 export function providerFor(method: OnlineMethod, storeId: string): PaymentProvider | null {
   const mode = paymentsMode();
+  if (mode === "bog-sandbox") return method === "card" ? sandboxProvider(storeId) : null;
   if (mode === "off") return null;
   if (mode === "test") return mockProvider;
   const candidates = [bogProvider(storeId), tbcProvider(storeId)].filter(Boolean) as PaymentProvider[];
@@ -73,6 +91,7 @@ export function providerFor(method: OnlineMethod, storeId: string): PaymentProvi
 }
 
 export function providerById(id: string, storeId: string): PaymentProvider | null {
+  if (id === "bog-sandbox") return sandboxProvider(storeId);
   if (id === "mock") return paymentsMode() === "test" ? mockProvider : null;
   if (id === "bog") return bogProvider(storeId);
   if (id === "tbc") return tbcProvider(storeId);

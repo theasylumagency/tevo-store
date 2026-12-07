@@ -2,7 +2,8 @@ import "server-only";
 import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
-import { getStoreProfile, getSettings } from "@/lib/settings";
+import { getStore } from "@/config/store";
+import { readStoreSettings, storeProfileFromSettings } from "@/lib/settings";
 import { activeChats, sendTelegram, setChatActive, telegramConfigured } from "@/lib/telegram";
 import { buildMessages, type MessageEvent } from "./templates";
 import { getSmsSender, prepareSmsText } from "./sms";
@@ -17,7 +18,8 @@ const MINUTE_MS = Number(process.env.NOTIFY_BACKOFF_SCALE_MS ?? 60_000);   // te
 export async function enqueue(event: MessageEvent, order: Order) {
   const db = await getDb();
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(orderItems.id);
-  const [store, settings] = await Promise.all([getStoreProfile(), getSettings()]);
+  const { settings } = await readStoreSettings();
+  const store = storeProfileFromSettings(getStore(), settings);
   const telegram = settings.staff.telegram && telegramConfigured() ? (await activeChats()).map((c) => c.chatId) : [];
   const [document] = order.customerEmail ? await db.select({ body: schema.orderDocuments.body }).from(schema.orderDocuments)
     .where(eq(schema.orderDocuments.orderId, order.id)) : [];

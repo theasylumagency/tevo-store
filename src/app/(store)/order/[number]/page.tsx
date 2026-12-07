@@ -4,6 +4,7 @@ import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getOrderDocument, getOrderForCustomer } from "@/lib/orders/service";
+import { sandboxCredentials } from "@/lib/payments/bog-sandbox";
 import { retryPaymentAction } from "@/app/actions/checkout";
 import { OrderSummary, StatusBadge } from "@/components/OrderSummary";
 import { RetryPaymentButton } from "@/components/cart/RetryPaymentButton";
@@ -26,6 +27,8 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   </section>;
   const { order, items } = data;
   const purchaseDocument = await getOrderDocument(order.id);
+  const bankRetry = order.paymentMethod === "card" && order.status === "pending_payment" && Boolean(sandboxCredentials(order.storeId))
+    && (!data.payments.length || data.payments[0].provider === "bog-sandbox");
   const presentation = customerOrderPresentation(order);
 
   return (
@@ -42,9 +45,10 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         <h2 id="order-feedback-heading">{presentation.title}</h2>
         <p>{presentation.detail}</p>
         {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
-        {presentation.canRetryPayment && sp.payment_blocked !== "stock" && (
+        {(presentation.canRetryPayment || bankRetry) && sp.payment_blocked !== "stock" && (
           <form action={retryPaymentAction}>
             <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
+            <input type="hidden" name="attempt" value={data.payments[0]?.id ?? ""} />
             <RetryPaymentButton />
           </form>
         )}

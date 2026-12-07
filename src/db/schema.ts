@@ -402,3 +402,11 @@ export const khidiWebhookEvents = pgTable("khidi_webhook_events", {
   processedAt: timestamp("processed_at", { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.storeId, t.bindingId, t.eventId] }),
   index("khidi_webhook_pending_idx").on(t.storeId, t.bindingId, t.processedAt, t.receivedAt)]);
+
+/** A browser retry or a lost response must resolve to the same ordinary order. */
+export const cardCheckoutReceipts = pgTable("card_checkout_receipts", {
+  id: uuid("id").primaryKey(),
+  storeId: text("store_id").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
+});
