@@ -20,10 +20,11 @@ interface Props {
   deliveryMethods: DeliveryMethod[];
   regions: readonly string[];
   testMode: boolean;
+  bankSandbox: boolean;
   termsVersion: string;
 }
 
-export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, termsVersion }: Props) {
+export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, bankSandbox, termsVersion }: Props) {
   const cart = useCart();
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
@@ -183,8 +184,8 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
               <label key={method} className={`${styles.choice} ${payment === method ? styles.choiceSelected : ""}`}>
                 <input type="radio" name="paymentMethod" value={method} checked={payment === method} onChange={() => setPayment(method)}
                   aria-invalid={Boolean(err("paymentMethod"))} aria-describedby={err("paymentMethod") ? "checkout-payment-error" : undefined} />
-                <span><span className={styles.choiceTitle}>{t(`checkout.payment.${method}` as MessageKey)}</span>
-                  <span className={styles.choiceHint}>{t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
+                <span><span className={styles.choiceTitle}>{bankSandbox && method === "card" ? "ბარათით გადახდა · BOG ტესტი" : t(`checkout.payment.${method}` as MessageKey)}</span>
+                  <span className={styles.choiceHint}>{bankSandbox && method === "card" ? "გამოიყენეთ ბანკის სატესტო ბარათი. თანხა არ ჩამოგეჭრებათ. მაღაზია შეკვეთას ჩვეულებრივ დაამუშავებს." : t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
               </label>
             ))}
             <FieldError id="checkout-payment-error" msg={err("paymentMethod")} />

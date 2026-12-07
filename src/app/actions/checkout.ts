@@ -1,5 +1,7 @@
 "use server";
 
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
@@ -106,7 +108,13 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
 
 export async function resumeCheckoutAction(id: string) {
   if (!z.uuidv4().safeParse(id).success) return {state:"missing", url:null};
-  return checkoutReceipt(id);
+  const reservation = await checkoutReceipt(id);
+  if (reservation.state !== "missing" || paymentsMode() !== "bog-sandbox") return reservation;
+  const db = await getDb();
+  const [row] = await db.select({ number: schema.orders.number, accessToken: schema.orders.accessToken })
+    .from(schema.cardCheckoutReceipts).innerJoin(schema.orders, eq(schema.orders.id, schema.cardCheckoutReceipts.orderId))
+    .where(and(eq(schema.cardCheckoutReceipts.id, id), eq(schema.cardCheckoutReceipts.storeId, getStore().id)));
+  return row ? { state: "accepted", url: orderUrl(row) } : reservation;
 }
 
 /** Customer retries a failed online payment from the order page. */
@@ -114,6 +122,14 @@ export async function retryPaymentAction(form: FormData) {
   const number = String(form.get("number") ?? "");
   const token = String(form.get("t") ?? "");
   const data = await getOrderForCustomer(number, token);
+  if (data && paymentsMode() === "bog-sandbox" && data.order.paymentMethod === "card") {
+    const latest = data.payments[0];
+    if (data.order.status !== "pending_payment" || data.order.paymentStatus === "paid" || (latest && latest.provider !== "bog-sandbox")) redirect(orderUrl(data.order));
+    const expected = String(form.get("attempt") ?? "");
+    if (latest && expected !== latest.id) redirect(orderUrl(data.order));
+    redirect(await startPayment(data.order, "card", expected));
+  }
+  if (data?.payments[0]?.provider === "bog-sandbox") redirect(orderUrl(data.order));
   if (!data || data.order.paymentStatus !== "failed" || data.order.status !== "pending_payment"
       || (data.order.paymentMethod !== "card" && data.order.paymentMethod !== "installment")) {
     redirect(data ? orderUrl(data.order) : "/");
