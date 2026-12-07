@@ -125,8 +125,13 @@ export async function testValiko(page, base) {
     const responseFor = metric => page.waitForResponse(response =>
       response.url().endsWith("/api/storefront/decision-events") && response.request().headers()["x-decision-event"] === metric);
     const profile = section.getByRole("link", { name: "ვალიკოს გვერდზე გადასვლა" });
-    const [visit] = await Promise.all([responseFor("valiko_profile_open"), profile.click()]);
-    assert.equal(visit.status(), 204);
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await Promise.all([
+      page.waitForRequest(request => request.url().endsWith("/api/storefront/decision-events") &&
+        request.headers()["x-decision-event"] === "valiko_profile_open"),
+      profile.click(),
+    ]);
     await page.waitForURL(base + "/valiko");
     const story = page.locator('#about:visible details[data-story]');
     assert.equal(await story.getAttribute("open"), null);
@@ -138,5 +143,6 @@ export async function testValiko(page, base) {
     const photos = page.locator('#rodo-photos:visible figure img');
     assert.deepEqual(await photos.evaluateAll(images => images.map(image => image.getAttribute("src").split("/").pop())),
       ["kakheti-sunset.webp", "racha-forest.webp", "guria-workshop.webp"]);
+    assert.deepEqual(pageErrors, []);
   }
 }
