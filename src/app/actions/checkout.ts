@@ -9,7 +9,9 @@ import { quoteCart, type Quote } from "@/lib/orders/quote";
 import { applyPaymentResult, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
 import { checkoutReceipt, ReservationFailure } from "@/lib/orders/showcase";
-import { paymentsMode } from "@/lib/payments/providers";
+import { cancelCustomerInstallment } from "@/lib/orders/tbc-checkout";
+import { cookies } from "next/headers";
+import { externalBank, paymentsMode } from "@/lib/payments/providers";
 import type { MessageKey } from "@/i18n";
 import { normalizePhone } from "@/lib/phone";
 
@@ -34,6 +36,7 @@ const formSchema = z.object({
   city: z.string().trim().max(120).optional(),
   address: z.string().trim().max(300).optional(),
   comment: z.string().trim().max(1000).optional(),
+  bankProvider: z.enum(["bog-sandbox", "flitt-sandbox", "tbc-installment-sandbox"]).optional(),
   paymentMethod: z.enum(["card", "installment", "cash"]),
   terms: z.literal("on"),
 });
@@ -74,7 +77,7 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   try {
     displayedPrices = z.record(z.string(), z.number().int().nonnegative()).parse(JSON.parse(String(form.get("prices"))));
   } catch { /* Re-quote a form opened before displayed prices were introduced. */ }
-  const parsed = formSchema.safeParse(values);
+  const parsed = formSchema.safeParse({ ...values, bankProvider: form.get("bankProvider") || undefined });
   const missing = deliveryErrors(values);
   if (!parsed.success || missing.length) {
     const fieldErrors: CheckoutState["fieldErrors"] = {};
@@ -88,8 +91,9 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   }
 
   try {
-    const { redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices, email: parsed.data.email || null,
+    const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices, email: parsed.data.email || null,
                                                 termsVersion });
+    if (externalBank(order.bankProvider)) await rememberOrder(order.number!, order.accessToken);
     return { ok: true, redirectUrl };
   } catch (e) {
     if (e instanceof ReservationFailure) {
@@ -106,10 +110,15 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   }
 }
 
+async function rememberOrder(number: string, token: string) {
+  (await cookies()).set("order_" + number, token, { httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "lax", path: "/order/" + number, maxAge: 7 * 86400 });
+}
+
 export async function resumeCheckoutAction(id: string) {
   if (!z.uuidv4().safeParse(id).success) return {state:"missing", url:null};
   const reservation = await checkoutReceipt(id);
-  if (reservation.state !== "missing" || paymentsMode() !== "bog-sandbox") return reservation;
+  if (reservation.state !== "missing" || !["bog-sandbox", "bank-sandbox"].includes(paymentsMode())) return reservation;
   const db = await getDb();
   const [row] = await db.select({ number: schema.orders.number, accessToken: schema.orders.accessToken })
     .from(schema.cardCheckoutReceipts).innerJoin(schema.orders, eq(schema.orders.id, schema.cardCheckoutReceipts.orderId))
@@ -122,7 +131,13 @@ export async function retryPaymentAction(form: FormData) {
   const number = String(form.get("number") ?? "");
   const token = String(form.get("t") ?? "");
   const data = await getOrderForCustomer(number, token);
-  if (data && paymentsMode() === "bog-sandbox" && data.order.paymentMethod === "card") {
+  if (data && externalBank(data.order.bankProvider)) {
+    const latest = data.payments[0], expected = String(form.get("attempt") ?? "");
+    if (latest && latest.id !== expected || data.order.status !== "pending_payment") redirect(orderUrl(data.order));
+    await rememberOrder(number, token);
+    redirect(await startPayment(data.order, data.order.paymentMethod as "card" | "installment", expected));
+  }
+  if (data && ["bog-sandbox", "bank-sandbox"].includes(paymentsMode()) && data.order.paymentMethod === "card") {
     const latest = data.payments[0];
     if (data.order.status !== "pending_payment" || data.order.paymentStatus === "paid" || (latest && latest.provider !== "bog-sandbox")) redirect(orderUrl(data.order));
     const expected = String(form.get("attempt") ?? "");
@@ -141,6 +156,14 @@ export async function retryPaymentAction(form: FormData) {
   }
   const url = await startPayment(data.order, data.order.paymentMethod as "card" | "installment");
   redirect(url);
+}
+
+export async function cancelInstallmentAction(form: FormData) {
+  const data = await getOrderForCustomer(String(form.get("number") ?? ""), String(form.get("t") ?? ""), false);
+  if (!data) redirect("/");
+  const pay = data.payments[0];
+  if (pay && pay.id === form.get("attempt")) await cancelCustomerInstallment(data.order, pay);
+  redirect(orderUrl(data.order));
 }
 
 /** Test bank only: simulates the bank's answer, then sends the customer back like a real bank would. */

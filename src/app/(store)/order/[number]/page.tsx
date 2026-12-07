@@ -4,8 +4,11 @@ import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getOrderDocument, getOrderForCustomer } from "@/lib/orders/service";
+import { cookies } from "next/headers";
+import { externalBank } from "@/lib/payments/providers";
 import { sandboxCredentials } from "@/lib/payments/bog-sandbox";
-import { retryPaymentAction } from "@/app/actions/checkout";
+import { BankPaymentRefresh } from "@/components/cart/BankPaymentRefresh";
+import { cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
 import { OrderSummary, StatusBadge } from "@/components/OrderSummary";
 import { RetryPaymentButton } from "@/components/cart/RetryPaymentButton";
 import { customerOrderPresentation } from "@/lib/orders/presentation";
@@ -18,7 +21,7 @@ export const metadata: Metadata = { title: t("checkout.summary"), robots: { inde
 async function OrderView({ params, searchParams }: PageProps<"/order/[number]">) {
   await connection();   // embedded DB answers synchronously: keep order data out of prerendering
   const [{ number }, sp] = await Promise.all([params, searchParams]);
-  const token = Array.isArray(sp.t) ? sp.t[0] : sp.t;
+  const token = (Array.isArray(sp.t) ? sp.t[0] : sp.t) ?? (await cookies()).get("order_" + number)?.value;
   const data = await getOrderForCustomer(number, token);
   if (!data) return <section className={ui.state}>
     <h1 className={ui.stateTitle}>{t("order.not_found")}</h1>
@@ -27,8 +30,11 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   </section>;
   const { order, items } = data;
   const purchaseDocument = await getOrderDocument(order.id);
-  const bankRetry = order.paymentMethod === "card" && order.status === "pending_payment" && Boolean(sandboxCredentials(order.storeId))
+  const bankRetry = order.paymentMethod === "card" && order.status === "pending_payment" && !externalBank(order.bankProvider) && Boolean(sandboxCredentials(order.storeId))
     && (!data.payments.length || data.payments[0].provider === "bog-sandbox");
+  const latest = data.payments[0];
+  const installmentUrl = latest?.provider === "tbc-installment-sandbox" && latest.status === "pending" ? latest.redirectUrl : null;
+  const tbcRetry = externalBank(order.bankProvider) && order.status === "pending_payment" && (!latest || ["created", "cancelled", "failed"].includes(latest.status)) && !latest?.hubPending;
   const presentation = customerOrderPresentation(order);
 
   return (
@@ -45,7 +51,15 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         <h2 id="order-feedback-heading">{presentation.title}</h2>
         <p>{presentation.detail}</p>
         {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
-        {(presentation.canRetryPayment || bankRetry) && sp.payment_blocked !== "stock" && (
+        {externalBank(order.bankProvider) && order.status === "pending_payment" && latest && ["opening", "pending"].includes(latest.status) && <BankPaymentRefresh />}
+        {installmentUrl && <a className={ui.primaryAction} href={installmentUrl} target="_blank" rel="noopener noreferrer">განვადების განაცხადის გახსნა</a>}
+        {latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
+        {(installmentUrl || (latest?.provider === "installment-simulation" && latest.status === "pending")) && <form action={cancelInstallmentAction}>
+          <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
+          <input type="hidden" name="attempt" value={latest.id} />
+          <button className={ui.quietAction}>განვადების განაცხადის გაუქმება</button>
+        </form>}
+        {((presentation.canRetryPayment && !externalBank(order.bankProvider)) || bankRetry || tbcRetry) && sp.payment_blocked !== "stock" && (
           <form action={retryPaymentAction}>
             <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
             <input type="hidden" name="attempt" value={data.payments[0]?.id ?? ""} />

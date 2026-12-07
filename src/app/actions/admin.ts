@@ -8,7 +8,8 @@ import { ADMIN_COOKIE, setStaffSession, requireAdmin } from "@/lib/auth/admin";
 import { loginRole } from "@/lib/auth/session";
 import { hasStaff, authenticateStaff } from "@/lib/auth/staff";
 import { ReservationFailure } from "@/lib/orders/showcase";
-import { addNote, changeStatus } from "@/lib/orders/service";
+import { recordInstallmentSimulation } from "@/lib/orders/tbc-checkout";
+import { addNote, changeStatus, getOrderAdmin } from "@/lib/orders/service";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/orders/status";
 
 export async function loginAction(_prev: { error?: boolean; locked?: boolean }, form: FormData): Promise<{ error?: boolean; locked?: boolean }> {
@@ -50,6 +51,17 @@ export async function changeStatusAction(form: FormData) {
   }
   updateTag("home-sales");
   redirect(`/admin/orders/${number}`);
+}
+
+export async function installmentSimulationAction(form: FormData) {
+  const actor = await requireAdmin();
+  const number = String(form.get("number") ?? "");
+  const result = form.get("outcome");
+  const data = await getOrderAdmin(number);
+  const payment = data?.payments[0];
+  if (data && payment && payment.id === form.get("attempt") && (result === "succeeded" || result === "failed"))
+    await recordInstallmentSimulation(data.order, payment, result, actor.label);
+  redirect("/admin/orders/" + encodeURIComponent(number));
 }
 
 export async function addNoteAction(form: FormData) {

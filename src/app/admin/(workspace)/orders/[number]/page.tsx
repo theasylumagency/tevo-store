@@ -7,7 +7,8 @@ import { isAdmin } from "@/lib/auth/admin";
 import { getOrderAdmin } from "@/lib/orders/service";
 import { notificationsForOrder } from "@/lib/messaging/outbox";
 import { TRANSITIONS, type OrderStatus } from "@/lib/orders/status";
-import { addNoteAction, changeStatusAction } from "@/app/actions/admin";
+import { installmentSimulationEnabled } from "@/lib/payments/providers";
+import { addNoteAction, changeStatusAction, installmentSimulationAction } from "@/app/actions/admin";
 import { OrderSummary, PayBadge, StatusBadge } from "@/components/OrderSummary";
 import { formatTetri } from "@/lib/money";
 import { t, type MessageKey } from "@/i18n";
@@ -37,6 +38,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         <span className="text-sm text-ink-2">{dt.format(order.createdAt)}</span>
       </div>
 
+      {payments.some(p => p.hubPending) && <p role="status">ბანკის პასუხი მიღებულია. ხიდის დასტურს ველოდებით. საქონლის გაცემამდე გადაამოწმეთ ჯავშანი.</p>}
       {sp.stock === "check" && <p role="alert">გადაამოწმეთ ჯავშანი ხიდში. მომზადება და გაცემა საწყობის თანამშრომელმა უნდა დაადასტუროს.</p>}
       <section className="rounded-card border border-line bg-surface p-4">
         <h2 className="mb-3 font-semibold">{t("admin.change_status")}</h2>
@@ -78,6 +80,17 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         </section>
         <section className="rounded-card border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">{t("admin.payments")}</h2>
+          {installmentSimulationEnabled(order.storeId) && payments[0]?.provider === "installment-simulation" && payments[0].status === "pending" && (
+            <form action={installmentSimulationAction} className="mb-4 space-y-2">
+              <p>განვადების სატესტო განაცხადი</p>
+              <input type="hidden" name="number" value={order.number!} />
+              <input type="hidden" name="attempt" value={payments[0].id} />
+              <div className="flex gap-2">
+                <button name="outcome" value="succeeded" className="rounded-card bg-accent px-3 py-2 text-accent-ink">გაცემა</button>
+                <button name="outcome" value="failed" className="rounded-card border border-line px-3 py-2">უარი</button>
+              </div>
+            </form>
+          )}
           <ul className="space-y-1 text-sm">
             {payments.map((p) => (
               <li key={p.id} className="flex justify-between gap-2">

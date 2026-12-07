@@ -23,7 +23,7 @@ export interface CreatePaymentResult {
 export type PaymentOutcome = "succeeded" | "failed" | "cancelled" | "pending";
 
 export interface PaymentProvider {
-  id: "mock" | "bog" | "bog-sandbox" | "tbc";
+  id: "mock" | "bog" | "bog-sandbox" | "tbc" | "flitt-sandbox" | "tbc-installment-sandbox" | "installment-simulation";
   supports(method: OnlineMethod): boolean;
   create(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   /**

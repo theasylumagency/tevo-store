@@ -20,11 +20,11 @@ interface Props {
   deliveryMethods: DeliveryMethod[];
   regions: readonly string[];
   testMode: boolean;
-  bankSandbox: boolean;
+  cardBanks: string[];
   termsVersion: string;
 }
 
-export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, bankSandbox, termsVersion }: Props) {
+export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, cardBanks, termsVersion }: Props) {
   const cart = useCart();
   const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
@@ -64,6 +64,9 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   const v = state.values ?? {};
   const [delivery, setDelivery] = useState<DeliveryMethod>((v.deliveryMethod as DeliveryMethod) || deliveryMethods[0]);
   const [payment, setPayment] = useState<PaymentMethod>((v.paymentMethod as PaymentMethod) || paymentMethods[0]);
+  const [cardBank, setCardBank] = useState(cardBanks[0] ?? "");
+  const paymentChoices = paymentMethods.flatMap(method => method === "card" && cardBanks.length
+    ? cardBanks.map(bank => ({ method, bank })) : [{ method, bank: "" }]);
   const [addressDraft, setAddressDraft] = useState({ region: v.region ?? "", city: v.city ?? "", address: v.address ?? "" });
 
   useEffect(() => {
@@ -122,6 +125,8 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
       // checked controls aligned with React state; successful checkout clears the cart and redirects.
       onReset={(event) => event.preventDefault()}
       className={styles.checkoutGrid} noValidate aria-busy={pending}>
+      {payment === "card" && cardBank && <input type="hidden" name="bankProvider" value={cardBank} />}
+      {cardBanks.length > 0 && <input type="hidden" name="paymentMethod" value={payment} />}
       <input type="hidden" name="termsVersion" value={termsVersion} />
       <input type="hidden" name="checkoutId" ref={attemptRef} />
       <input type="hidden" name="prices" value={JSON.stringify(Object.fromEntries((quote?.lines ?? []).map(l => [l.productId, l.unitPrice])))} />
@@ -180,12 +185,12 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
         <fieldset className={styles.formSection} disabled={fieldsDisabled}>
           <legend className={styles.sectionLegend}>{t("checkout.payment")}</legend>
           <div className={styles.choices}>
-            {paymentMethods.map((method) => (
-              <label key={method} className={`${styles.choice} ${payment === method ? styles.choiceSelected : ""}`}>
-                <input type="radio" name="paymentMethod" value={method} checked={payment === method} onChange={() => setPayment(method)}
+            {paymentChoices.map(({ method, bank }) => (
+              <label key={bank || method} className={`${styles.choice} ${payment === method && (!bank || cardBank === bank) ? styles.choiceSelected : ""}`}>
+                <input type="radio" name={cardBanks.length ? "paymentChoice" : "paymentMethod"} value={bank || method} checked={payment === method && (!bank || cardBank === bank)} onChange={() => { setPayment(method); if (bank) setCardBank(bank); }}
                   aria-invalid={Boolean(err("paymentMethod"))} aria-describedby={err("paymentMethod") ? "checkout-payment-error" : undefined} />
-                <span><span className={styles.choiceTitle}>{bankSandbox && method === "card" ? "ბარათით გადახდა · BOG ტესტი" : t(`checkout.payment.${method}` as MessageKey)}</span>
-                  <span className={styles.choiceHint}>{bankSandbox && method === "card" ? "გამოიყენეთ ბანკის სატესტო ბარათი. თანხა არ ჩამოგეჭრებათ. მაღაზია შეკვეთას ჩვეულებრივ დაამუშავებს." : t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
+                <span><span className={styles.choiceTitle}>{bank ? (bank === "flitt-sandbox" ? "ბარათით · თიბისი" : "ბარათით · საქართველოს ბანკი") : method === "installment" && cardBanks.length ? "თიბისის განვადება" : t(`checkout.payment.${method}` as MessageKey)}</span>
+                  <span className={styles.choiceHint}>{t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
               </label>
             ))}
             <FieldError id="checkout-payment-error" msg={err("paymentMethod")} />
