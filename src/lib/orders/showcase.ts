@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getStore } from "@/config/store";
 import { getDb, schema } from "@/db";
@@ -12,7 +12,7 @@ import type { CheckoutInput } from "./service";
 import type { Quote } from "./quote";
 import type { OrderStatus } from "./status";
 
-const { showcaseCheckouts: attempts, orders, orderEvents, khidiConnections } = schema;
+const { showcaseCheckouts: attempts, orders, orderEvents, payments, khidiConnections } = schema;
 type Attempt = typeof attempts.$inferSelect;
 type Input = CheckoutInput & { termsVersion: string };
 export type FrozenCheckout = { input: Input; quote: Quote; deliveryFee: number; conditions?: string | null };
@@ -54,7 +54,11 @@ export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) 
 }
 
 const statusSchema = z.object({status: z.enum(["REQUESTED","PICKING","PICKED","ACTION_REQUIRED","CANCELLED","HANDED_OVER"])});
-const receiptSchema = z.object({status: z.literal("REQUESTED"), fulfillmentRequestId: z.uuid()});
+const receiptSchema = z.object({status: z.literal("REQUESTED"), fulfillmentRequestId: z.uuid(),
+  paymentMethod: z.string().optional(), expiresAt: z.iso.datetime().optional()});
+const capturedSchema = z.object({ fulfillmentRequestId: z.uuid(), reservationId: z.uuid(), paymentId: z.uuid(),
+  paymentStatus: z.literal("paid"), reservationStatus: z.literal("COMMITTED") });
+const closedHold = z.object({ code: z.literal("CARD_HOLD_CLOSED") });
 export async function showcaseCommand(tx: Tx, attempt: Pick<Attempt, "storeId" | "storeKey" | "hubKey">, body: Record<string, unknown>) {
   const active = await connection(tx, attempt.storeId);
   if (active.storeKey !== attempt.storeKey) throw new ReservationFailure("pending");
@@ -66,6 +70,7 @@ export async function showcaseCommand(tx: Tx, attempt: Pick<Attempt, "storeId" |
   const answer: unknown = await res.json();
   if (res.status === 409 && body.action === "reserve" && z.object({error: z.literal("PRECONDITION_FAILED")}).safeParse(answer).success)
     throw new ReservationFailure("declined");
+  if (res.status === 409 && body.action === "card_paid" && closedHold.safeParse(answer).success) return answer;
   if (!res.ok) throw new ReservationFailure("pending");
   return answer;
 }
@@ -81,10 +86,15 @@ export async function finishAttempt(id: string) {
     }
     const frozen = a.payload!;
     let fulfillmentId: string;
+    let confirmBy = a.confirmBy;
     try {
       const receipt = receiptSchema.parse(await showcaseCommand(tx, a, { action: "reserve", delivery: frozen.input.deliveryMethod,
-        confirmBy: a.confirmBy.toISOString(), items: frozen.quote.lines.map(line => ({
+        ...(a.paymentDeclared ? { payment: frozen.input.paymentMethod } : {}), confirmBy: a.confirmBy.toISOString(), items: frozen.quote.lines.map(line => ({
           productId: line.productId, quantity: line.qty, unitPrice: line.unitPrice })) }));
+      if (a.paymentDeclared && frozen.input.paymentMethod === "card") {
+        if (receipt.paymentMethod !== "CARD" || !receipt.expiresAt) throw new ReservationFailure("pending");
+        confirmBy = new Date(Math.min(confirmBy.getTime(), Date.parse(receipt.expiresAt)));
+      }
       fulfillmentId = receipt.fulfillmentRequestId;
       const current = statusSchema.parse(await showcaseCommand(tx, a, { action: "status", fulfillmentRequestId: fulfillmentId }));
       if (current.status === "CANCELLED") throw new ReservationFailure("declined");
@@ -96,7 +106,7 @@ export async function finishAttempt(id: string) {
     const order = await insertValidatedOrder(tx, getStore(), frozen.input, frozen.quote, frozen.deliveryFee,
       "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.hubKey, frozen.conditions ?? null);
     await tx.update(orders).set({ khidiSyncedAt: new Date() }).where(eq(orders.id, order.id));
-    await tx.update(attempts).set({ state: "accepted", orderId: order.id, fulfillmentId, payload: null,
+    await tx.update(attempts).set({ state: "accepted", orderId: order.id, fulfillmentId, confirmBy, payload: null,
       checkedAt: new Date() }).where(eq(attempts.id, id));
     return { order, created: true };
   });
@@ -132,9 +142,64 @@ export async function checkStaffTransition(tx: Tx, orderId: string, to: OrderSta
     || (to === "ready_for_pickup" && !["PICKED","HANDED_OVER"].includes(state))) throw new ReservationFailure("staff");
 }
 
+// Only a settled, bank-verified BOG receipt is evidence for a paired reservation.
+function bankCapture() {
+  return and(eq(payments.provider, "bog-sandbox"), eq(payments.method, "card"), eq(payments.status, "succeeded"),
+    eq(payments.currency, "GEL"), eq(payments.amount, orders.total), sql`${payments.raw}->>'bankStatus' = 'completed'`);
+}
+function paidCard() {
+  return and(eq(orders.storeId, getStore().id), eq(orders.paymentMethod, "card"), eq(orders.paymentStatus, "paid"),
+    eq(orders.currency, "GEL"), eq(attempts.storeId, orders.storeId), eq(attempts.state, "accepted"), isNull(attempts.cardSyncState));
+}
+
+export async function syncShowcaseCardPayment(orderId: string) {
+  const db = await getDb();
+  await db.transaction(async tx => {
+    // Use the same order -> checkout lock order as staff cancellation and the reconciliation worker.
+    const [order] = await tx.select().from(orders).where(and(eq(orders.id, orderId),eq(orders.storeId,getStore().id))).for("update");
+    if (!order || order.paymentStatus !== "paid") return;
+    const [row] = await tx.select({ attempt: attempts, paymentId: payments.id }).from(attempts)
+      .innerJoin(orders, eq(orders.id, attempts.orderId)).innerJoin(payments, eq(payments.orderId, orders.id))
+      .where(and(eq(orders.id, orderId), paidCard(), bankCapture())).orderBy(asc(payments.createdAt), asc(payments.id)).limit(1)
+      .for("update", { of: attempts });
+    if (!row) return;
+    const { attempt, paymentId } = row;
+    let state: "paid" | "review" = "review";
+    if (order.status !== "cancelled" && attempt.fulfillmentId && order.deliveryFee !== null) {
+      try {
+        const answer = await showcaseCommand(tx, attempt, { action: "card_paid", fulfillmentRequestId: attempt.fulfillmentId,
+          paymentId, currency: order.currency, amount: order.total, deliveryFee: order.deliveryFee });
+        if (!closedHold.safeParse(answer).success) {
+          const receipt = capturedSchema.parse(answer);
+          if (receipt.fulfillmentRequestId !== attempt.fulfillmentId || receipt.paymentId !== paymentId)
+            throw new ReservationFailure("pending");
+          state = "paid";
+        }
+      } catch {
+        await tx.update(attempts).set({ cardSyncTriedAt: new Date() }).where(eq(attempts.id, attempt.id));
+        return;
+      }
+    }
+    await tx.update(attempts).set({ cardSyncState: state, cardSyncTriedAt: new Date() }).where(eq(attempts.id, attempt.id));
+    await tx.insert(orderEvents).values({ orderId, actor: "system", type: "note", note: state === "paid"
+      ? "ხიდმა იმავე ჯავშანზე ბარათით გადახდა დაადასტურა."
+      : "ბარათით გადახდა მიღებულია. ხიდში შესაბამისი ჯავშანი გადასამოწმებელია." });
+  });
+}
+
+/** Includes earlier paid orders. A lost acknowledgement retries the identical checkout key and receipt. */
+export async function reconcileShowcaseCardPayments() {
+  const db = await getDb();
+  const due = await db.select({ id: orders.id }).from(attempts).innerJoin(orders, eq(orders.id, attempts.orderId))
+    .where(and(paidCard(), sql`exists (select 1 from ${payments} where ${payments.orderId} = ${orders.id} and ${bankCapture()})`))
+    .orderBy(sql`${attempts.cardSyncTriedAt} asc nulls first`, asc(orders.createdAt)).limit(8);
+  for (const { id } of due) await syncShowcaseCardPayment(id);
+}
+
 /** Finish interrupted checkouts and reconcile expirations or staff cancellations in the same store. */
 export async function reconcileShowcase() {
   const db = await getDb(), storeId = getStore().id;
+  await reconcileShowcaseCardPayments();
   const pending = await db.select({id: attempts.id}).from(attempts)
     .where(and(eq(attempts.storeId, storeId), eq(attempts.state, "pending"))).orderBy(asc(attempts.checkedAt)).limit(8);
   for (const a of pending) {

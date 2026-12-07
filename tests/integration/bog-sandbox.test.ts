@@ -3,6 +3,7 @@ import test from "node:test";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../../src/db";
+import { reconcileShowcaseCardPayments } from "../../src/lib/orders/showcase";
 import { seal } from "../../src/lib/khidi/credentials";
 import { readPublication } from "../../src/lib/catalog/published";
 
@@ -50,11 +51,35 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   const refs = new Map<string, string>();
   let result = "processing", loseReply = true;
   let available = 4, reserved = 0, hubStatus = "REQUESTED";
-  const hubReceipt = randomUUID();
+  const hubReceipt = randomUUID(), reservationId = randomUUID();
+  let hubKey = "", captureCalls = 0;
+  const settled = new Set<string>();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (url === "https://api.khidi.app/api/v1/storefront/store-fixture/showcase") {
       const body = JSON.parse(String(init.body));
-      if (body.action === "reserve") { reserved++; available -= body.items[0].quantity; return Response.json({ status: hubStatus, fulfillmentRequestId: hubReceipt }); }
+      const key = new Headers(init.headers).get("Idempotency-Key")!;
+      if (body.action === "reserve") {
+        assert.equal(body.payment, "card");
+        assert.equal(body.delivery, "pickup");
+        hubKey = key;
+        reserved++;
+        available -= body.items[0].quantity;
+        return Response.json({ status: hubStatus, fulfillmentRequestId: hubReceipt, reservationId,
+          paymentMethod: "CARD", expiresAt: body.confirmBy });
+      }
+      if (body.action === "card_paid") {
+        captureCalls++;
+        assert.equal(key, hubKey);
+        assert.equal(body.fulfillmentRequestId, hubReceipt);
+        assert.equal(body.amount, 24690);
+        assert.equal(body.deliveryFee, 0);
+        assert.equal(body.currency, "GEL");
+        assert.ok(refs.has(body.paymentId));
+        settled.add(body.paymentId);
+        if (captureCalls === 1) return new Response(null, { status: 503 }); // Hub committed; acknowledgement lost.
+        return Response.json({ reservationId, fulfillmentRequestId: hubReceipt, paymentId: body.paymentId,
+          reservationStatus: "COMMITTED", paymentStatus: "paid" });
+      }
       assert.equal(body.action, "status");
       return Response.json({ status: hubStatus });
     }
@@ -132,11 +157,24 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   assert.equal(reserved, 1);
   const refusal = await getOrderForCustomer(sale.order.number!, sale.order.accessToken);
   assert.equal(refusal?.order.paymentStatus, "failed");
+  assert.equal(captureCalls, 0);
   result = "processing";
   await startPayment(sale.order, "card", refusal!.payments[0].id);
   result = "completed";
   await Promise.all([reconcilePendingBankPayments(), getOrderForCustomer(sale.order.number!, sale.order.accessToken)]);
+  assert.equal(captureCalls, 1);
+  const hold = async () => (await db.select().from(schema.showcaseCheckouts).where(eq(schema.showcaseCheckouts.orderId, sale.order.id)))[0];
+  assert.equal((await hold()).cardSyncState, null);
+  // Previously deployed RODO orders have payment_declared=false and no recorded Hub acknowledgement.
+  await db.update(schema.showcaseCheckouts).set({ paymentDeclared: false }).where(eq(schema.showcaseCheckouts.orderId, sale.order.id));
+  await reconcileShowcaseCardPayments();
+  await reconcileShowcaseCardPayments();
+  assert.equal(captureCalls, 2);
+  assert.equal(settled.size, 1);
+  assert.equal((await hold()).cardSyncState, "paid");
+  assert.equal((await hold()).fulfillmentId, hubReceipt);
   const purchased = await getOrderAdmin(sale.order.number!);
+  assert.equal(purchased?.events.filter(e => e.note?.includes("იმავე ჯავშანზე")).length, 1);
   assert.equal(purchased?.order.paymentStatus, "paid");
   assert.equal(purchased?.order.status, "new");
   assert.equal(purchased?.events.filter(e => e.type === "payment" && e.toStatus === "new").length, 1);
