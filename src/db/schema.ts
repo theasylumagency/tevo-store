@@ -390,6 +390,9 @@ export const showcaseCheckouts = pgTable("showcase_checkouts", {
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
   orderId: uuid("order_id").unique().references(() => orders.id),
   fulfillmentId: uuid("fulfillment_id"),
+  paymentDeclared: boolean("payment_declared").notNull().default(true),
+  cardSyncState: text("card_sync_state"),
+  cardSyncTriedAt: timestamp("card_sync_tried_at", { withTimezone: true }),
 });
 
 

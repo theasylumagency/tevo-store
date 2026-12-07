@@ -14,7 +14,7 @@ import { beginBankCheckout, lockCardCheckout } from "./bank-checkout";
 import type { OnlineMethod, PaymentOutcome } from "@/lib/payments/types";
 import { quotePublication, type CartInputLine, type QuoteProblem } from "./quote";
 import { canTransition, type OrderStatus } from "./status";
-import { checkStaffTransition, existingAttempt, finishAttempt, stageAttempt } from "./showcase";
+import { checkStaffTransition, existingAttempt, finishAttempt, stageAttempt, syncShowcaseCardPayment } from "./showcase";
 import { insertValidatedOrder } from "./persist";
 
 const { orders, orderItems, orderEvents, payments } = schema;
@@ -132,6 +132,8 @@ export async function applyPaymentResult(paymentId: string, outcome: PaymentOutc
   const result = await db.transaction(async (tx) => {
     const [pay] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
     if (!pay || pay.status === "succeeded" || pay.status === "failed" || pay.status === "cancelled") return null;
+    if (expected && (pay.provider !== expected.provider || (pay.providerRef && expected.bankId && pay.providerRef !== expected.bankId)))
+      throw new Error("Payment reference mismatch");
     await tx.update(payments).set({ status: outcome, raw: (raw ?? pay.raw) as never, updatedAt: new Date() })
       .where(eq(payments.id, pay.id));
     const [order] = await tx.select().from(orders).where(eq(orders.id, pay.orderId)).for("update");
@@ -150,6 +152,9 @@ export async function applyPaymentResult(paymentId: string, outcome: PaymentOutc
       outcome === "cancelled" ? "გადახდა გაუქმდა" : "გადახდა ვერ შესრულდა", actor: "payment" });
     return { order: o, event: "payment_failed" as const };
   });
+  if (result?.event === "payment_succeeded" && expected?.provider === "bog-sandbox") {
+    await syncShowcaseCardPayment(result.order.id).catch(() => console.error("Paired card confirmation pending", result.order.id));
+  }
   if (result) await notify(result.event, result.order);
   return result?.order ?? null;
 }
