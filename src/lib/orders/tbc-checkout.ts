@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore } from "@/config/store";
@@ -8,7 +8,7 @@ import type { Tx } from "@/lib/catalog/lock";
 import { siteUrl } from "@/lib/site";
 import { flittState } from "@/lib/payments/flitt";
 import { decideInstallment, installmentState } from "@/lib/payments/tbc-installments";
-import { externalBank } from "@/lib/payments/providers";
+import { externalBank, installmentSimulationEnabled } from "@/lib/payments/providers";
 import type { PaymentOutcome, PaymentProvider } from "@/lib/payments/types";
 import { ReservationFailure, showcaseCommand } from "./showcase";
 import { applyPaymentResult } from "./service";
@@ -36,7 +36,7 @@ export async function beginTbcCheckout(order: Order, provider: PaymentProvider, 
     return next;
   });
   if (!attempt) return localUrl;
-  const redirect = (url: string) => provider.id === "tbc-installment-sandbox" ? localUrl : url;
+  const redirect = (url: string) => provider.id === "flitt-sandbox" ? url : localUrl;
   if (attempt.redirectUrl) return redirect(attempt.redirectUrl);
   if (attempt.status !== "created") return localUrl;
 
@@ -114,7 +114,11 @@ export async function reconcileTbcPayment(order: Order, pay: Payment) {
     outcome = "failed";
   } else if (pay.status !== "pending" || !pay.providerRef) return;
   else if (pay.provider === "flitt-sandbox") outcome = await flittState(pay.id, order.total);
-  else {
+  else if (pay.provider === "installment-simulation") {
+    const decision = z.object({ outcome: z.enum(["succeeded", "failed", "cancelled"]) }).safeParse(pay.raw);
+    const deadline = pay.holdUntil ?? new Date(pay.createdAt.getTime() + 3 * 86400000);
+    outcome = decision.success ? decision.data.outcome : deadline.getTime() <= Date.now() ? "cancelled" : "pending";
+  } else {
     const status = await installmentState(order.storeId, pay.providerRef, order.total);
     if (status === 5) {
       const available = !order.bankStoreKey || await (await getDb()).transaction(async tx => {
@@ -130,7 +134,23 @@ export async function reconcileTbcPayment(order: Order, pay: Payment) {
   await synchronize(order, pay);
 }
 
+/** A local QA decision can only affect a specifically simulated attempt. */
+export async function recordInstallmentSimulation(order: Order, pay: Payment, outcome: "succeeded" | "failed" | "cancelled", actor: string) {
+  if (order.storeId !== getStore().id || !installmentSimulationEnabled(order.storeId) || order.bankProvider !== "installment-simulation"
+    || order.status !== "pending_payment" || order.paymentStatus === "paid" || pay.provider !== order.bankProvider
+    || pay.orderId !== order.id || pay.providerRef !== pay.id || pay.status !== "pending") return;
+  const db = await getDb();
+  if (outcome === "succeeded" && order.bankStoreKey) {
+    const hold = await db.transaction(tx => command(tx, order, pay, { action: "bank_status" }));
+    if (hold.status !== "RESERVED" || Date.parse(hold.expiresAt ?? "") <= Date.now()) outcome = "cancelled";
+  }
+  const [updated] = await db.update(payments).set({raw: {outcome, actor}, updatedAt: new Date()})
+    .where(and(eq(payments.id, pay.id), eq(payments.status, "pending"), isNull(payments.raw))).returning();
+  if (updated) await reconcileTbcPayment(order, updated);
+}
+
 export async function cancelCustomerInstallment(order: Order, pay: Payment) {
+  if (pay.provider === "installment-simulation") return recordInstallmentSimulation(order, pay, "cancelled", "customer");
   if (order.storeId !== getStore().id || order.status !== "pending_payment" || order.paymentStatus === "paid"
     || pay.orderId !== order.id || pay.provider !== "tbc-installment-sandbox" || pay.status !== "pending" || !pay.providerRef) return;
   const status = await installmentState(order.storeId, pay.providerRef, order.total);
@@ -141,7 +161,7 @@ export async function cancelCustomerInstallment(order: Order, pay: Payment) {
 export async function pollTbcPayments() {
   const db = await getDb();
   const rows = await db.select({ order: orders, pay: payments }).from(payments).innerJoin(orders, eq(payments.orderId, orders.id))
-    .where(and(eq(orders.storeId, getStore().id), inArray(payments.provider, ["flitt-sandbox", "tbc-installment-sandbox"]),
+    .where(and(eq(orders.storeId, getStore().id), inArray(payments.provider, ["flitt-sandbox", "tbc-installment-sandbox", "installment-simulation"]),
       or(eq(payments.hubPending, true), inArray(payments.status, ["opening", "pending"]))))
     .orderBy(asc(payments.updatedAt)).limit(16);
   for (const { order, pay } of rows) {

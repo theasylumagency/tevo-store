@@ -53,7 +53,8 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
         {externalBank(order.bankProvider) && order.status === "pending_payment" && latest && ["opening", "pending"].includes(latest.status) && <BankPaymentRefresh />}
         {installmentUrl && <a className={ui.primaryAction} href={installmentUrl} target="_blank" rel="noopener noreferrer">განვადების განაცხადის გახსნა</a>}
-        {installmentUrl && <form action={cancelInstallmentAction}>
+        {latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
+        {(installmentUrl || (latest?.provider === "installment-simulation" && latest.status === "pending")) && <form action={cancelInstallmentAction}>
           <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
           <input type="hidden" name="attempt" value={latest.id} />
           <button className={ui.quietAction}>განვადების განაცხადის გაუქმება</button>

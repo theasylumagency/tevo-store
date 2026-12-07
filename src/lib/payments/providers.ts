@@ -82,8 +82,12 @@ export function sandboxProvider(storeId: string): PaymentProvider | null {
     } };
 }
 
+export function installmentSimulationEnabled(store: string) {
+  return paymentsMode() === "bank-sandbox" && process.env["TBC_INSTALLMENT_SIMULATOR_" + store.toUpperCase()] === "1";
+}
+
 export function externalBank(id: string | undefined | null) {
-  return id === "flitt-sandbox" || id === "tbc-installment-sandbox";
+  return id === "flitt-sandbox" || id === "tbc-installment-sandbox" || id === "installment-simulation";
 }
 
 export function bankOptions(method: OnlineMethod, store: string): PaymentProvider[] {
@@ -91,7 +95,11 @@ export function bankOptions(method: OnlineMethod, store: string): PaymentProvide
   const candidates: (PaymentProvider | null)[] = method === "card" ? [sandboxProvider(store),
     { id: "flitt-sandbox", supports: m => m === "card", create: openFlitt, resolveCallback: flittCallback }]
     : [installmentCredentials(store) ? { id: "tbc-installment-sandbox", supports: m => m === "installment",
-        create: openInstallment, resolveCallback: async () => null } : null];
+        create: openInstallment, resolveCallback: async () => null } : installmentSimulationEnabled(store) ? {
+        id: "installment-simulation", supports: m => m === "installment",
+        async create(input) { return { providerRef: input.paymentId, redirectUrl: new URL(input.returnUrl).pathname }; },
+        resolveCallback: async () => null
+      } : null];
   return candidates.filter((p): p is PaymentProvider => p !== null);
 }
 
