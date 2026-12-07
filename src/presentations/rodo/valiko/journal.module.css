@@ -30,11 +30,18 @@
 .eyebrow::before { content:""; width:1.75rem; height:1px; background:currentColor; }
 .topline { min-height:3.5rem; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--rule); gap:.6rem; font-size:.875rem; color:var(--muted); }
 .topline i { padding-inline:.55rem; font-style:normal; color:#979a8c; }
-.share { position:relative; }
-.share button { display:inline-flex; align-items:center; gap:.55rem; min-height:44px; padding:.4rem 0 .4rem .3rem; border:0; background:transparent; color:var(--text); font-size:.875rem; }
-.share button:hover,.sections a:hover { color:var(--rust); }
-.share > span:not(:empty),.share label { position:absolute; right:0; top:100%; z-index:4; width:max-content; max-width:75vw; background:var(--text); color:white; padding:.6rem .9rem; box-shadow:0 3px 10px #0002; }
-.share input { display:block; width:15em; max-width:100%; color:#222; background:white; }
+.shareMenu { position:relative; }
+.shareMenu summary { display:flex; align-items:center; gap:.5rem; min-height:44px; padding:.4rem; list-style:none; cursor:pointer; color:var(--text); }
+.shareMenu summary::-webkit-details-marker { display:none; }
+.shareMenu summary::after { content:""; width:.45rem; height:.45rem; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.shareMenu[open] summary::after { transform:rotate(225deg); }
+.shareMenu > .share { position:absolute; z-index:5; inset-inline-end:0; top:100%; width:min(21rem,75vw); padding:.85rem; border:1px solid var(--rule); background:var(--paper); box-shadow:0 4px 16px #26271f24; }
+.shareActions { display:flex; flex-wrap:wrap; gap:.45rem; }
+.shareActions :is(a,button) { display:inline-flex; align-items:center; min-height:44px; padding:.45rem .8rem; border:1px solid var(--rule); border-radius:4px; background:transparent; color:var(--text); font:inherit; font-size:.875rem; font-weight:550; }
+.shareActions :is(a,button):hover { background:#eae6da; }
+.share [role="status"]:not(:empty),.share label { display:block; margin-top:.6rem; font-size:.875rem; color:var(--text); }
+.share input { display:block; margin-top:.25rem; width:100%; max-width:24rem; padding:.4rem .55rem; border:1px solid var(--rule); background:white; color:var(--text); }
+.shareMenu summary:hover,.sections a:hover { color:var(--rust); }
 .hero { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr); align-items:center; gap:clamp(1.5rem,3.2vw,3.25rem); padding:clamp(2.25rem,5.5vw,5rem) 0; }
 .intro .eyebrow { font-size:clamp(.875rem,1.1vw,1rem); }
 .intro h1 { font-family:var(--serif); font-size:clamp(3rem,6.5vw,6rem); font-weight:400; line-height:1.13; letter-spacing:-.065em; margin:.95rem 0 1.3rem; }

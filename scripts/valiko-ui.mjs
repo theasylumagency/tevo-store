@@ -143,6 +143,21 @@ export async function testValiko(page, base) {
     const photos = page.locator('#rodo-photos:visible figure img');
     assert.deepEqual(await photos.evaluateAll(images => images.map(image => image.getAttribute("src").split("/").pop())),
       ["kakheti-sunset.webp", "racha-forest.webp", "guria-workshop.webp"]);
+    const canonical = await page.locator('head link[rel="canonical"]').getAttribute("href");
+    assert.equal(new URL(canonical).pathname, "/valiko");
+    const cardUrl = await page.locator('head meta[property="og:image"]').getAttribute("content");
+    assert.equal(await page.locator('head meta[property="og:url"]').getAttribute("content"), canonical);
+    assert.equal(await page.locator('head meta[name="twitter:image"]').getAttribute("content"), cardUrl);
+    const card = await page.request.get(base + new URL(cardUrl).pathname);
+    assert.equal(card.status(), 200);
+    assert.match(card.headers()["content-type"], /^image\/jpeg/);
+    const actions = page.locator("article:visible details").filter({ has: page.locator("summary", { hasText: /^გაზიარება$/ }) });
+    await actions.locator("summary").click();
+    for (const [network, param] of [["Facebook", "u"], ["WhatsApp", "text"], ["Telegram", "url"]]) {
+      const shareUrl = new URL(await actions.getByRole("link", { name: network + "-ზე გაზიარება" }).getAttribute("href"));
+      assert.equal(shareUrl.searchParams.get(param), canonical);
+    }
+    assert.ok(await actions.getByRole("button", { name: "ბმულის კოპირება" }).isVisible());
     assert.deepEqual(pageErrors, []);
   }
 }
