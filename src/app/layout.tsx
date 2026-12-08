@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={store.locale} data-store={store.id} className="h-full antialiased">
+    <html lang={store.locale} data-store={store.id} className="h-full antialiased" suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         {children}
       </body>

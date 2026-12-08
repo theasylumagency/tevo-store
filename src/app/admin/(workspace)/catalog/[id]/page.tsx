@@ -11,6 +11,7 @@ import { SalePanel } from "./SalePanel";
 import { EditForm } from "../controls";
 import { dateText, priceText, ruleText, stockText } from "../format";
 import { button } from "../styles";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata = { title: "პროდუქტის რედაქტირება", robots: { index: false, follow: false } };
 const copy = ({ name, subtitle, description, features }: Product) => ({ name, subtitle, description, features });
@@ -63,5 +64,5 @@ async function Editor({ params, searchParams }: PageProps<"/admin/catalog/[id]">
 }
 
 export default function Page(props: PageProps<"/admin/catalog/[id]">) {
-  return <Suspense fallback={null}><Editor {...props}/></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><Editor {...props}/></Suspense>;
 }

@@ -1,4 +1,4 @@
-import { getStore } from "@/config/store";
+import { themeBootScript } from "@/components/admin/theme";
 import "./workspace.css";
 
 export const metadata = {
@@ -9,8 +9,9 @@ export const metadata = {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return <div className="admin-workspace">
+    {/* Applies the saved light/dark choice before the first paint. */}
+    <script dangerouslySetInnerHTML={{ __html: themeBootScript }}/>
     <a href="#admin-content" className="skip-link">შიგთავსზე გადასვლა</a>
-    <header className="admin-bar"><span className="admin-identity"><i aria-hidden="true"/>მართვის პანელი</span><span className="admin-store">{getStore().name}</span></header>
     {children}
   </div>;
 }

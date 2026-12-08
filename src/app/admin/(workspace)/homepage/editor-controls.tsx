@@ -39,7 +39,7 @@ export function ProductSummary({ product, photos }: { product: Product; photos: 
   const image = product.media.find(m => m.role === "main") ?? product.media[0];
   const price = product.price.promo ?? product.price.base;
   return <>
-    <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded border border-line bg-white">
+    <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded border border-line bg-surface">
       {image && photos.has(image.file) ? <Image fill sizes="56px" src={"/media/" + image.file} alt="" className="object-contain"/>
         : <span className="flex h-full items-center justify-center text-[10px] text-ink-2">ფოტო</span>}
     </span>
@@ -125,7 +125,7 @@ export function PhotoSettings({ value, photos, onChange, uploading, onUpload, la
 }) {
   return <div className="space-y-3">
     <PhotoField label={label} value={value.photo} photos={photos} uploading={uploading} onUpload={onUpload} onChange={photo => onChange({ photo })}/>
-    {value.photo && photos.some(p => p.value === value.photo) && <div className="relative aspect-[16/10] max-w-sm overflow-hidden rounded-card border border-line bg-white">
+    {value.photo && photos.some(p => p.value === value.photo) && <div className="relative aspect-[16/10] max-w-sm overflow-hidden rounded-card border border-line bg-surface">
       <Image fill sizes="360px" src={"/media/" + value.photo} alt="არჩეული ფოტო" className="object-contain"
         style={{ objectPosition: `${value.focalX}% ${value.focalY}%` }}/></div>}
     <details className="rounded-card border border-line p-3"><summary className="cursor-pointer text-sm font-medium">ფოტოს მორგება მობილურზე</summary>

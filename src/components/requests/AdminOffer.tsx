@@ -63,7 +63,7 @@ export function AdminOffer({ request, result }: { request: PurchaseRequest; resu
         <textarea className={field} name="stockEvidence" minLength={5} maxLength={500} required rows={3} />
       </label>
       <label className="flex items-start gap-2"><input type="checkbox" name="confirmed" required className="mt-1" /><span>გადამოწმებულია ყველა პროდუქტის ზუსტი რაოდენობა, სრული ფასი, მიღების მისამართი და ვადა. გადახდა მოხდება მიღებისას.</span></label>
-      <button type="submit" className="rounded-card bg-accent px-4 py-2 font-semibold text-white" data-testid="issue-offer">შეთავაზების გამოქვეყნება</button>
+      <button type="submit" className="rounded-card bg-accent px-4 py-2 font-semibold text-accent-ink" data-testid="issue-offer">შეთავაზების გამოქვეყნება</button>
     </form> : <p className="text-sm text-ink-2">ახალი ვერსიის გამოქვეყნება ამ ეტაპზე მიუწვდომელია.</p>}
     {request.offers.length > 1 && <details><summary className="cursor-pointer">წინა ვერსიები ({request.offers.length - 1})</summary>
       <div className="mt-3 space-y-4">{request.offers.slice(0, -1).reverse().map(o => <div className="border-t border-line pt-3" key={o.version}><OfferDetails offer={o} /><p className="text-sm text-ink-2">შიდა საფუძველი: {o.stockEvidence}</p></div>)}</div>
