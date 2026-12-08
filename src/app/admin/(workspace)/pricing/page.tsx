@@ -45,10 +45,12 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
     return "/admin/pricing?" + query;
   }
   return <div className="mx-auto max-w-6xl space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">ფასები</h1>
-      <Link href="/admin/catalog?status=sales" className="text-sm text-accent underline">მაღაზიის აქციები</Link>
-      <Link href="/admin/pricing/history" className="text-sm text-accent underline">ფასების ისტორია</Link>
+    <header className="page-head">
+      <div><h1>ფასები</h1><p>საერთო წესი ყველა პროდუქტს ეხება. ცვლილება ჯერ წინასწარ ჩანს და მხოლოდ დადასტურების შემდეგ ქვეყნდება.</p></div>
+      <div className="page-head-tools">
+        <Link href="/admin/catalog?status=sales" className="btn-quiet">მაღაზიის აქციები</Link>
+        <Link href="/admin/pricing/history" className="btn-quiet">ფასების ისტორია</Link>
+      </div>
     </header>
     {error && <p role="alert" className="rounded-card bg-warn-soft p-3 text-warn">{error}</p>}
     {sp.updated && <p role="status" className="text-accent">ფასის საერთო წესი გამოქვეყნდა.</p>}

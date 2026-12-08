@@ -12,6 +12,7 @@ import { formatPhone } from "@/lib/phone";
 import { t } from "@/i18n";
 import { AdminOffer } from "@/components/requests/AdminOffer";
 import { activeOffer } from "@/lib/requests/offer-model";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata: Metadata = { title: "მოთხოვნის დამუშავება", robots: { index: false, follow: false } };
 const dt = new Intl.DateTimeFormat("ka-GE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tbilisi" });
@@ -64,7 +65,7 @@ async function RequestDetail({ params, searchParams }: PageProps<"/admin/request
             <textarea name="response" defaultValue={request.response ?? ""} maxLength={2000} rows={6} className="w-full rounded-card border border-line px-3 py-2" />
           </label>
           <p className="text-sm text-ink-2">პასუხი არ არის სავალდებულო შეთავაზება. მომხმარებელი ხედავს შენახულ პასუხს პირადი ბმულით; ავტომატური SMS ან ელფოსტა ამ მოდულში ჯერ არ იგზავნება.</p>
-          <button type="submit" className="rounded-card bg-accent px-4 py-2 font-semibold text-white" data-testid="save-request">შენახვა</button>
+          <button type="submit" className="rounded-card bg-accent px-4 py-2 font-semibold text-accent-ink" data-testid="save-request">შენახვა</button>
         </form> : <p className="text-sm text-ink-2">{currentOffer ? "მოქმედი შეთავაზების შეცვლისთვის გამოაქვეყნეთ ახალი ვერსია ან გააუქმეთ მიმდინარე." : "მოთხოვნა დახურულია."}</p>}
         <h2 className="text-lg font-semibold">ისტორია</h2>
         <ol className="divide-y divide-line">{request.history.map((event, index) => <li key={index} className="space-y-1 py-2">
@@ -77,5 +78,5 @@ async function RequestDetail({ params, searchParams }: PageProps<"/admin/request
   </div>;
 }
 export default function AdminRequest(props: PageProps<"/admin/requests/[id]">) {
-  return <Suspense fallback={<p role="status">იტვირთება…</p>}><RequestDetail {...props} /></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><RequestDetail {...props} /></Suspense>;
 }

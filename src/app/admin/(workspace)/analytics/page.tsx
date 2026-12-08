@@ -9,6 +9,7 @@ import { getStore } from "@/config/store";
 import { businessSummary, decisionSummary, type ReportingDays } from "@/lib/analytics/service";
 import { SearchReport } from "@/components/analytics/SearchReport";
 import { feedbackCounts, type Counts, type DecisionEvent, type FeedbackArea } from "@/lib/analytics/model";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata: Metadata = { title: "გადაწყვეტილების ანალიტიკა", robots: { index: false, follow: false } };
 const panel = "space-y-3 rounded-card border border-line bg-surface p-4";
@@ -183,5 +184,5 @@ async function Dashboard({ searchParams }: PageProps<"/admin/analytics">) {
   </div>;
 }
 export default function AnalyticsPage(props: PageProps<"/admin/analytics">) {
-  return <Suspense fallback={<p role="status">ანალიტიკა იტვირთება…</p>}><Dashboard {...props} /></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><Dashboard {...props} /></Suspense>;
 }

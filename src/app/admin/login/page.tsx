@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { hasStaff } from "@/lib/auth/staff";
 import { connection } from "next/server";
 import { LoginForm } from "./LoginForm";
+import { AdminMasthead } from "@/components/admin/AdminMasthead";
 
 export const metadata: Metadata = { title: "შესვლა", robots: { index: false, follow: false } };
 
@@ -14,5 +15,5 @@ async function WithNext({ searchParams }: PageProps<"/admin/login">) {
 }
 
 export default function LoginPage(props: PageProps<"/admin/login">) {
-  return <main id="admin-content" tabIndex={-1}><Suspense fallback={null}><WithNext {...props} /></Suspense></main>;
+  return <main id="admin-content" className="admin-gate" tabIndex={-1}><AdminMasthead/><Suspense fallback={null}><WithNext {...props} /></Suspense></main>;
 }

@@ -10,6 +10,7 @@ import { disconnectTelegramChatAction } from "@/app/actions/settings";
 import { SettingsForm } from "./SettingsForm";
 import { TelegramLink, TelegramTest, TelegramWebhook } from "./TelegramPanel";
 import { t } from "@/i18n";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 
@@ -86,5 +87,5 @@ async function Settings() {
 }
 
 export default function SettingsPage() {
-  return <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-line/40" />}><Settings /></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><Settings /></Suspense>;
 }

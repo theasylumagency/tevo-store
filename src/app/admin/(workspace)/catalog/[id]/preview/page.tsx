@@ -9,6 +9,7 @@ import { publishAction } from "@/app/actions/catalog";
 import { Price } from "../../../pricing/Price";
 import { ruleText } from "../../format";
 import { primary } from "../../styles";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata = { title: "მონახაზის წინასწარი ნახვა", robots: { index: false, follow: false } };
 
@@ -35,5 +36,5 @@ async function Preview({ params }: PageProps<"/admin/catalog/[id]/preview">) {
     </section><ProductView product={product} preview /></div>;
 }
 export default function Page(props: PageProps<"/admin/catalog/[id]/preview">) {
-  return <Suspense fallback={null}><Preview {...props}/></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><Preview {...props}/></Suspense>;
 }

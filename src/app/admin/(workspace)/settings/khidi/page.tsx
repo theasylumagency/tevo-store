@@ -6,6 +6,7 @@ import { connectionView } from "@/lib/khidi/pairing";
 import { manifestFrom, pairingProfile } from "@/lib/khidi/profile";
 import { t } from "@/i18n";
 import { PairingPanel } from "./PairingPanel";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 async function ConnectionSettings() {
   if (!(await isAdmin())) redirect("/admin/login?next=/admin/settings/khidi");
@@ -33,5 +34,5 @@ async function ConnectionSettings() {
 }
 
 export default function KhidiSettingsPage() {
-  return <Suspense fallback={<p role="status">{t("admin.khidi.loading")}</p>}><ConnectionSettings /></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><ConnectionSettings /></Suspense>;
 }

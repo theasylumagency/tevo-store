@@ -15,7 +15,7 @@ export function StatusBadge({ status, storefront = false }: { status: string; st
 }
 
 export function PayBadge({ status, storefront = false }: { status: string; storefront?: boolean }) {
-  const tone = status === "paid" ? "bg-accent-soft text-accent" : status === "failed" ? "bg-warn-soft text-warn" : "bg-line/60 text-ink-2";
+  const tone = status === "paid" ? (storefront ? "bg-accent-soft text-accent" : "bg-[var(--ok-soft)] text-[var(--ok)]") : status === "failed" ? "bg-warn-soft text-warn" : "bg-line/60 text-ink-2";
   return <span className={`${storefront ? styles.storeBadge : "inline-block rounded px-2 py-0.5 text-xs"} ${tone}`}>{t(`pay.${status}` as MessageKey)}</span>;
 }
 

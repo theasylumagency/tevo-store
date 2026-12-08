@@ -15,9 +15,16 @@ const paths = {
   calendar: "M3 5h18v16H3z M7 3v5 M17 3v5 M3 10h18",
   alert: "m12 3 10 18H2z M12 9v5 M12 17h.01",
   history: "M4 11a8 8 0 1 1 1 6 M3 5v6h6 M12 8v5l3 2",
+  sun: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z",
+  device: "M3 4h18v12H3z M8 20h8 M12 16v4",
+  external: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
+  search: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14z M16 16l5 5",
+  chevron: "m9 6 6 6-6 6",
+  close: "M6 6l12 12 M18 6 6 18",
 } as const;
 export type AdminSymbol = keyof typeof paths;
-export function AdminIcon({ name }: { name: AdminSymbol }) {
-  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+export function AdminIcon({ name, size = 20 }: { name: AdminSymbol; size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
     stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }

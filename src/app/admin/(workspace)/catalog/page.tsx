@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getStore } from "@/config/store";
 import { requireCatalogRole } from "@/lib/auth/admin";
 import { adminCatalog } from "@/lib/catalog/editorial";
 import { salePrice } from "@/lib/catalog/sale-model";
@@ -13,6 +12,7 @@ import { CatalogInputError } from "@/lib/catalog/publication";
 import { activateShowcaseAction, importAction } from "@/app/actions/catalog";
 import { button, field } from "./styles";
 import { priceText, stockText } from "./format";
+import { AdminLoading } from "@/components/admin/AdminLoading";
 
 export const metadata = { title: "კატალოგის მართვა", robots: { index: false, follow: false } };
 
@@ -57,7 +57,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const pageLink = (n: number) => "/admin/catalog?" + new URLSearchParams({ q, status, page: String(n) });
   return <div className="mx-auto max-w-5xl space-y-5">
-    <header><p className="text-sm text-ink-2">{getStore().name}</p><h1 className="text-2xl font-bold">პროდუქტების მართვა</h1></header>
+    <header className="page-head"><div><h1>პროდუქტების მართვა</h1><p>მოძებნე პროდუქტი სახელით, SKU-ით ან მოდელით. ცვლილება ჯერ მონახაზად ინახება.</p></div></header>
     {typeof sp.error === "string" && <p role="alert" className="text-warn">{sp.error}</p>}
     {sp.imported && <p role="status" className="text-accent">კატალოგი წყაროსთან სინქრონიზებულია.</p>}
     {role === "admin" && <details open={sp.showcase === "preview" || sp.canonical === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
@@ -153,5 +153,5 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   </div>;
 }
 export default function Page(props: PageProps<"/admin/catalog">) {
-  return <Suspense fallback={null}><CatalogList {...props} /></Suspense>;
+  return <Suspense fallback={<AdminLoading/>}><CatalogList {...props} /></Suspense>;
 }
