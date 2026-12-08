@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireCatalogRole } from "@/lib/auth/admin";
@@ -10,16 +11,19 @@ import { compareCanonicalCatalog } from "@/lib/khidi/catalog-readiness";
 import { getAvailableMedia } from "@/lib/media";
 import { CatalogInputError } from "@/lib/catalog/publication";
 import { activateShowcaseAction, importAction } from "@/app/actions/catalog";
-import { button, field } from "./styles";
+import { button } from "./styles";
 import { priceText, stockText } from "./format";
 import { AdminLoading } from "@/components/admin/AdminLoading";
+import { AdminIcon } from "@/components/admin/AdminIcon";
+import { mainImage } from "@/lib/catalog/product-media";
 
 export const metadata = { title: "კატალოგის მართვა", robots: { index: false, follow: false } };
 
 async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   await connection();
   const role = await requireCatalogRole();
-  const [{ row, edits, checkedAt }, sp] = await Promise.all([adminCatalog(), searchParams]);
+  const [{ row, edits, checkedAt }, sp, media] = await Promise.all([adminCatalog(), searchParams, getAvailableMedia()]);
+  const photos = new Set(media);
   const showcase = isShowcaseCatalog(row.published);
   let candidate: Awaited<ReturnType<typeof readPairedShowcase>> | undefined;
   let previewError: string | undefined;
@@ -32,8 +36,8 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   let canonicalError: string | undefined;
   if (role === "admin" && sp.canonical === "preview") {
     try {
-      const [result, files] = await Promise.all([readPairedCanonicalCatalog(), getAvailableMedia()]);
-      canonical = compareCanonicalCatalog(row.source, result.input.source, new Set(files));
+      const result = await readPairedCanonicalCatalog();
+      canonical = compareCanonicalCatalog(row.source, result.input.source, photos);
       canonicalAt = result.input.source.generated_at;
     } catch (error) {
       canonicalError = error instanceof CatalogInputError ? error.message : "ხიდის სრული კატალოგის წაკითხვა ვერ მოხერხდა.";
@@ -45,23 +49,63 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   const removed = candidate ? row.published.products.filter(p => p.visible && !nextIds.has(p.id)) : [];
   const q = typeof sp.q === "string" ? sp.q.trim().toLocaleLowerCase().slice(0, 100) : "";
   const status = typeof sp.status === "string" ? sp.status : "";
-  const rows = row.published.products.filter(p => {
-    if (status === "in-stock" && !(p.availability.available_to_sell && p.availability.available_to_sell > 0)) return false;
+  const matches = (p: (typeof row.published.products)[number], filter: string) => {
+    if (filter === "in-stock" && !(p.availability.available_to_sell && p.availability.available_to_sell > 0)) return false;
     const sale = row.saleWindows[p.id];
-    if (status === "sales" && (!sale || sale.end <= checkedAt)) return false;
+    if (filter === "sales" && (!sale || sale.end <= checkedAt)) return false;
     const draft = edits.get(p.id)?.draft;
-    if ((status === "draft" && !draft) || (status === "visible" && !p.visible) || (status === "hidden" && p.visible)) return false;
-    return !q || [p.name, p.id, p.model, ...Object.values(p.codes), draft?.name].some(v => v?.toLowerCase().includes(q));
-  });
+    return !((filter === "draft" && !draft) || (filter === "visible" && !p.visible) || (filter === "hidden" && p.visible));
+  };
+  const found = row.published.products.filter(p => !q || [p.name, p.id, p.model, ...Object.values(p.codes), edits.get(p.id)?.draft?.name]
+    .some(v => v?.toLowerCase().includes(q)));
+  const rows = found.filter(p => matches(p, status));
+  const filters = [["", "ყველა"], ["draft", "მონახაზით"], ["visible", "საიტზე ჩანს"], ["hidden", "დამალულია"],
+    ["in-stock", "დადასტურებული ნაშთით"], ["sales", "აქციები"]] as const;
+  const filterLink = (value: string) => "/admin/catalog" + (q || value ? "?" + new URLSearchParams({ ...(q && { q }), ...(value && { status: value }) }) : "");
   const pages = Math.max(1, Math.ceil(rows.length / 30));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
-  const pageLink = (n: number) => "/admin/catalog?" + new URLSearchParams({ q, status, page: String(n) });
-  return <div className="mx-auto max-w-5xl space-y-5">
-    <header className="page-head"><div><h1>პროდუქტების მართვა</h1><p>მოძებნე პროდუქტი სახელით, SKU-ით ან მოდელით. ცვლილება ჯერ მონახაზად ინახება.</p></div></header>
+  const pageLink = (n: number) => "/admin/catalog?" + new URLSearchParams({ ...(q && { q }), ...(status && { status }), page: String(n) });
+  return <div className="space-y-5">
+    <header className="page-head"><div><h1>პროდუქტების მართვა</h1><p>მოძებნე პროდუქტი და შეცვალე მისი ტექსტი ან ფასის წესი. ცვლილება ჯერ მონახაზად ინახება და საიტზე მხოლოდ გამოქვეყნების შემდეგ ჩანს.</p></div></header>
     {typeof sp.error === "string" && <p role="alert" className="text-warn">{sp.error}</p>}
     {sp.imported && <p role="status" className="text-accent">კატალოგი წყაროსთან სინქრონიზებულია.</p>}
+    <form className="search-field" role="search">
+      {status && <input type="hidden" name="status" value={status}/>}
+      <AdminIcon name="search" size={18}/>
+      <input name="q" type="search" defaultValue={q} aria-label="ძიება" placeholder="სახელი, SKU ან მოდელი"/>
+      <button>ძებნა</button>
+    </form>
+    <nav className="pill-tabs" aria-label="მდგომარეობის მიხედვით">{filters.map(([value, label]) => {
+      const n = found.filter(p => matches(p, value)).length;
+      return <Link key={value} prefetch={false} href={filterLink(value)} aria-current={status === value ? "page" : undefined}
+        data-empty={n === 0 ? "" : undefined}>{label} <span>{n}</span></Link>;
+    })}</nav>
+    {rows.length === 0 ? <div className="rounded-card border border-dashed border-line p-8 text-center text-ink-2">
+      <p>{q ? "„" + q + "“ — ასეთი პროდუქტი ვერ მოიძებნა. სცადე მოდელის კოდი ან SKU." : "ამ ფილტრით პროდუქტი არ არის."}</p>
+      {(q || status) && <Link href="/admin/catalog" className="mt-2 inline-block text-accent underline">ყველა პროდუქტის ნახვა</Link>}
+    </div> : <div className="catalog-list">
+      <p className="catalog-list-meta">{rows.length > 30 ? `${(page - 1) * 30 + 1}–${Math.min(page * 30, rows.length)} · სულ ` : "ნაპოვნია "}{rows.length} პროდუქტი</p>
+      <ul>{rows.slice((page-1)*30, page*30).map(p => {
+        const draft = edits.get(p.id)?.draft;
+        const price = salePrice(p.price, row.saleWindows[p.id], checkedAt);
+        const image = mainImage(p);
+        const stock = p.availability;
+        return <li key={p.id}>
+          <span className="catalog-thumb">{image && photos.has(image.file)
+            ? <Image fill sizes="48px" src={"/media/" + image.file} alt="" className="object-contain"/> : <AdminIcon name="catalog" size={18}/>}</span>
+          <span className="catalog-name"><Link prefetch={false} href={"/admin/catalog/" + p.id} className="row-link">{draft?.name ?? p.name}</Link>
+            <small>{p.id}{p.model && " · " + p.model}</small></span>
+          <span className="catalog-stock" data-low={stock.available_to_sell === 0 || stock.status === "out_of_stock" ? "" : undefined}>{stockText(stock)}</span>
+          <span className="catalog-price">{price.promo !== null && price.promo !== undefined ? <><b>{priceText(price.promo)}</b><s>{priceText(price.base)}</s></> : priceText(price.base)}</span>
+          <span className="tone" data-tone={draft ? "wait" : p.visible ? "ok" : "quiet"}>{draft ? "მონახაზი" : p.visible ? "გამოქვეყნებულია" : "დამალულია"}</span>
+        </li>;
+      })}</ul>
+    </div>}
+    {pages > 1 && <nav aria-label="კატალოგის გვერდები" className="flex items-center gap-3 text-sm">
+      {page > 1 && <Link href={pageLink(page-1)} className="btn-quiet">წინა</Link>}<span className="text-ink-2">გვერდი {page} / {pages}</span>
+      {page < pages && <Link href={pageLink(page+1)} className="btn-quiet">შემდეგი</Link>}</nav>}
     {role === "admin" && <details open={sp.showcase === "preview" || sp.canonical === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
-      <summary className="cursor-pointer font-medium">კატალოგის წყარო</summary>
+      <summary className="cursor-pointer font-medium">კატალოგის წყარო და იმპორტი</summary>
       <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის სატესტო კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
       {pendingPhotos.length > 0 && <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-warn">Review-ში შერჩეული ფოტოები გადასატანია · {pendingPhotos.length}</summary>
@@ -132,24 +176,6 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
         <button className={button}>იმპორტის გაშვება</button>
       </form>
     </details>}
-    <form className="flex flex-wrap items-end gap-2">
-      <label className="min-w-48 flex-1 text-sm">ძიება<input name="q" defaultValue={q} placeholder="სახელი, SKU ან მოდელი" className={field}/></label>
-      <label className="text-sm">მდგომარეობა<select name="status" defaultValue={status} className={field}>
-        <option value="">ყველა</option><option value="draft">მონახაზით</option><option value="visible">საიტზე ჩანს</option>
-        <option value="in-stock">დადასტურებული დადებითი ნაშთით</option><option value="sales">მაღაზიის მიმდინარე და დაგეგმილი აქციები</option><option value="hidden">დამალულია</option></select></label><button className={button}>ძებნა</button>
-    </form>
-    <div className="rounded-card border border-line bg-surface">
-      <p className="border-b border-line px-4 py-2 text-sm text-ink-2">ნაპოვნია {rows.length} პროდუქტი</p>
-      <ul className="divide-y divide-line">{rows.slice((page-1)*30, page*30).map(p => <li key={p.id}>
-        <Link prefetch={false} href={"/admin/catalog/" + p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-bg">
-          <span><span className="block font-medium">{p.name}</span><span className="text-sm text-ink-2">{p.id} · {p.model}</span></span>
-          <span className="text-sm">ონლაინ მარაგი · {stockText(p.availability)}</span>
-          <span className="text-sm">{priceText(salePrice(p.price, row.saleWindows[p.id], checkedAt).promo ?? p.price.base)} · {edits.get(p.id)?.draft ? "მონახაზი" : p.visible ? "გამოქვეყნებულია" : "დამალულია"}</span>
-        </Link></li>)}</ul>
-    </div>
-    {pages > 1 && <nav aria-label="კატალოგის გვერდები" className="flex items-center gap-4 text-sm">
-      {page > 1 && <Link href={pageLink(page-1)} className={button}>წინა</Link>} {page} / {pages}
-      {page < pages && <Link href={pageLink(page+1)} className={button}>შემდეგი</Link>}</nav>}
   </div>;
 }
 export default function Page(props: PageProps<"/admin/catalog">) {

@@ -143,9 +143,9 @@ try {
   await visible(page.locator('main a[href="/admin/catalog?status=draft"]')).click();
   // Follow the handoff directly into the catalog's existing draft filter.
   await visible(page.getByRole("heading", { name: "პროდუქტების მართვა" })).waitFor();
-  assert.equal(await visible(page.locator('select[name="status"]')).inputValue(), "draft");
+  assert.equal(await visible(page.locator('nav[aria-label="მდგომარეობის მიხედვით"] a[aria-current="page"]')).getAttribute("href"), "/admin/catalog?status=draft");
   await visible(page.locator('a[href="' + path + '"]')).click();
-  await visible(page.getByRole("link", { name: "შენახული მონახაზის ნახვა" })).click();
+  await visible(page.getByRole("link", { name: "მონახაზის ნახვა და გამოქვეყნება" })).click();
   await page.waitForURL("**/preview");
   await visible(page.getByRole("button", { name: "მონახაზის გამოქვეყნება" })).click();
   await page.waitForURL("**/*?published=1");

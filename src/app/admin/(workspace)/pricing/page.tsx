@@ -44,7 +44,7 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
     }
     return "/admin/pricing?" + query;
   }
-  return <div className="mx-auto max-w-6xl space-y-5">
+  return <div className="space-y-5">
     <header className="page-head">
       <div><h1>ფასები</h1><p>საერთო წესი ყველა პროდუქტს ეხება. ცვლილება ჯერ წინასწარ ჩანს და მხოლოდ დადასტურების შემდეგ ქვეყნდება.</p></div>
       <div className="page-head-tools">
@@ -52,11 +52,11 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
         <Link href="/admin/pricing/history" className="btn-quiet">ფასების ისტორია</Link>
       </div>
     </header>
-    {error && <p role="alert" className="rounded-card bg-warn-soft p-3 text-warn">{error}</p>}
-    {sp.updated && <p role="status" className="text-accent">ფასის საერთო წესი გამოქვეყნდა.</p>}
+    {error && <p role="alert" className="desk-alert">{error}</p>}
+    {sp.updated && <p role="status" className="editor-notice">ფასის საერთო წესი გამოქვეყნდა.</p>}
     <section className="space-y-3 rounded-card border border-line bg-surface p-5">
       <h2 className="font-semibold">მაღაზიის საერთო დანამატი</h2>
-      <p className="text-sm text-ink-2">მოქმედი წესი · {ruleText(row.globalRule)}. ინდივიდუალური წესი იცვლება პროდუქტის ბარათიდან.</p>
+      <p className="text-sm text-ink-2">ახლა მოქმედებს: <b className="text-ink">{ruleText(row.globalRule)}</b>. აირჩიე ახალი წესი და ნახე, როგორ შეიცვლება ფასები — გამოქვეყნებამდე არაფერი იცვლება. ცალკეული პროდუქტის წესი მის ბარათში იცვლება.</p>
       <form action="/admin/pricing" className="flex flex-wrap items-end gap-3">
         <RuleFields key={String(sp.kind) + "/" + String(sp.amount)} rule={proposed} inheritLabel="წყაროს ფასი" />
         <button className={button}>შედეგის წინასწარი ნახვა</button>
@@ -64,8 +64,8 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
     </section>
     {impact && <section className="space-y-3">
       <h2 className="text-lg font-semibold">{preview ? "წინასწარი შედარება · " + ruleText(proposed) : "გამოქვეყნებული ფასები"}</h2>
-      {preview && <div className="space-y-3 rounded-card border border-line bg-surface p-4">
-        <p data-testid="price-impact">ფასი ეცვლება {impact.filter(p => p.changed).length} პროდუქტს.
+      {preview && <div className="next-step">
+        <p data-testid="price-impact" className="font-medium">ფასი ეცვლება {impact.filter(p => p.changed).length} პროდუქტს.
           მათგან საიტზე ჩანს {impact.filter(p => p.changed && p.visible).length}.</p>
         {newRule ? <form action={globalPriceAction}>
           <input type="hidden" name="publicationVersion" value={row.published.generated_at}/>
@@ -74,11 +74,10 @@ async function Pricing({ searchParams }: PageProps<"/admin/pricing">) {
           <button className={primary}>წესის გამოქვეყნება · {ruleText(proposed)}</button>
         </form> : <p className="text-sm text-ink-2">ეს წესი უკვე მოქმედებს.</p>}
       </div>}
-      <nav className="flex flex-wrap gap-2" aria-label="ფასების ფილტრი">
+      <nav className="pill-tabs" aria-label="ფასების ფილტრი">
         {(Object.keys(filters) as (keyof typeof filters)[]).filter(f => preview || f !== "changed").map(f =>
-          <Link key={f} prefetch={false} href={link(f)} aria-current={f === filter ? "page" : undefined}
-            className={button + (f === filter ? " bg-accent-soft font-semibold" : "")}>
-            {filters[f]} · {f === "all" ? impact.length : impact.filter(p => p[f]).length}
+          <Link key={f} prefetch={false} href={link(f)} aria-current={f === filter ? "page" : undefined}>
+            {filters[f]} <span>{f === "all" ? impact.length : impact.filter(p => p[f]).length}</span>
           </Link>)}
       </nav>
       {matches.length ? <div className="overflow-x-auto rounded-card border border-line bg-surface">
