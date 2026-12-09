@@ -1,3 +1,4 @@
+import { pickupId,tariffFixture } from "../fixtures/delivery-tariff";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -25,13 +26,14 @@ test("Flitt and TBC use the normal order, release a declined hold, and commit th
   await db.update(schema.storeCatalogs).set({ published: catalog, pairedStoreKey: "store-test" }).where(eq(schema.storeCatalogs.storeId, "rodo"));
   await db.insert(schema.khidiConnections).values({ storeId: "rodo", active: { id: binding, storeKey: "store-test",
     sealedBearer: seal("fixture-token", "rodo", binding + ":bearer") } });
-  const input = { name: "გადახდის ტესტი", phone: "+995599000000", deliveryMethod: "pickup" as const, termsVersion: "fixture",
+  const input = { name: "გადახდის ტესტი", phone: "+995599000000", pickupId,deliveryMethod: "pickup" as const, termsVersion: "fixture",
     items: [{ productId: product.id, qty: 2 }], displayedPrices: { [product.id]: 13749 } };
   const sessions = new Map<string, number>();
   const holds = new Map<string, string>();
   let committed = 0, released = 0, available = 10, flitt = "processing", failCommit = false;
   t.mock.method(installmentTransport, "status", async (url: string) => ({ amount: 274.98, statusId: sessions.get(url.split("/").at(-2)!) }));
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url === "https://test-api.tbcbank.ge/oauth/token") return Response.json({ access_token: "fixture-token" });
     const body = JSON.parse(String(init.body));
     if (url.startsWith("https://api.khidi.app/")) {

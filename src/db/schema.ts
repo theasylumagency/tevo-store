@@ -49,6 +49,9 @@ export const orders = pgTable("orders", {
   address: text("address"),
   comment: text("comment"),
   subtotal: integer("subtotal").notNull(),
+  pickupPoint: jsonb("pickup_point").$type<import("@/lib/delivery/tariff").PickupPoint>(),
+  shipmentSnapshot: jsonb("shipment_snapshot").$type<import("@/lib/delivery/shipment").ShipmentSnapshot>(),
+  deliveryTariff: jsonb("delivery_tariff").$type<import("@/lib/delivery/tariff").DeliveryTariff>(),
   deliveryFee: integer("delivery_fee"),               // null = confirmed by phone
   total: integer("total").notNull(),
   currency: text("currency").notNull().default("GEL"),
@@ -82,6 +85,7 @@ export const orderItems = pgTable("order_items", {
 }, (t) => [index("order_items_order_idx").on(t.orderId)]);
 
 export const orderEvents = pgTable("order_events", {
+  deliveryAddressChange:jsonb("delivery_address_change").$type<{region:string;city:string;address:string}>(),
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
   type: text("type").notNull(),            // created | status | payment | note
@@ -111,6 +115,7 @@ export const payments = pgTable("payments", {
 
 /** Outbox of customer / staff messages: queued first, then sent and retried independently of the order flow. */
 export const notifications = pgTable("notifications", {
+  shipmentMeta: jsonb("shipment_meta").$type<{ shipment:string; revision:number; account?:string; exception:boolean; status?:string; issue?:string|null }>(),
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
   event: text("event").notNull(),
@@ -175,6 +180,7 @@ export type Payment = typeof payments.$inferSelect;
 
 /** Upstream input, pricing provenance and the already-prepared public read model. */
 export const storeCatalogs = pgTable("store_catalogs", {
+  deliveryOwner: uuid("delivery_owner"),
   pairedStoreKey: text("paired_store_key"),
   storeId: text("store_id").primaryKey(),
   digest: text("digest").notNull(),
@@ -326,6 +332,8 @@ export const decisionCounts = pgTable("decision_counts", {
 }, t => [primaryKey({ columns: [t.storeId, t.review, t.day, t.event] })]);
 
 export const staffAccounts = pgTable("staff_accounts", {
+  deliveryEmail: text("delivery_email"),
+  deliveryMode: text("delivery_mode").$type<"off"|"exceptions"|"all">().notNull().default("exceptions"),
   id: uuid("id").primaryKey().defaultRandom(),
   storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
   email: text("email").notNull(),
@@ -383,6 +391,7 @@ export const khidiConnections = pgTable("khidi_connections", {
 });
 
 export const showcaseCheckouts = pgTable("showcase_checkouts", {
+  deliveryCheckedAt: timestamp("delivery_checked_at", {withTimezone:true}),
   hubKey: uuid("hub_key").notNull().unique().defaultRandom(),
   id: uuid("id").primaryKey(),
   storeId: text("store_id").notNull(),

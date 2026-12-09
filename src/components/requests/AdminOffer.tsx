@@ -3,7 +3,7 @@ import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import type { PurchaseRequest } from "@/db/schema";
 import { OfferDetails } from "./OfferDetails";
 import { OfferAmounts } from "./OfferAmounts";
-import { DELIVERY_LABELS } from "@/lib/requests/model";
+import { currentTariff } from "@/lib/delivery/remote";
 
 const field = "w-full rounded-card border border-line px-3 py-2";
 const panel = "space-y-3 rounded-card border border-line bg-surface p-4";
@@ -15,8 +15,9 @@ const resultText: Record<string, string> = {
   withdrawn: "შეთავაზება გაუქმებულია.",
 };
 const money = (tetri: number | null | undefined) => tetri == null ? "" : (tetri / 100).toFixed(2);
-export function AdminOffer({ request, result }: { request: PurchaseRequest; result?: string }) {
+export async function AdminOffer({ request, result }: { request: PurchaseRequest; result?: string }) {
   const store = getStore();
+  const tariff=await currentTariff();
   const latest = request.offers.at(-1);
   const editable = request.status !== "closed" && !request.convertedOrderId && store.paymentMethods.includes("cash") && store.deliveryMethods.length > 0 && request.offers.length < 30;
   const preferred = latest?.deliveryMethod ?? (request.deliveryMethod === "undecided" ? store.deliveryMethods[0] : request.deliveryMethod);
@@ -38,12 +39,7 @@ export function AdminOffer({ request, result }: { request: PurchaseRequest; resu
       <p className="text-sm text-ink-2">გამოქვეყნებამდე გადაამოწმეთ ზუსტი რაოდენობა და ყველა პირობა. შეცვლა ძველ ვერსიას გააუქმებს. ეს ფასები მხოლოდ ამ მოთხოვნას ეხება და კატალოგს არ ცვლის.</p>
       <OfferAmounts lines={request.lines.map(line => ({ productId: line.productId, name: line.name, qty: line.qty,
         initialPrice: money(latest?.lines.find(p => p.productId === line.productId)?.unitPrice ?? line.unitPrice) }))}
-        initialFee={money(latest?.deliveryFee)} />
-      <label className="block space-y-1"><span>მიღების წესი</span>
-        <select className={field} name="deliveryMethod" defaultValue={preferred}>
-          {store.deliveryMethods.map(m => <option key={m} value={m}>{DELIVERY_LABELS[m]}</option>)}
-        </select>
-      </label>
+        tariff={tariff} methods={store.deliveryMethods} preferred={preferred==="pickup"?"pickup":"delivery"} />
       <label className="block space-y-1"><span>რეგიონი (მიწოდებისთვის აუცილებელია)</span>
         <select className={field} name="region" defaultValue={latest?.region ?? ""}><option value="">აირჩიეთ</option>{GEORGIA_REGIONS.map(r => <option key={r}>{r}</option>)}</select>
       </label>

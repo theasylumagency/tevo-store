@@ -1,4 +1,6 @@
 import "server-only";
+import { currentTariff } from "@/lib/delivery/remote";
+import { deliveryCharge, type DeliveryTariff } from "@/lib/delivery/tariff";
 import { indexCatalog, mainImage, type Catalog } from "@/lib/catalog";
 import { getStore } from "@/config/store";
 import { readPublication } from "@/lib/catalog/published";
@@ -25,6 +27,7 @@ export interface Quote {
   lines: QuoteLine[];
   problems: QuoteProblem[];
   subtotal: number;
+  tariff?: DeliveryTariff | null;
   deliveryFee: number | null;
   total: number;
   catalogVersion: string;
@@ -32,10 +35,11 @@ export interface Quote {
 
 /** The only place prices for an order are decided: always from the catalog, never from the browser. */
 export async function quoteCart(input: CartInputLine[]): Promise<Quote> {
-  return quotePublication(input, await readPublication());
+  const [catalog, tariff] = await Promise.all([readPublication(), currentTariff()]);
+  return quotePublication(input, catalog, tariff);
 }
 
-export function quotePublication(input: CartInputLine[], catalog: Catalog): Quote {
+export function quotePublication(input: CartInputLine[], catalog: Catalog, tariff: DeliveryTariff | null = null): Quote {
   const { byId, brands } = indexCatalog(catalog);
   const store = getStore();
   const merged = new Map<string, number>();
@@ -65,7 +69,7 @@ export function quotePublication(input: CartInputLine[], catalog: Catalog): Quot
     });
   }
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
-  const deliveryFee = store.deliveryFee;
-  return { lines, problems, subtotal, deliveryFee, total: subtotal + (deliveryFee ?? 0),
+  const deliveryFee = deliveryCharge(tariff, subtotal);
+  return { lines, problems, subtotal, tariff, deliveryFee, total: subtotal + (deliveryFee ?? 0),
            catalogVersion: catalog.generated_at };
 }

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, setStaffSession } from "@/lib/auth/admin";
-import { acceptInvite, firstAdmin, inviteStaff, manageStaff, StaffError } from "@/lib/auth/staff";
+import { deliveryPreferences, acceptInvite, firstAdmin, inviteStaff, manageStaff, StaffError } from "@/lib/auth/staff";
 
 type Result = { error?: string; token?: string; done?: boolean };
 const field = (f: FormData, key: string) => String(f.get(key) ?? "");
@@ -18,6 +18,8 @@ export async function teamAction(_: Result, f: FormData): Promise<Result> {
     if (action === "bootstrap") {
       const first = await firstAdmin(actor, field(f, "name"), field(f, "email"), field(f, "password"));
       await setStaffSession(first);
+    } else if (action === "delivery") {
+      await deliveryPreferences(actor,field(f,"id"),field(f,"deliveryEmail"),field(f,"deliveryMode"),f.get("owner")==="on");
     } else if (action === "create") {
       token = await inviteStaff(actor, field(f, "name"), field(f, "email"), field(f, "role"));
     } else {

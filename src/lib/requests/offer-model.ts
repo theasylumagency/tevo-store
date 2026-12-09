@@ -17,6 +17,8 @@ export interface OfferVersion {
   state: OfferState;
   lines: OfferLine[];
   subtotal: number;
+  tariff?:import("../delivery/tariff").DeliveryTariff|null;
+  pickupId?:string;
   deliveryFee: number;
   total: number;
   deliveryMethod: DeliveryMethod;

@@ -1,3 +1,4 @@
+import { DeliveryNotice } from "@/components/DeliveryNotice";
 import { EquipmentSelection } from "@/components/badges/EquipmentSelection";
 import { BadgeRefresh } from "@/components/badges/BadgeRefresh";
 import { badgeView } from "@/lib/badges/public";
@@ -31,7 +32,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <EquipmentSelection storeId={store.id}><CatalogPanelProvider>
       <DecisionLinkSignals />
       <Suspense><ScheduledRefresh/></Suspense>
-      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<Suspense><Header /></Suspense>} footer={<Footer />}>{children}</Shell>
+      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<><Suspense><DeliveryNotice/></Suspense><Suspense><Header /></Suspense></>} footer={<Footer />}>{children}</Shell>
       </CatalogPanelProvider></EquipmentSelection>
       </ChoiceProvider>
     </CartProvider>

@@ -1,3 +1,4 @@
+import { DeliveryNotice } from "@/components/DeliveryNotice";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -42,6 +43,7 @@ async function InfoContent({ params }: PageProps<"/info/[slug]">) {
           <p className="mb-6 rounded-card border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn">{t("legal.draft")}</p>
         )}
         {slug === "contact" && <ContactDetails contact={store.contact} />}
+        {slug === "delivery" && <DeliveryNotice details/>}
         <LegalText blocks={slug === "contact" ? page.blocks.slice(1) : page.blocks} store={store} />
         {slug === "withdrawal-form" && <WithdrawalForm store={store} />}
         {slug === "returns" && <div className="mt-4 flex flex-wrap gap-4 underline">

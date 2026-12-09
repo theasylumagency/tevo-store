@@ -1,5 +1,6 @@
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
+import { currentTariff } from "@/lib/delivery/remote";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -22,6 +23,9 @@ const { orders, orderItems, orderEvents, payments } = schema;
 
 export interface CheckoutInput {
   checkoutId?: string;
+  pickupId?: string;
+  displayedDeliveryFee?: number;
+  displayedTariffRevision?: number;
   bankProvider?: string;
   items: CartInputLine[];
   displayedPrices?: Record<string, number>;
@@ -72,7 +76,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const manual = hasStaffReservations(catalog);
     if (isShowcaseCatalog(catalog) && !manual) throw new CheckoutError("stock_unconfirmed");
     if (manual && online && !bankCard) throw new CheckoutError("method_unavailable");
-    const quote = quotePublication(input.items, catalog);
+    const quote = quotePublication(input.items, catalog, await currentTariff(tx));
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
     const pricesChanged = input.displayedPrices && quote.lines.some(l => input.displayedPrices![l.productId] !== l.unitPrice);
@@ -80,6 +84,14 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const deliveryFee = input.deliveryMethod === "delivery" ? quote.deliveryFee : 0;
     // Unknown delivery is not free; an ordinary order requires complete terms.
     if (deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
+    if(input.deliveryMethod==="pickup" && !quote.tariff) {
+      const [binding]=await tx.select({active:schema.khidiConnections.active}).from(schema.khidiConnections).where(eq(schema.khidiConnections.storeId,store.id));
+      if(binding?.active) throw new CheckoutError("delivery_unconfirmed");
+    }
+    if(input.deliveryMethod === "pickup" && (input.pickupId || quote.tariff) && !quote.tariff?.pickupPoints?.some(p=>p.id===input.pickupId))
+      throw new CheckoutError("cart_changed");
+    if (input.deliveryMethod === "delivery" && (input.displayedTariffRevision !== quote.tariff?.revision ||
+        input.displayedDeliveryFee !== deliveryFee)) throw new CheckoutError("cart_changed");
     if (manual && !newBank) {
       if (!id || !input.displayedPrices || quote.problems.length) throw new CheckoutError("cart_changed", quote.problems);
       await stageAttempt(tx, id, { input, quote, deliveryFee });
@@ -223,7 +235,7 @@ function sameToken(a: string, b: string) {
 
 async function loadOrder(where: ReturnType<typeof eq>) {
   const db = await getDb();
-  const [order] = await db.select().from(orders).where(where);
+  const [order] = await db.select().from(orders).where(and(where,eq(orders.storeId,getStore().id)));
   if (!order) return null;
   const [items, pays, events] = await Promise.all([
     db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(orderItems.id),
@@ -298,7 +310,7 @@ export async function listOrders(opts: { status?: string; q?: string; limit?: nu
 export async function changeStatus(number: string, to: OrderStatus, note: string | null, actor = "admin") {
   const db = await getDb();
   const order = await db.transaction(async (tx) => {
-    const [o] = await tx.select().from(orders).where(eq(orders.number, number)).for("update");
+    const [o] = await tx.select().from(orders).where(and(eq(orders.number,number),eq(orders.storeId,getStore().id))).for("update");
     if (!o) throw new Error("not_found");
     if (externalBank(o.bankProvider)) {
       const [last] = await tx.select().from(payments).where(eq(payments.orderId, o.id)).orderBy(desc(payments.createdAt)).limit(1);
@@ -307,6 +319,14 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
     if (o.status === "pending_payment" && to !== "cancelled" && o.paymentStatus !== "paid") {
       const [bank] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.orderId, o.id), eq(payments.provider, "bog-sandbox"))).limit(1);
       if (bank) throw new Error("bad_transition");
+    }
+    if (o.deliveryTariff || o.shipmentSnapshot) {
+      if (["ready_for_pickup","shipped","completed"].includes(to) || (to==="cancelled" && o.paymentStatus==="paid")) throw new Error("bad_transition");
+      if(to==="cancelled" && o.status==="pending_payment") {
+        const [open]=await tx.select({id:payments.id}).from(payments).where(and(eq(payments.orderId,o.id),
+          inArray(payments.status,["created","opening","pending"]))).limit(1);
+        if(open) throw new Error("bad_transition");
+      }
     }
     if (!canTransition(o.status, to)) throw new Error("bad_transition");
     await checkStaffTransition(tx, o.id, to);
@@ -321,7 +341,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
 
 export async function addNote(number: string, note: string, actor = "admin") {
   const db = await getDb();
-  const [o] = await db.select({ id: orders.id }).from(orders).where(eq(orders.number, number));
+  const [o] = await db.select({ id: orders.id }).from(orders).where(and(eq(orders.number,number),eq(orders.storeId,getStore().id)));
   if (!o || !note.trim()) return;
   await db.insert(orderEvents).values({ orderId: o.id, type: "note", note: note.trim().slice(0, 2000), actor });
 }
@@ -331,7 +351,7 @@ export async function addNote(number: string, note: string, actor = "admin") {
 export async function unsyncedOrders(limit = 50) {
   const db = await getDb();
   const rows = await db.select().from(orders)
-    .where(and(isNull(orders.khidiSyncedAt), isNull(orders.bankStoreKey), inArray(orders.status, ["new", "confirmed", "ready_for_pickup", "shipped", "completed", "cancelled"])))
+    .where(and(eq(orders.storeId,getStore().id),isNull(orders.khidiSyncedAt), isNull(orders.bankStoreKey), inArray(orders.status, ["new", "confirmed", "ready_for_pickup", "shipped", "completed", "cancelled"])))
     .orderBy(orders.createdAt).limit(limit);
   const items = rows.length
     ? await db.select().from(orderItems).where(inArray(orderItems.orderId, rows.map((r) => r.id))) : [];
@@ -345,6 +365,6 @@ export async function unsyncedOrders(limit = 50) {
 export async function markSynced(ids: string[]) {
   if (!ids.length) return 0;
   const db = await getDb();
-  const res = await db.update(orders).set({ khidiSyncedAt: new Date() }).where(inArray(orders.id, ids)).returning({ id: orders.id });
+  const res = await db.update(orders).set({ khidiSyncedAt: new Date() }).where(and(eq(orders.storeId,getStore().id),inArray(orders.id, ids))).returning({ id: orders.id });
   return res.length;
 }

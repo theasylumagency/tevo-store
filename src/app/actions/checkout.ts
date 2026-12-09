@@ -91,7 +91,9 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   }
 
   try {
-    const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices, email: parsed.data.email || null,
+    const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices,
+      pickupId:parsed.data.deliveryMethod==="pickup" ? String(form.get("pickupId")||"") || undefined : undefined,
+      displayedDeliveryFee: Number(form.get("deliveryFee") ?? -1), displayedTariffRevision: Number(form.get("tariffRevision") ?? -1), email: parsed.data.email || null,
                                                 termsVersion });
     if (externalBank(order.bankProvider)) await rememberOrder(order.number!, order.accessToken);
     return { ok: true, redirectUrl };

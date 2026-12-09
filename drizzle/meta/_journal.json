@@ -169,6 +169,27 @@
       "when": 1796659200001,
       "tag": "0023_bank_routing",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796810000000,
+      "tag": "0024_delivery_tariff",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796810000001,
+      "tag": "0025_shipment_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796810000002,
+      "tag": "0026_delivery_address_approval",
+      "breakpoints": true
     }
   ]
 }
