@@ -7,7 +7,7 @@ import { getDb, schema } from "@/db";
 import { unseal } from "@/lib/khidi/credentials";
 import type { DeliveryTariff } from "./tariff";
 
-export async function deliveryResource(query: URLSearchParams, expectedStore?: string, tx?:Tx) {
+export async function deliveryResource(query: URLSearchParams, expectedStore?: string, tx?:Tx, command?:Record<string,unknown>) {
   const db = tx ?? await getDb();
   const storeId = getStore().id;
   const [row] = await db.select({ active: schema.khidiConnections.active }).from(schema.khidiConnections)
@@ -15,8 +15,10 @@ export async function deliveryResource(query: URLSearchParams, expectedStore?: s
   const active = row?.active;
   if (!active || !/^[a-z0-9-]{2,64}$/.test(active.storeKey) || (expectedStore && active.storeKey !== expectedStore)) return null;
   const token = unseal(active.sealedBearer, storeId, active.id + ":bearer");
-  const url = "https://api.khidi.app/api/v1/storefront/" + active.storeKey + "/showcase?" + query;
-  const response = await fetch(url, { headers: { Authorization: "Bearer " + token }, cache: "no-store",
+  const url = "https://api.khidi.app/api/v1/storefront/" + active.storeKey + "/showcase" + (query.size?"?"+query:"");
+  const response = await fetch(url, { method: command ? "POST" : "GET",
+    headers: { Authorization: "Bearer " + token, ...(command ? {"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()} : {}) },
+    body:command ? JSON.stringify(command) : undefined,cache:"no-store",
     redirect: "error", signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error("Delivery service unavailable: " + response.status);
   return response.json() as Promise<unknown>;

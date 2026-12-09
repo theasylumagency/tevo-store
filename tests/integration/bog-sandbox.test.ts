@@ -1,3 +1,5 @@
+import { syncDeliveries } from "../../src/lib/delivery/sync";
+import { pickupId,tariffFixture } from "../fixtures/delivery-tariff";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
@@ -55,6 +57,9 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   let hubKey = "", captureCalls = 0;
   const settled = new Set<string>();
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if(String(url).includes("?shipments=")) return Response.json({summary:"collected",refunds:[],shipments:[{
+      id:hubReceipt,revision:3,status:"collected",issue:null,updated:new Date().toISOString(),items:[{product:product.id,quantity:2}]}]});
+    if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url === "https://api.khidi.app/api/v1/storefront/store-fixture/showcase") {
       const body = JSON.parse(String(init.body));
       const key = new Headers(init.headers).get("Idempotency-Key")!;
@@ -149,7 +154,7 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
     sealedBearer: seal("fixture-bearer", "rodo", paired + ":bearer") } });
   catalog.source = { kind: "khidi_api", mode: "showcase", orders: "staff_reservation" };
   await db.update(schema.storeCatalogs).set({ published: catalog, pairedStoreKey: "store-fixture" }).where(eq(schema.storeCatalogs.storeId, "rodo"));
-  const pairedInput = { ...input, checkoutId: randomUUID() };
+  const pairedInput = { ...input,pickupId, checkoutId: randomUUID() };
   const sale = await createOrder(pairedInput);
   const repeated = await createOrder(pairedInput);
   assert.equal(repeated.order.id, sale.order.id);
@@ -181,9 +186,11 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   assert.equal((await unsyncedOrders()).some(o => o.id === sale.order.id), false, "reservation already exists in Khidi");
   await changeStatus(sale.order.number!, "confirmed", null);
   hubStatus = "PICKED";
-  await changeStatus(sale.order.number!, "ready_for_pickup", null);
+  await assert.rejects(changeStatus(sale.order.number!, "ready_for_pickup", null),/bad_transition/);
   hubStatus = "HANDED_OVER";
-  await changeStatus(sale.order.number!, "completed", null);
+  await assert.rejects(changeStatus(sale.order.number!, "completed", null),/bad_transition/);
+  await syncDeliveries();
+  assert.equal((await getOrderAdmin(sale.order.number!))?.order.status,"completed");
   assert.equal(reserved, 1);
   assert.equal(available, 2);
 });

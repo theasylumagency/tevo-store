@@ -96,7 +96,9 @@ export function useQuote(checkoutQuote?: Quote) {
 }
 
 export function Totals({ quote, delivery }: { quote: Quote; delivery?: "pickup" | "delivery" }) {
-  return <OrderTotals subtotal={quote.subtotal} deliveryFee={quote.deliveryFee} deliveryMethod={delivery} presentation="storefront" />;
+  return <><OrderTotals subtotal={quote.subtotal} deliveryFee={quote.deliveryFee} deliveryMethod={delivery} presentation="storefront" />
+    {delivery!=="pickup" && quote.tariff && quote.deliveryFee!==null && quote.deliveryFee>0 &&
+      <p>უფასო მიწოდებამდე დარჩა {formatTetri(quote.tariff.thresholdMinor-quote.subtotal)}.</p>}</>;
 }
 
 export function QuoteFeedback({ loading, failed, retry }: { loading: boolean; failed: boolean; retry: () => void }) {

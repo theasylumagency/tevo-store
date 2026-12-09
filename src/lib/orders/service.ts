@@ -320,7 +320,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
       const [bank] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.orderId, o.id), eq(payments.provider, "bog-sandbox"))).limit(1);
       if (bank) throw new Error("bad_transition");
     }
-    if (o.deliveryTariff && ["ready_for_pickup","shipped","completed"].includes(to)) throw new Error("bad_transition");
+    if ((o.deliveryTariff || o.shipmentSnapshot) && ["ready_for_pickup","shipped","completed"].includes(to)) throw new Error("bad_transition");
     if (!canTransition(o.status, to)) throw new Error("bad_transition");
     await checkStaffTransition(tx, o.id, to);
     const [u] = await tx.update(orders).set({ status: to, updatedAt: new Date() }).where(eq(orders.id, o.id)).returning();

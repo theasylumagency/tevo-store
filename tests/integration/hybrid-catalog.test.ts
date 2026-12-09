@@ -1,3 +1,4 @@
+import { pickupId,tariffFixture } from "../fixtures/delivery-tariff";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash, randomUUID } from "node:crypto";
@@ -42,6 +43,7 @@ test("paired hybrid publication requires complete media, preserves IDs, accepts 
   const fulfillment=randomUUID();
   const endpoint="https://api.khidi.app/api/v1/storefront/"+storeKey;
   t.mock.method(globalThis,"fetch",async (url:string,init:RequestInit)=>{
+    if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     assert.equal(new Headers(init.headers).get("Authorization"),"Bearer "+bearer);
     assert.equal(init.redirect,"error");
     if(url===endpoint+"/catalog") return Response.json({...base,source:{kind:"khidi_api"},
@@ -96,7 +98,7 @@ test("paired hybrid publication requires complete media, preserves IDs, accepts 
   assert.equal(await importCatalog(undefined,true),false);
   await createOrder({checkoutId:randomUUID(),items:[{productId:legacy[1].id,qty:1},{productId:nativeId,qty:1}],
     displayedPrices:{[legacy[1].id]:10000,[nativeId]:10000},name:"sample",phone:"599000000",
-    paymentMethod:"cash",deliveryMethod:"pickup",termsVersion:"test"});
+    paymentMethod:"cash",pickupId,deliveryMethod:"pickup",termsVersion:"test"});
   assert.deepEqual(reserved,[{productId:legacy[1].id,quantity:1,unitPrice:10000},{productId:nativeId,quantity:1,unitPrice:10000}]);
   withdrawn=true;
   assert.equal(await importCatalog(undefined,true),true);

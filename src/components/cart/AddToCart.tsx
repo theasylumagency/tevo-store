@@ -75,7 +75,7 @@ export function AddToCart({ item, disabled, disabledDescriptionId, maxQuantity =
         }}>
         {t("product.buy")}
       </button>
-      {!blocked && preview?.signature === signature && <p role="status">კალათაში დამატების შემდეგ მიწოდება — {formatTetri(preview.fee)}</p>}
+      {!blocked && preview?.signature === signature && <p role="status">კალათაში დამატების შემდეგ მიწოდება — {formatTetri(preview.fee)}{preview.fee===0?" · უფასო":""}</p>}
       {remaining === 0 && !disabled && <p id={capacityId} className={styles.capacity} role="status">{productCopy.quantityLimit}</p>}
       <div className={styles.addFeedback} role="status" aria-atomic="true">
         {added > 0 && inCart > 0 ? <p><span aria-hidden="true">✓ </span>{productCopy.cartAdded} · {added} ც.<br />

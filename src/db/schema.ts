@@ -114,7 +114,7 @@ export const payments = pgTable("payments", {
 
 /** Outbox of customer / staff messages: queued first, then sent and retried independently of the order flow. */
 export const notifications = pgTable("notifications", {
-  shipmentMeta: jsonb("shipment_meta").$type<{ shipment:string; revision:number; account?:string; exception:boolean }>(),
+  shipmentMeta: jsonb("shipment_meta").$type<{ shipment:string; revision:number; account?:string; exception:boolean; status?:string; issue?:string|null }>(),
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
   event: text("event").notNull(),

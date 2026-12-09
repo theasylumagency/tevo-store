@@ -1,3 +1,6 @@
+import { seal } from "../../src/lib/khidi/credentials";
+import { randomUUID } from "node:crypto";
+import { pickupId,tariffFixture } from "../fixtures/delivery-tariff";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
@@ -13,7 +16,7 @@ import { parseOfferMoney } from "../../src/lib/requests/offer-model";
 import { createOrder } from "../../src/lib/orders/service";
 import { getStore } from "../../src/config/store";
 
-test("versioned complete offers become exactly one order only on explicit acceptance", async () => {
+test("versioned complete offers become exactly one order only on explicit acceptance", async t => {
   const dir = await mkdtemp(path.join(tmpdir(), "purchase-offers-"));
   try {
     const input: Catalog = JSON.parse(await readFile("data/catalog.json", "utf8"));
@@ -30,6 +33,14 @@ test("versioned complete offers become exactly one order only on explicit accept
     Object.assign(process.env, { DATABASE_URL: "pglite:memory", STORE_ID: "standard", CATALOG_SOURCE: "file",
       CATALOG_PATH: file, PAYMENTS_MODE: "off", SMS_PROVIDER: "off", EMAIL_TRANSPORT: "off" });
     const db = await getDb();
+    const binding=randomUUID();
+    process.env.SESSION_SECRET="offer-fixture-local";
+    await db.insert(schema.khidiConnections).values({storeId:"standard",active:{id:binding,storeKey:"store-offers",sealedBearer:seal("offer-fixture-token","standard",binding+":bearer")}});
+    let fee=2500;
+    t.mock.method(globalThis,"fetch",async(url:string)=>{
+      assert.ok(String(url).endsWith("?delivery=tariff"));
+      return Response.json(tariffFixture(fee===2500?1:2,fee));
+    });
     const makeRequest = async () => createPurchaseRequest({ token: newRequestToken(), name: "ტესტი", phone: "599000000",
       deliveryMethod: "delivery", locality: "მცხეთა", question: "სრული ფასი?", items: [{ productId: uncertain.id, qty: 2 }] });
     const offer = { prices: { [uncertain.id]: 12500 }, deliveryMethod: "delivery", region: "მცხეთა-მთიანეთი",
@@ -58,7 +69,10 @@ test("versioned complete offers become exactly one order only on explicit accept
     assert.equal((await decideOffer({ ...accept, decision: "clarify", clarification: "მიტანის დრო?" })).result, "clarification");
     assert.equal((await getAdminRequest(r.id))?.status, "in_review");
     assert.equal(await issueOffer(r.id, 2, offer), "saved");
+    assert.equal(await issueOffer(r.id, 3, { ...offer, deliveryFee: 3500 }), "invalid");
+    fee=3500;
     assert.equal(await issueOffer(r.id, 3, { ...offer, deliveryFee: 3500 }), "saved");
+    fee=2500;
     assert.equal((await getPublicRequest(r.id, r.token))?.offers[1].state, "superseded");
     assert.equal((await decideOffer({ ...accept, version: 2 })).result, "conflict");
 
@@ -114,7 +128,7 @@ test("versioned complete offers become exactly one order only on explicit accept
     assert.equal((await db.select().from(schema.orders)).length, 1);
     // A confirmed product still uses the original, independent direct checkout.
     const direct = await createOrder({ items: [{ productId: confirmed.id, qty: 1 }], name: "ტესტი", phone: "+995599000000",
-      paymentMethod: "cash", deliveryMethod: "pickup", termsVersion: getStore().termsVersion });
+      paymentMethod: "cash", pickupId, deliveryMethod: "pickup", termsVersion: getStore().termsVersion });
     assert.equal(direct.order.total, 10000);
     assert.equal((await db.select().from(schema.orders)).length, 2);
   } finally {

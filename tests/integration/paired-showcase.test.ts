@@ -1,3 +1,4 @@
+import { pickupId,tariffFixture } from "../fixtures/delivery-tariff";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -34,6 +35,7 @@ test("preview, select and refresh the paired historical catalog without creating
   const holds = new Map<string, string>();
   let canonicalProducts: Catalog["products"] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url.includes("/catalog?")) {
       assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);
       assert.equal(init.redirect,"error");
@@ -101,7 +103,7 @@ test("preview, select and refresh the paired historical catalog without creating
   assert.equal(active.products[0].photo_selection_pending, true);
   assert.deepEqual(active.products[0].relations, data.products[0].relations);
   await assert.rejects(createOrder({ items: [{ productId: data.products[0].id, qty: 1 }], name: "test", phone: "599000000",
-    paymentMethod: "cash", deliveryMethod: "pickup", termsVersion: "test" }), /stock_unconfirmed/);
+    paymentMethod: "cash", pickupId,deliveryMethod: "pickup", termsVersion: "test" }), /stock_unconfirmed/);
   assert.equal((await db.select().from(schema.orders)).length, 0);
   assert.equal(await importCatalog(undefined, true), false);
   status = 503;
@@ -123,7 +125,7 @@ test("preview, select and refresh the paired historical catalog without creating
   assert.equal(quote.lines[0].qty, 1);
   assert.equal(quote.problems[0].kind, "qty_clamped");
   const input = { checkoutId: randomUUID(), items: [{productId:product.id, qty:1}], displayedPrices:{[product.id]:10000},
-    name:"sample", phone:"599000000", deliveryMethod:"pickup" as const, paymentMethod:"cash" as const, termsVersion:"v1" };
+    name:"sample", phone:"599000000", pickupId,deliveryMethod:"pickup" as const, paymentMethod:"cash" as const, termsVersion:"v1" };
   await assert.rejects(createOrder(input), /pending/);
   assert.equal((await db.select().from(schema.orders)).length, 0);
   const first = await createOrder(input);

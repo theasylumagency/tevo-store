@@ -6,7 +6,6 @@ import { mainImage } from "@/lib/catalog/product-media";
 import { availableTasks, tasksForType } from "@/lib/decisions/tasks";
 import { contactPresentation } from "@/lib/contact-presentation";
 import { machineTypes } from "@/lib/decisions/mega-panel";
-import { formatPrice } from "@/lib/format";
 import { featuredCategories, homeSelection, resolveHomeTarget } from "./selection";
 import type { HomeDocument, ServiceItem } from "./model";
 import { selectRodoClosingGroups, selectRodoGroups } from "./rodo-groups";

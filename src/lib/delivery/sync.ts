@@ -27,7 +27,7 @@ export async function deliveryRecipients(tx:Tx,storeId:string,exception:boolean)
 async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   const store=getStore();
   const [order]=await tx.select().from(orders).where(and(eq(orders.id,id),eq(orders.storeId,store.id))).for("update");
-  if(!order || order.status==="cancelled") return;
+  if(!order) return;
   const before=order.shipmentSnapshot;
   if(before?.shipments.some(old=>!snapshot.shipments.some(s=>s.id===old.id && s.revision>=old.revision))) return;
   const refunds=snapshot.refunds??[];
@@ -39,7 +39,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     return old ? (s.revision>old.revision && (s.status!==old.status || s.issue!==old.issue)) : true;
   });
   const final=["delivered","collected"].includes(snapshot.summary);
-  const status=final?"completed":snapshot.summary==="ready"?"ready_for_pickup":snapshot.summary==="transit"?"shipped":order.status;
+  const status=order.status==="cancelled" || snapshot.summary==="cancelled" ? "cancelled" : final?"completed":snapshot.summary==="ready"?"ready_for_pickup":snapshot.summary==="transit"?"shipped":order.status;
   await tx.update(orders).set({shipmentSnapshot:snapshot,status,updatedAt:new Date()}).where(eq(orders.id,id));
   for(const refund of changedRefunds){
     if(!order.customerEmail) continue;
@@ -71,7 +71,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
         "შეკვეთის მდგომარეობა: "+stateText[snapshot.summary],link].filter(Boolean).join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"shipment",channel:"email",audience:destination.account?"staff":"customer",
         recipient:destination.email,subject,body,status:"queued",dedupeKey:[id,s.id,s.revision,destination.account??"customer"].join(":"),
-        shipmentMeta:{shipment:s.id,revision:s.revision,account:destination.account,exception}}).onConflictDoNothing();
+        shipmentMeta:{shipment:s.id,revision:s.revision,account:destination.account,exception,status:s.status,issue:s.issue}}).onConflictDoNothing();
     }
   }
 }
@@ -81,7 +81,7 @@ export async function syncDeliveries() {
   const db=await getDb(),storeId=getStore().id;
   const batch=await db.select({id:attempts.id,order:attempts.orderId,request:attempts.fulfillmentId,store:attempts.storeKey}).from(attempts)
     .innerJoin(orders,eq(orders.id,attempts.orderId)).where(and(eq(attempts.storeId,storeId),eq(orders.storeId,storeId),
-      eq(attempts.state,"accepted"),isNotNull(attempts.fulfillmentId),sql`${orders.status} <> 'cancelled'`,
+      eq(attempts.state,"accepted"),isNotNull(attempts.fulfillmentId),
       sql`(${attempts.deliveryCheckedAt} is null or ${attempts.deliveryCheckedAt} < now()-interval '45 seconds')`))
     .orderBy(sql`${attempts.deliveryCheckedAt} asc nulls first`,asc(attempts.id)).limit(30);
   // Bound simultaneous pressure on the Hub and touch failures too so one unavailable order cannot starve the queue.
@@ -89,6 +89,17 @@ export async function syncDeliveries() {
     try {
       const snapshot=deliverySnapshot.parse(await deliveryResource(new URLSearchParams({shipments:row.request!}),row.store));
       await db.transaction(tx=>project(tx,row.order!,snapshot));
+      if (snapshot.shipments.length || snapshot.refunds?.length) {
+        const [receipt]=await db.select({
+          observed:sql<string>`statement_timestamp()`,
+          queued:sql<number>`count(*) filter (where ${notifications.status} in ('queued','sending'))::int`,
+          sent:sql<number>`count(*) filter (where ${notifications.status}='sent')::int`,
+          failed:sql<number>`count(*) filter (where ${notifications.status}='failed')::int`,
+          skipped:sql<number>`count(*) filter (where ${notifications.status}='skipped')::int`
+        }).from(notifications).where(and(eq(notifications.orderId,row.order!),isNotNull(notifications.shipmentMeta)));
+        await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"delivery_receipt",request:row.request,
+          ...receipt,observed:new Date(receipt.observed).toISOString()});
+      }
     } catch { console.warn("Shipment refresh deferred",row.id); }
     finally { await db.update(attempts).set({deliveryCheckedAt:new Date()}).where(eq(attempts.id,row.id)); }
   }));
@@ -101,7 +112,10 @@ export async function deliveryDestination(n:typeof notifications.$inferSelect) {
   const [order]=await db.select().from(orders).where(and(eq(orders.id,n.orderId),eq(orders.storeId,storeId)));
   if(n.event==="refund")return order?.shipmentSnapshot?.refunds?.some(r=>r.id===meta.shipment&&r.revision===meta.revision)?order.customerEmail:null;
   const current=order?.shipmentSnapshot?.shipments.find(s=>s.id===meta.shipment);
-  if(!current || current.revision!==meta.revision || order?.status==="cancelled") return null;
+  if(!order || !current) return null;
+  const superseded = meta.status === undefined ? current.revision !== meta.revision :
+    current.status !== meta.status || current.issue !== meta.issue;
+  if(superseded || (order.status==="cancelled" && !meta.account)) return null;
   if(!meta.account) return order.customerEmail;
   const recipients=await db.transaction(tx=>deliveryRecipients(tx,storeId,meta.exception));
   if(meta.account==="responsible"){

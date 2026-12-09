@@ -7,7 +7,6 @@ import Link from "next/link";
 import { brandName, getIndex, type Product, getRelated, toSlug } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { getStoreProfile } from "@/lib/settings";
-import { formatPrice } from "@/lib/format";
 import { productImages, productHighlights, formatSpec } from "@/lib/catalog/product-presentation";
 import { productCompatibility } from "@/lib/catalog/compatibility";
 import { Breadcrumbs } from "@/components/Header";
