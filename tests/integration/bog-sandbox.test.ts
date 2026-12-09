@@ -63,6 +63,7 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
     if (url === "https://api.khidi.app/api/v1/storefront/store-fixture/showcase") {
       const body = JSON.parse(String(init.body));
       const key = new Headers(init.headers).get("Idempotency-Key")!;
+      if(body.action==="delivery_receipt")return Response.json({received:true});
       if (body.action === "reserve") {
         assert.equal(body.payment, "card");
         assert.equal(body.delivery, "pickup");

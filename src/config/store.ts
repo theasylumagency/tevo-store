@@ -69,7 +69,10 @@ const STORES: Record<string, Base> = {
 
 export function getStore(): StoreConfig {
   const base = STORES[process.env.STORE_ID ?? "standard"] ?? STORES.standard;
-  return { ...base, showReview: process.env.REVIEW_MODE === "1" };
+  const seller = process.env.STORE_ID === "agrotrade"
+    ? { ...STORES.rodo, id:"agrotrade", name:"აგროთრეიდი", shortName:"აგროთრეიდი", orderPrefix:"AT" }
+    : base;
+  return { ...seller, showReview: process.env.REVIEW_MODE === "1" };
 }
 
 export const GEORGIA_REGIONS = [

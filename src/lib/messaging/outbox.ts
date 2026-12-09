@@ -1,6 +1,6 @@
 import "server-only";
 import { deliveryDestination } from "@/lib/delivery/sync";
-import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore } from "@/config/store";
@@ -48,7 +48,8 @@ export async function dispatch(ids?: number[], limit = 50) {
     and(eq(notifications.status, "sending"), lte(notifications.nextAttemptAt, stale)),
   );
   const candidates = await db.select({ id: notifications.id }).from(notifications)
-    .where(ids?.length ? and(due, inArray(notifications.id, ids)) : due).orderBy(asc(notifications.id)).limit(limit);
+    .leftJoin(orders,eq(orders.id,notifications.orderId))
+    .where(and(or(isNull(notifications.orderId),eq(orders.storeId,getStore().id)),due,ids?.length?inArray(notifications.id,ids):undefined)).orderBy(asc(notifications.id)).limit(limit);
   if (!candidates.length) return { sent: 0, failed: 0 };
 
   const claimed = await db.update(notifications).set({ status: "sending", nextAttemptAt: now })

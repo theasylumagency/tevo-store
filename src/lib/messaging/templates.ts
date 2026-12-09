@@ -52,6 +52,10 @@ function itemsTable(items: OrderItem[], o: Order) {
         <td style="padding:6px 0;text-align:right;font-weight:bold">${formatTetri(o.total)}</td></tr></table>`;
 }
 
+export function deliveryMailHtml(store:StoreConfig,title:string,body:string,link:string) {
+  return emailShell(store,title,`<div style="white-space:pre-line">${esc(body)}</div><p><a href="${esc(link)}">შეკვეთის ნახვა</a></p>`);
+}
+
 function emailShell(store: StoreConfig, title: string, inner: string) {
   return `<!doctype html><html lang="ka"><body style="margin:0;background:#f6f5f2;font-family:Arial,sans-serif;color:#1d1f1c">
 <div style="max-width:560px;margin:0 auto;padding:24px"><div style="background:#fff;border:1px solid #e3e1db;border-radius:10px;padding:24px">

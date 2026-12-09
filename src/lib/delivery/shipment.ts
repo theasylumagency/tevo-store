@@ -6,17 +6,25 @@ export const stateText = {
   part_ready:"ნაწილობრივ მზადაა გასატანად",part_transit:"ნაწილობრივ გაგზავნილია"
 } as const;
 export const issueText = {
+  refused:"მიმღებმა ჩაბარებაზე უარი განაცხადა. შემდეგ ნაბიჯს მაღაზია შეგითანხმებთ.",
+  road:"დანიშნულების ადგილამდე მისვლა შეფერხდა. მაღაზია დაგიკავშირდებათ.",
+  other:"მიწოდება შეფერხდა. შემდეგ ნაბიჯს მაღაზია შეგატყობინებთ.",
   address:"მისამართი გადასამოწმებელია. მაღაზია დაგიკავშირდებათ.",
   recipient:"მიმღებთან დაკავშირება ვერ მოხერხდა. გთხოვთ, დაუკავშირდეთ მაღაზიას.",
   transport:"ტრანსპორტის შეფერხებაა. შემდეგ ნაბიჯს მაღაზია შეგატყობინებთ.",
   weather:"ამინდმა მიწოდება შეაფერხა. შემდეგ ნაბიჯს მაღაზია შეგატყობინებთ."
 };
 export const refundText={requested:"დაბრუნება მოთხოვნილია",processing:"დაბრუნება მუშავდება",completed:"თანხის დაბრუნება დადასტურებულია",failed:"თანხის დაბრუნება ვერ შესრულდა"} as const;
+export const changeKindText={items:"ნივთების შეცვლა",address:"მისამართის შეცვლა",pickup:"თვითგატანაზე გადასვლა",cancellation:"შეკვეთის ან ნივთის გაუქმება"} as const;
+export const changeStateText={submitted:"მოთხოვნა მიღებულია",reviewing:"განიხილება",contact:"მაღაზია დაგიკავშირდებათ",replacement:"საჭიროა ახალი შეკვეთა",declined:"მოთხოვნა უარყოფილია"} as const;
 export const deliverySnapshot = z.object({
+  cancellations:z.array(z.object({id:z.uuid(),product:z.string().nullable(),quantity:z.number().int().positive(),amount:z.number().int().nonnegative()})).optional(),
+  changes:z.array(z.object({id:z.uuid(),revision:z.number().int().positive(),kind:z.enum(["items","address","pickup","cancellation"]),
+    state:z.enum(["submitted","reviewing","contact","replacement","declined"])})).optional(),
   refunds:z.array(z.object({id:z.uuid(),amount:z.number().int().positive(),revision:z.number().int().positive(),state:z.enum(["requested","processing","completed","failed"])})).optional(),
   summary:z.enum(Object.keys(stateText) as [keyof typeof stateText,...(keyof typeof stateText)[]]),
   shipments:z.array(z.object({id:z.uuid(),revision:z.number().int().positive(),status:z.enum(["preparing","transit","delivered","ready","collected","returning","returned","cancelled"]),
-    updated:z.string().datetime({offset:true}),issue:z.enum(["address","recipient","transport","weather"]).nullable(),
+    updated:z.string().datetime({offset:true}),issue:z.enum(["address","recipient","transport","weather","refused","road","other"]).nullable(),
     items:z.array(z.object({product:z.string().nullable(),quantity:z.number().int().positive()}))}))
 });
 export type ShipmentSnapshot = z.infer<typeof deliverySnapshot>;

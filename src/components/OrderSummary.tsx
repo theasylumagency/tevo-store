@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Order, OrderItem } from "@/db/schema";
 import { formatTetri } from "@/lib/money";
-import { stateText,issueText,refundText } from "@/lib/delivery/shipment";
+import { changeKindText,changeStateText,stateText,issueText,refundText } from "@/lib/delivery/shipment";
 import { formatPhone } from "@/lib/phone";
 import { t, type MessageKey } from "@/i18n";
 import { OrderTotals } from "./OrderTotals";
@@ -52,6 +52,10 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
           <h3 className="mb-1 font-semibold">{t("order.delivery")}</h3>
           <p>{t(`checkout.delivery.${order.deliveryMethod}` as MessageKey)}</p>
           {order.deliveryMethod === "delivery" && <p className="text-ink-2">{[order.region, order.city, storefront && order.address ? order.address.slice(0,3)+"•••" : order.address].filter(Boolean).join(", ")}</p>}
+          {!!order.shipmentSnapshot?.cancellations?.length && <section><h4>შეკვეთიდან გაუქმებულია</h4>
+            {order.shipmentSnapshot.cancellations.map(c=><p key={c.id}>{items.find(i=>i.productId===c.product)?.name??"ნივთი"} × {c.quantity} · {formatTetri(c.amount)}</p>)}
+            <p>განახლებული ჯამი · {formatTetri(order.total-order.shipmentSnapshot.cancellations.reduce((sum,c)=>sum+c.amount,0))}</p></section>}
+          {order.shipmentSnapshot?.changes?.map(c=><p key={c.id}>{changeKindText[c.kind]} · {changeStateText[c.state]}</p>)}
           {order.shipmentSnapshot?.refunds?.map(r=><p key={r.id}>{refundText[r.state]} · {formatTetri(r.amount)}</p>)}
           {order.pickupPoint && <p>{order.pickupPoint.name} · {order.pickupPoint.address} · {order.pickupPoint.hours}</p>}
           {order.shipmentSnapshot && <section><h4>{stateText[order.shipmentSnapshot.summary]}</h4>{order.shipmentSnapshot.shipments.map((s,index)=>

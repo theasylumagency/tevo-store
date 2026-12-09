@@ -1,3 +1,4 @@
+import { DeliveryChangeForm } from "@/components/cart/DeliveryChangeForm";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -51,7 +52,8 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
   const { order, items, payments, events } = data;
   const sp = await searchParams;
   const notes = await notificationsForOrder(order.id);
-  const next = (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status=>!order.deliveryTariff || !["ready_for_pickup","shipped","completed"].includes(status));
+  const next = (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status=>!(order.deliveryTariff || order.shipmentSnapshot) || (!["ready_for_pickup","shipped","completed"].includes(status)
+    && !(status==="cancelled" && (order.paymentStatus==="paid" || (order.status==="pending_payment" && payments.some(p=>["created","opening","pending"].includes(p.status)))))));
 
   const delivery = order.deliveryMethod === "delivery";
   const forward = next.filter(s => s !== "cancelled");
@@ -98,6 +100,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         </details>}
       </section>
 
+      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} staff/>}
       <OrderSummary order={order} items={items} />
 
       <div className="grid gap-6 lg:grid-cols-2">
