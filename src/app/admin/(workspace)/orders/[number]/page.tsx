@@ -51,7 +51,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
   const { order, items, payments, events } = data;
   const sp = await searchParams;
   const notes = await notificationsForOrder(order.id);
-  const next = TRANSITIONS[order.status as OrderStatus] ?? [];
+  const next = (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status=>!order.deliveryTariff || !["ready_for_pickup","shipped","completed"].includes(status));
 
   const delivery = order.deliveryMethod === "delivery";
   const forward = next.filter(s => s !== "cancelled");

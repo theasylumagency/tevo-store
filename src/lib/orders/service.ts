@@ -1,5 +1,6 @@
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
+import { currentTariff } from "@/lib/delivery/remote";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -22,6 +23,9 @@ const { orders, orderItems, orderEvents, payments } = schema;
 
 export interface CheckoutInput {
   checkoutId?: string;
+  pickupId?: string;
+  displayedDeliveryFee?: number;
+  displayedTariffRevision?: number;
   bankProvider?: string;
   items: CartInputLine[];
   displayedPrices?: Record<string, number>;
@@ -72,7 +76,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const manual = hasStaffReservations(catalog);
     if (isShowcaseCatalog(catalog) && !manual) throw new CheckoutError("stock_unconfirmed");
     if (manual && online && !bankCard) throw new CheckoutError("method_unavailable");
-    const quote = quotePublication(input.items, catalog);
+    const quote = quotePublication(input.items, catalog, await currentTariff(tx));
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
     const pricesChanged = input.displayedPrices && quote.lines.some(l => input.displayedPrices![l.productId] !== l.unitPrice);
@@ -80,6 +84,14 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const deliveryFee = input.deliveryMethod === "delivery" ? quote.deliveryFee : 0;
     // Unknown delivery is not free; an ordinary order requires complete terms.
     if (deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
+    if(input.deliveryMethod==="pickup" && !quote.tariff) {
+      const [binding]=await tx.select({active:schema.khidiConnections.active}).from(schema.khidiConnections).where(eq(schema.khidiConnections.storeId,store.id));
+      if(binding?.active) throw new CheckoutError("delivery_unconfirmed");
+    }
+    if(input.deliveryMethod === "pickup" && (input.pickupId || quote.tariff) && !quote.tariff?.pickupPoints?.some(p=>p.id===input.pickupId))
+      throw new CheckoutError("cart_changed");
+    if (input.deliveryMethod === "delivery" && (input.displayedTariffRevision !== quote.tariff?.revision ||
+        input.displayedDeliveryFee !== deliveryFee)) throw new CheckoutError("cart_changed");
     if (manual && !newBank) {
       if (!id || !input.displayedPrices || quote.problems.length) throw new CheckoutError("cart_changed", quote.problems);
       await stageAttempt(tx, id, { input, quote, deliveryFee });
@@ -308,6 +320,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
       const [bank] = await tx.select({ id: payments.id }).from(payments).where(and(eq(payments.orderId, o.id), eq(payments.provider, "bog-sandbox"))).limit(1);
       if (bank) throw new Error("bad_transition");
     }
+    if (o.deliveryTariff && ["ready_for_pickup","shipped","completed"].includes(to)) throw new Error("bad_transition");
     if (!canTransition(o.status, to)) throw new Error("bad_transition");
     await checkStaffTransition(tx, o.id, to);
     const [u] = await tx.update(orders).set({ status: to, updatedAt: new Date() }).where(eq(orders.id, o.id)).returning();

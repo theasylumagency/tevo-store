@@ -50,8 +50,7 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const contact=contactPresentation(store.contact);
   const services: Record<ServiceItem, { title: string; text: string; href: string } | null> = {
     delivery: store.deliveryMethods.length ? { title: "მიწოდება და მიღება",
-      text: store.deliveryMethods.includes("delivery") ? (store.deliveryFee === null ? "მიწოდების ღირებულება და ვადა შეკვეთისთვის დაზუსტდება." :
-        `მიწოდების ღირებულება ${formatPrice(store.deliveryFee / 100)}.`) : "გაეცანი თვითგატანის პირობებს.", href: "/info/delivery" } : null,
+      text: store.deliveryMethods.includes("delivery") ? "მიწოდების საფასური კალათაში ავტომატურად ითვლება." : "გაეცანი თვითგატანის პირობებს.", href: "/info/delivery" } : null,
     warranty: { title: "საგარანტიო პირობები", text: "შეამოწმე პროდუქტის გარანტიისა და სერვისის პირობები.", href: "/info/warranty" },
     payment: { title: "გადახდის პირობები", text: "ხელმისაწვდომი გადახდის გზები ჩანს შეკვეთის გაფორმებისას.", href: "/info/delivery" },
     contact: contact.phone || contact.email ? { title: "დახმარება არჩევაში",

@@ -1,8 +1,10 @@
 "use client";
 
+import { quoteAction } from "@/app/actions/checkout";
+import { formatTetri } from "@/lib/money";
 import Link from "next/link";
 import { reportDecisionEvent } from "@/lib/analytics/client";
-import { useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { useCart, type CartItem } from "./CartProvider";
 import { productQuantity } from "@/lib/catalog/product-presentation";
 import { productCopy } from "@/i18n/product";
@@ -26,6 +28,21 @@ export function AddToCart({ item, disabled, disabledDescriptionId, maxQuantity =
   const quantity = productQuantity(qty, remaining);
   const blocked = disabled || !ready || remaining === 0;
   const descriptionId = disabled ? disabledDescriptionId : remaining === 0 ? capacityId : undefined;
+
+  const previewItems = items.filter(line => line.productId !== item.productId).map(({productId,qty}) => ({productId,qty}));
+  previewItems.push({ productId:item.productId, qty:inCart + quantity });
+  const signature = JSON.stringify(previewItems);
+  const [preview,setPreview] = useState<{signature:string;fee:number} | null>(null);
+  useEffect(() => {
+    if (blocked) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      quoteAction(JSON.parse(signature)).then(quote => {
+        if (active && !quote.problems.length && quote.deliveryFee !== null) setPreview({signature,fee:quote.deliveryFee});
+      }).catch(() => {});
+    }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [signature,blocked]);
 
   // Next preserves route state; an old success message should not reopen on Back.
   useLayoutEffect(() => () => setAdded(0), []);
@@ -58,6 +75,7 @@ export function AddToCart({ item, disabled, disabledDescriptionId, maxQuantity =
         }}>
         {t("product.buy")}
       </button>
+      {!blocked && preview?.signature === signature && <p role="status">კალათაში დამატების შემდეგ მიწოდება — {formatTetri(preview.fee)}</p>}
       {remaining === 0 && !disabled && <p id={capacityId} className={styles.capacity} role="status">{productCopy.quantityLimit}</p>}
       <div className={styles.addFeedback} role="status" aria-atomic="true">
         {added > 0 && inCart > 0 ? <p><span aria-hidden="true">✓ </span>{productCopy.cartAdded} · {added} ც.<br />

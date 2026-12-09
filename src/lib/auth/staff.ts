@@ -70,6 +70,7 @@ export async function firstAdmin(actor: Identity, name: string, email: string, p
     await lock(tx);
     if (await hasStaff(tx)) throw new StaffError("პირველი ანგარიში უკვე შექმნილია.");
     const [row] = await tx.insert(staff).values({ ...values, storeId: getStore().id, status: "active", passwordHash }).returning();
+    await tx.update(storeCatalogs).set({deliveryOwner:row.id}).where(eq(storeCatalogs.storeId,getStore().id));
     await log(tx, row.id, row.id, "შექმნა პირველი ადმინისტრატორის ანგარიში");
     return identity(row);
   });
@@ -116,6 +117,8 @@ export async function manageStaff(actor: Identity, id: string, version: number, 
     const actorId = await lockedAdmin(tx, actor);
     const [row] = await tx.select().from(staff).where(byId(id));
     if (!row || row.version !== version) throw new StaffError("ჩანაწერი შეიცვალა. განაახლე გვერდი.");
+    const [catalog]=await tx.select({owner:storeCatalogs.deliveryOwner}).from(storeCatalogs).where(eq(storeCatalogs.storeId,getStore().id));
+    if(catalog?.owner===id) throw new StaffError("ჯერ გადაიტანეთ მიწოდების პასუხისმგებლობა სხვა მოქმედ ადმინისტრატორზე.");
     const roleChange = action === "admin" || action === "editor";
     if ((!roleChange && action !== "disable" && action !== "invite") ||
         (roleChange && (row.status !== "active" || action === row.role)) ||
@@ -136,7 +139,23 @@ export async function manageStaff(actor: Identity, id: string, version: number, 
 export async function staffDirectory() {
   const db = await getDb();
   const members = await db.select({ id: staff.id, name: staff.name, email: staff.email, role: staff.role, status: staff.status,
-    expires: staff.expires, version: staff.version }).from(staff).where(inStore()).orderBy(asc(staff.name));
+    deliveryEmail:staff.deliveryEmail, deliveryMode:staff.deliveryMode, expires: staff.expires, version: staff.version }).from(staff).where(inStore()).orderBy(asc(staff.name));
   const events = await db.select().from(staffEvents).where(eq(staffEvents.storeId, getStore().id)).orderBy(desc(staffEvents.id)).limit(40);
-  return { members, events, checkedAt: Date.now() };
+  const [catalog]=await db.select({owner:storeCatalogs.deliveryOwner}).from(storeCatalogs).where(eq(storeCatalogs.storeId,getStore().id));
+  return { members, events, owner:catalog?.owner, checkedAt: Date.now() };
+}
+
+export async function deliveryPreferences(actor:Identity,id:string,email:string,mode:string,transfer:boolean) {
+  const address=email.trim().toLowerCase();
+  const preference=z.enum(["off","exceptions","all"]).safeParse(mode);
+  if (!z.uuid().safeParse(id).success || !preference.success || (address && !z.email().max(254).safeParse(address).success))
+    throw new StaffError("შეამოწმეთ მისამართი და შეტყობინებების რეჟიმი.");
+  await (await getDb()).transaction(async tx=>{
+    const actorId=await lockedAdmin(tx,actor);
+    const [member]=await tx.select().from(staff).where(byId(id)).for("update");
+    if (member?.status!=="active" || (transfer && member.role!=="admin")) throw new StaffError("საჭიროა მოქმედი უფლებამოსილი ანგარიში.");
+    await tx.update(staff).set({deliveryEmail:address||null,deliveryMode:preference.data}).where(byId(id));
+    if (transfer) await tx.update(storeCatalogs).set({deliveryOwner:id}).where(eq(storeCatalogs.storeId,getStore().id));
+    await log(tx,actorId,id,transfer?"გადასცა მიწოდების პასუხისმგებლობა":"შეცვალა მიწოდების შეტყობინებები");
+  });
 }

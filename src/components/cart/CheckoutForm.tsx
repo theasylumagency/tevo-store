@@ -107,7 +107,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
 
   const err = (k: string) => state.fieldErrors?.[k];
   const field = styles.field;
-  const blocked = pending || Boolean(state.ok) || !canCheckout || !payment || !delivery || deliveryPending;
+  const blocked = pending || Boolean(state.ok) || !canCheckout || !payment || !delivery || deliveryPending || (delivery==="pickup" && Boolean(quote?.tariff) && !quote?.tariff?.pickupPoints?.length);
   const fieldsDisabled = pending || Boolean(state.ok);
 
   return (
@@ -127,6 +127,8 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
       className={styles.checkoutGrid} noValidate aria-busy={pending}>
       {payment === "card" && cardBank && <input type="hidden" name="bankProvider" value={cardBank} />}
       {cardBanks.length > 0 && <input type="hidden" name="paymentMethod" value={payment} />}
+      <input type="hidden" name="deliveryFee" value={delivery === "pickup" ? 0 : quote?.deliveryFee ?? -1}/>
+      <input type="hidden" name="tariffRevision" value={quote?.tariff?.revision ?? -1}/>
       <input type="hidden" name="termsVersion" value={termsVersion} />
       <input type="hidden" name="checkoutId" ref={attemptRef} />
       <input type="hidden" name="prices" value={JSON.stringify(Object.fromEntries((quote?.lines ?? []).map(l => [l.productId, l.unitPrice])))} />
@@ -165,6 +167,9 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
               <FieldError id="checkout-delivery-error" msg={err("deliveryMethod")} />
             </div>
             {/* Keep the user's address mounted; disable it while hidden so pickup never submits an address. */}
+            {delivery==="pickup" && quote?.tariff && <label>გატანის ადგილი<select name="pickupId" required>
+              {!quote.tariff.pickupPoints?.length && <option value="">თვითგატანა დროებით მიუწვდომელია</option>}
+              {quote.tariff.pickupPoints?.map(p=><option key={p.id} value={p.id}>{p.name} · {p.address} · {p.hours}</option>)}</select></label>}
             <fieldset className={styles.addressFields} hidden={delivery !== "delivery"} disabled={delivery !== "delivery" || fieldsDisabled}>
               <legend className="sr-only">მიწოდების მისამართი</legend>
               <label className={styles.label}><span className={styles.labelText}>{t("checkout.region")}</span>
@@ -220,7 +225,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
         {quote && !pricePending && <Totals quote={quote} delivery={delivery} />}
         {pricePending && <p className={`${ui.notice} ${styles.warning}`}>პროდუქტის ფასი დასაზუსტებელია. შეკვეთის გასაგრძელებლად გადახედეთ კალათას.</p>}
         {stockPending && <p className={`${ui.notice} ${styles.warning}`}>მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. <Link href="/request" className="underline underline-offset-4">მოთხოვნის გაგზავნა</Link>.</p>}
-        {deliveryPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="delivery-confirmation-required">{cartCopy.deliveryConfirmation} <Link href="/request?delivery=delivery" className="underline underline-offset-4">სრული პირობების დაზუსტება</Link>.</p>}
+        {deliveryPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="delivery-confirmation-required">მიწოდების ტარიფი დროებით მიუწვდომელია. <button type="button" onClick={retry}>ხელახლა შემოწმება</button></p>}
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm underline">
           <Link href="/info/delivery" target="_blank">{t("legal.delivery")}</Link>
           <Link href="/info/returns" target="_blank">დაბრუნების პირობები</Link>

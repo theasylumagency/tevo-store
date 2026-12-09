@@ -56,7 +56,7 @@ export async function issueOfferAction(form: FormData) {
   const prices = Object.fromEntries(Array.from(form.entries()).filter(([k]) => k.startsWith("price:"))
     .map(([k, value]) => [k.slice(6), parseOfferMoney(String(value))]));
   const result = /^\d+$/.test(revision) ? await issueOffer(id, Number(revision), {
-    prices, deliveryMethod: String(form.get("deliveryMethod") ?? ""),
+    prices, pickupId:String(form.get("pickupId")||"")||undefined,deliveryMethod: String(form.get("deliveryMethod") ?? ""),
     region: String(form.get("region") ?? ""), city: String(form.get("city") ?? ""),
     address: String(form.get("address") ?? ""), fulfilment: String(form.get("fulfilment") ?? ""),
     deliveryFee: parseOfferMoney(String(form.get("deliveryFee") ?? ""), true),

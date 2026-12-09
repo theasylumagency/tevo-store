@@ -29,7 +29,7 @@ export function OrderTotals({ subtotal, deliveryFee, deliveryMethod, total, test
         </div>
         <div className={storefront ? styles.totalRow : "flex justify-between gap-4"}>
           <dt className="text-ink-2">{deliveryMethod === "pickup" ? cartCopy.pickup : t("cart.delivery")}</dt>
-          <dd className="text-right">{deliveryPending ? t("cart.delivery.by_phone") : fee === 0 ? t("cart.delivery.free") : formatTetri(fee)}</dd>
+          <dd className="text-right">{deliveryPending ? (total === undefined ? "დროებით მიუწვდომელია" : t("cart.delivery.by_phone")) : formatTetri(fee)}</dd>
         </div>
         <div className={storefront ? `${styles.totalRow} ${styles.grandTotal}` : "flex justify-between gap-4 border-t border-line pt-3 text-base font-semibold"}>
           <dt>{deliveryPending ? cartCopy.withoutDelivery : cartCopy.finalTotal}</dt>
@@ -38,7 +38,7 @@ export function OrderTotals({ subtotal, deliveryFee, deliveryMethod, total, test
           </dd>
         </div>
       </dl>
-      {deliveryPending && <p className={storefront ? styles.deliveryNote : "rounded-card bg-warn-soft px-3 py-2 text-sm leading-relaxed text-warn"} data-testid="delivery-pending">{cartCopy.deliveryPending}</p>}
+      {deliveryPending && <p className={storefront ? styles.deliveryNote : "rounded-card bg-warn-soft px-3 py-2 text-sm leading-relaxed text-warn"} data-testid="delivery-pending">{total === undefined ? "სრული თანხის სანახავად ხელახლა შეამოწმეთ ტარიფი." : cartCopy.deliveryPending}</p>}
     </div>
   );
 }

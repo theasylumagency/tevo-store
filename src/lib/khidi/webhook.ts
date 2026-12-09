@@ -77,6 +77,13 @@ export async function receiveKhidiWebhook(req: Request): Promise<Response> {
     const [binding] = await tx.select({ active: schema.khidiConnections.active }).from(schema.khidiConnections)
       .where(eq(schema.khidiConnections.storeId, storeId)).for("share");
     if (!binding?.active || binding.active.storeKey !== config.storeKey) return 409;
+    if(event.data.type==="SHIPMENT_CHANGED"){
+      const request=z.uuid().safeParse(event.data.data.fulfillmentRequestId);
+      if(!request.success) return 400;
+      const a=schema.showcaseCheckouts;
+      await tx.update(a).set({deliveryCheckedAt:null}).where(and(eq(a.storeId,storeId),eq(a.storeKey,binding.active.storeKey),eq(a.fulfillmentId,request.data)));
+      return 204;
+    }
     if (!catalogEvents.has(event.data.type)) return 204; // order/status reconciliation retains its existing polling path
     const [catalog] = await tx.select({ pairedStoreKey: schema.storeCatalogs.pairedStoreKey })
       .from(schema.storeCatalogs).where(eq(schema.storeCatalogs.storeId, storeId));

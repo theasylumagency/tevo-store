@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Order, OrderItem } from "@/db/schema";
 import { formatTetri } from "@/lib/money";
+import { stateText,issueText,refundText } from "@/lib/delivery/shipment";
 import { formatPhone } from "@/lib/phone";
 import { t, type MessageKey } from "@/i18n";
 import { OrderTotals } from "./OrderTotals";
@@ -45,12 +46,17 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>
           <h3 className="mb-1 font-semibold">{t("order.customer")}</h3>
           <p>{order.customerName}</p>
-          <p className="text-ink-2">{formatPhone(order.customerPhone)}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</p>
+          <p className="text-ink-2">{storefront ? "••• "+order.customerPhone.slice(-4) : formatPhone(order.customerPhone)}{order.customerEmail ? ` · ${order.customerEmail}` : ""}</p>
         </div>
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>
           <h3 className="mb-1 font-semibold">{t("order.delivery")}</h3>
           <p>{t(`checkout.delivery.${order.deliveryMethod}` as MessageKey)}</p>
-          {order.deliveryMethod === "delivery" && <p className="text-ink-2">{[order.region, order.city, order.address].filter(Boolean).join(", ")}</p>}
+          {order.deliveryMethod === "delivery" && <p className="text-ink-2">{[order.region, order.city, storefront && order.address ? order.address.slice(0,3)+"•••" : order.address].filter(Boolean).join(", ")}</p>}
+          {order.shipmentSnapshot?.refunds?.map(r=><p key={r.id}>{refundText[r.state]} · {formatTetri(r.amount)}</p>)}
+          {order.pickupPoint && <p>{order.pickupPoint.name} · {order.pickupPoint.address} · {order.pickupPoint.hours}</p>}
+          {order.shipmentSnapshot && <section><h4>{stateText[order.shipmentSnapshot.summary]}</h4>{order.shipmentSnapshot.shipments.map((s,index)=>
+            <div key={s.id}><strong>გზავნილი {index+1} · {stateText[s.status]}</strong>{s.issue && <p>{issueText[s.issue]}</p>}
+              <ul>{s.items.map((i,k)=><li key={k}>{items.find(l=>l.productId===i.product)?.name??"ნივთი"} × {i.quantity}</li>)}</ul></div>)}</section>}
           {order.comment && <p className="mt-2 italic text-ink-2">„{order.comment}“</p>}
         </div>
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>

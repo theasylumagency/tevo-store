@@ -115,10 +115,6 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           {(store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
             <h2>{productCopy.deliveryTitle}</h2>
             <ul>
-              {store.deliveryMethods.includes("delivery") && <li>{store.deliveryFee === null
-                ? productCopy.deliveryUnknown
-                : store.deliveryFee === 0 ? productCopy.deliveryFree
-                : `${productCopy.deliveryFixed}: ${formatPrice(store.deliveryFee / 100)}.`}</li>}
               {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
                 {store.contact.pickupAddress && <span className={styles.pickupAddress}>{store.contact.pickupAddress}</span>}
               </li>}

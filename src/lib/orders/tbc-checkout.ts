@@ -49,6 +49,7 @@ export async function beginTbcCheckout(order: Order, provider: PaymentProvider, 
     if (order.bankStoreKey) {
       try {
         const result = await command(tx, order, pay, { action: "reserve", orderNumber: order.number,
+          ...(order.deliveryTariff ? {tariff:{revision:order.deliveryTariff.revision,feeMinor:order.deliveryFee,pickupId:order.pickupPoint?.id}} : {}),
           onlinePayment: order.paymentMethod === "card" ? "CARD" : "BANK_INSTALLMENT", delivery: order.deliveryMethod,
           confirmBy: new Date(pay.createdAt.getTime() + 15 * 60000).toISOString(),
           items: lines.map(l => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice })) });

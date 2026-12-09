@@ -28,7 +28,7 @@ export async function captureConditions(tx: Transaction, store: StoreConfig, ver
  * and hold the relevant locks. Never expose this helper as a server action. */
 export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
   input: Omit<CheckoutInput, "items" | "displayedPrices"> & { termsVersion: string },
-  quote: Pick<Quote, "lines" | "subtotal" | "catalogVersion">,
+  quote: Pick<Quote, "lines" | "subtotal" | "catalogVersion" | "tariff">,
   deliveryFee: number, eventNote?: string, frozenConditions?: string | null) {
   const online = input.paymentMethod !== "cash";
   const total = quote.subtotal + deliveryFee;
@@ -47,6 +47,8 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
     comment: input.comment || null,
     subtotal: quote.subtotal,
     deliveryFee,
+    deliveryTariff: quote.tariff ? {revision:quote.tariff.revision,thresholdMinor:quote.tariff.thresholdMinor,feeMinor:quote.tariff.feeMinor} : null,
+    pickupPoint:input.deliveryMethod==="pickup" ? quote.tariff?.pickupPoints?.find(p=>p.id===input.pickupId)??null : null,
     total,
     accessToken: newToken(),
     shortCode: newShortCode(),
@@ -68,7 +70,7 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
       ...quote.lines.map(l => `${l.name} · ${l.qty} × ${formatTetri(l.unitPrice)} = ${formatTetri(l.lineTotal)}`),
       `${t("cart.delivery")}: ${formatTetri(deliveryFee)}`, `${t("cart.total")}: ${formatTetri(total)}`,
       t(`checkout.payment.${input.paymentMethod}`), t(`checkout.delivery.${input.deliveryMethod}`),
-      [input.region, input.city, input.address].filter(Boolean).join(", "), input.comment, conditions,
+      [input.region, input.city, input.address].filter(Boolean).join(", "), withNumber.pickupPoint && [withNumber.pickupPoint.name,withNumber.pickupPoint.address,withNumber.pickupPoint.hours].join(" · "), input.comment, quote.tariff && `უფასო მიწოდების ზღვარი ${formatTetri(quote.tariff.thresholdMinor)} · ზღვარს ქვემოთ ${formatTetri(quote.tariff.feeMinor)}`, conditions,
     ].filter(Boolean).join("\n\n");
     await tx.insert(schema.orderDocuments).values({ orderId: row.id, body });
   }

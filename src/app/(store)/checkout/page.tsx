@@ -22,12 +22,10 @@ async function Form() {
   if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
   const bankSandbox = ["bog-sandbox", "bank-sandbox"].includes(paymentsMode());
-  const deliveryMethods = (manual || bankSandbox) && store.deliveryFee === null && store.deliveryMethods.includes("pickup")
-    ? ["pickup" as const, ...store.deliveryMethods.filter(method => method !== "pickup")] : store.deliveryMethods;
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
     <CheckoutForm termsVersion={store.termsVersion} cardBanks={bankOptions("card", store.id).map(p => p.id)} paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash" || bankSandbox)}
-                  deliveryMethods={deliveryMethods} regions={GEORGIA_REGIONS}
+                  deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
                   testMode={!manual && paymentsMode() === "test"} /></>
   );
 }
