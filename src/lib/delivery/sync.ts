@@ -68,6 +68,15 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     }
   }
   for(const change of changedRequests){
+    if(change.state==="approved" && change.kind==="address") {
+      const events=schema.orderEvents;
+      const [proposal]=await tx.select().from(events).where(and(eq(events.orderId,id),eq(events.type,"delivery_change_"+change.id)));
+      const address=proposal?.deliveryAddressChange;
+      if(!address || order.deliveryMethod!=="delivery")throw new Error("Missing approved address");
+      await tx.update(orders).set(address).where(eq(orders.id,id));
+      await tx.insert(events).values({orderId:id,type:"delivery_address_applied_"+change.id,actor:"system",deliveryAddressChange:address,
+        note:[order.region,order.city,order.address].filter(Boolean).join(", ")+" → "+[address.region,address.city,address.address].join(", ")});
+    }
     const recipients=await deliveryRecipients(tx,store.id,true);
     const targets:{account?:string;email:string}[]=recipients.length?[...recipients]:[{account:"responsible",email:""}];
     if(order.customerEmail) targets.push({email:order.customerEmail});
@@ -147,6 +156,12 @@ export async function syncDeliveries() {
     try {
       const snapshot=deliverySnapshot.parse(await deliveryResource(new URLSearchParams({shipments:row.request!}),row.store));
       await db.transaction(tx=>project(tx,row.order!,snapshot));
+      for(const change of snapshot.changes??[]) {
+        if(change.kind!=="address" || change.state!=="approved")continue;
+        const [applied]=await db.select({id:schema.orderEvents.id}).from(schema.orderEvents).where(and(eq(schema.orderEvents.orderId,row.order!),
+          eq(schema.orderEvents.type,"delivery_address_applied_"+change.id)));
+        if(applied)await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"address_applied",request:row.request,id:change.id,revision:change.revision});
+      }
       if (snapshot.summary==="cancelled" || snapshot.shipments.length || snapshot.refunds?.length || snapshot.changes?.length || snapshot.cancellations?.length) {
         const [receipt]=await db.select({
           observed:sql<string>`statement_timestamp()`,

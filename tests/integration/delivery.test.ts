@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and,eq } from "drizzle-orm";
+import { submitDeliveryChange } from "../../src/app/actions/delivery-change";
 import { getStore } from "../../src/config/store";
 import { getDb,schema } from "../../src/db";
 import { bootstrapCatalog } from "../../src/lib/catalog/bootstrap";
@@ -19,16 +20,19 @@ test("discounted cart totals, frozen charges and branded delivery updates are is
   const db=await getDb();
   const receipts=new Map<string,string>();
   const shipment=randomUUID();
-  let revision=1,productId="";
+  let revision=1,productId="",addressId="",addressState:"approved"|"applied"="approved",completed=false;
+  const acknowledged:string[]=[];
   const firstOrders:{number:string;token:string}[]=[];
   t.mock.method(globalThis,"fetch",async(url:string,init:RequestInit)=>{
     const base="https://api.khidi.app/api/v1/storefront/"+getStore().id+"-fixture/showcase";
     assert.ok(String(url).startsWith(base));
     if(String(url)===base+"?delivery=tariff")return Response.json(tariffFixture(revision,revision===1?1500:2400));
-    if(String(url).includes("?shipments="))return Response.json({summary:"delivered",shipments:[{id:shipment,revision:3,status:"delivered",issue:null,
-      updated:"2026-12-09T11:00:00.000Z",items:[{product:productId,quantity:1}]}],refunds:[],changes:[]});
+    if(String(url).includes("?shipments="))return Response.json({summary:completed?"delivered":"received",shipments:completed?[{id:shipment,revision:3,status:"delivered",issue:null,
+      updated:"2026-12-09T11:00:00.000Z",items:[{product:productId,quantity:1}]}]:[],refunds:[],changes:addressId?[{id:addressId,revision:addressState==="approved"?2:3,kind:"address",state:addressState}]:[]});
     const cmd=JSON.parse(String(init.body));
     if(cmd.action==="delivery_receipt")return Response.json({received:true});
+    if(cmd.action==="request_change"){addressId=cmd.id;return Response.json({id:addressId});}
+    if(cmd.action==="address_applied"){assert.equal(cmd.id,addressId);acknowledged.push(cmd.id);addressState="applied";return Response.json({applied:true});}
     if(cmd.action==="status")return Response.json({status:"REQUESTED"});
     assert.equal(cmd.action,"reserve");
     const key=new Headers(init.headers).get("idempotency-key")!;
@@ -38,7 +42,7 @@ test("discounted cart totals, frozen charges and branded delivery updates are is
   for(const brand of ["rodo","agrotrade"]){
     process.env.STORE_ID=brand;
     process.env.PUBLIC_BASE_URL="https://"+brand+".example";
-    revision=1;
+    revision=1;addressId="";addressState="approved";completed=false;
     await bootstrapCatalog(db);
     const store=getStore(),catalog=await readPublication();
     assert.equal(store.id,brand);
@@ -68,6 +72,16 @@ test("discounted cart totals, frozen charges and branded delivery updates are is
     revision=2;
     await assert.rejects(createOrder({...input,checkoutId:randomUUID()}),/cart_changed/);
     assert.equal((await getOrderForCustomer(order.number!,order.accessToken,false))?.order.deliveryFee,1500);
+    const form=new FormData();
+    for(const [name,value] of Object.entries({id:randomUUID(),number:order.number!,kind:"address",note:"სატესტო შესწორება",region:"თბილისი",city:"თბილისი",address:"მეორე მისამართი"}))form.set(name,value);
+    await submitDeliveryChange("customer",order.accessToken,"",form);
+    assert.ok(addressId);
+    assert.equal((await getOrderForCustomer(order.number!,order.accessToken,false))?.order.address,"სატესტო");
+    await syncDeliveries();
+    assert.ok(acknowledged.includes(addressId));
+    assert.equal((await getOrderForCustomer(order.number!,order.accessToken,false))?.order.address,"მეორე მისამართი");
+    completed=true;
+    await db.update(schema.showcaseCheckouts).set({deliveryCheckedAt:null}).where(eq(schema.showcaseCheckouts.orderId,order.id));
     await syncDeliveries();
     await db.update(schema.showcaseCheckouts).set({deliveryCheckedAt:null}).where(eq(schema.showcaseCheckouts.orderId,order.id));
     await syncDeliveries();

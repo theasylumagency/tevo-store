@@ -16,11 +16,11 @@ export const issueText = {
 };
 export const refundText={requested:"დაბრუნება მოთხოვნილია",processing:"დაბრუნება მუშავდება",completed:"თანხის დაბრუნება დადასტურებულია",failed:"თანხის დაბრუნება ვერ შესრულდა"} as const;
 export const changeKindText={items:"ნივთების შეცვლა",address:"მისამართის შეცვლა",pickup:"თვითგატანაზე გადასვლა",cancellation:"შეკვეთის ან ნივთის გაუქმება"} as const;
-export const changeStateText={submitted:"მოთხოვნა მიღებულია",reviewing:"განიხილება",contact:"მაღაზია დაგიკავშირდებათ",replacement:"საჭიროა ახალი შეკვეთა",declined:"მოთხოვნა უარყოფილია"} as const;
+export const changeStateText={approved:"მისამართის ცვლილება დამტკიცებულია",applied:"მისამართი შეცვლილია",submitted:"მოთხოვნა მიღებულია",reviewing:"განიხილება",contact:"მაღაზია დაგიკავშირდებათ",replacement:"საჭიროა ახალი შეკვეთა",declined:"მოთხოვნა უარყოფილია"} as const;
 export const deliverySnapshot = z.object({
   cancellations:z.array(z.object({id:z.uuid(),product:z.string().nullable(),quantity:z.number().int().positive(),amount:z.number().int().nonnegative()})).optional(),
   changes:z.array(z.object({id:z.uuid(),revision:z.number().int().positive(),kind:z.enum(["items","address","pickup","cancellation"]),
-    state:z.enum(["submitted","reviewing","contact","replacement","declined"])})).optional(),
+    state:z.enum(["submitted","reviewing","contact","replacement","declined","approved","applied"])})).optional(),
   refunds:z.array(z.object({id:z.uuid(),amount:z.number().int().positive(),revision:z.number().int().positive(),state:z.enum(["requested","processing","completed","failed"])})).optional(),
   summary:z.enum(Object.keys(stateText) as [keyof typeof stateText,...(keyof typeof stateText)[]]),
   shipments:z.array(z.object({id:z.uuid(),revision:z.number().int().positive(),status:z.enum(["preparing","transit","delivered","ready","collected","returning","returned","cancelled"]),

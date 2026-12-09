@@ -85,6 +85,7 @@ export const orderItems = pgTable("order_items", {
 }, (t) => [index("order_items_order_idx").on(t.orderId)]);
 
 export const orderEvents = pgTable("order_events", {
+  deliveryAddressChange:jsonb("delivery_address_change").$type<{region:string;city:string;address:string}>(),
   id: serial("id").primaryKey(),
   orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
   type: text("type").notNull(),            // created | status | payment | note
