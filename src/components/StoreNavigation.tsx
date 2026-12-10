@@ -14,6 +14,7 @@ import type { PanelView } from "@/lib/decisions/mega-panel";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import mega from "./decisions/mega-panel.module.css";
+import { AgrotradeNavigation } from "@/presentations/agrotrade/Navigation";
 import { StandardNavigation } from "@/presentations/standard/Navigation";
 import { LabNavigation } from "@/presentations/asylum-lab/Navigation";
 import labTheme from "@/presentations/asylum-lab/theme.module.css";
@@ -48,7 +49,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   searchIndex: CatalogSearchIndex;
 }) {
   const industrial = isIndustrialPresentation(presentation);
-  const Navigation = presentation === "rodo" ? RodoNavigation : presentation === "asylum-lab" ? LabNavigation : StandardNavigation;
+  const Navigation = presentation === "agrotrade" ? AgrotradeNavigation : presentation === "rodo" ? RodoNavigation : presentation === "asylum-lab" ? LabNavigation : StandardNavigation;
   const theme = presentation === "rodo" ? rodoTheme : labTheme;
   const panel = useCatalogPanel();
   const closePanel = panel?.closePanel;

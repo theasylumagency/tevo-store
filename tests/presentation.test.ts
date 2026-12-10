@@ -21,3 +21,8 @@ test("Rodo is an independent explicit presentation; standard remains the default
   assert.equal(isIndustrialPresentation("asylum-lab"), true);
   assert.equal(isIndustrialPresentation("standard"), false);
 });
+
+test("AgroTrade has a separate editorial presentation", () => {
+  assert.equal(resolveStorefrontPresentation("agrotrade"), "agrotrade");
+  assert.equal(isIndustrialPresentation("agrotrade"), false);
+});
