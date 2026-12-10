@@ -77,9 +77,24 @@ if ! docker image inspect "$APP_IMAGE" >/dev/null 2>&1 && ! docker pull "$APP_IM
     --build-arg REVIEW_MODE --build-arg "BUILD_SHA=$release" -t "$APP_IMAGE" "$source_dir"
 fi
 compose=(docker compose -p "$project" --project-directory "$root" --env-file "$envfile" -f "$source_dir/docker-compose.yml")
-"${compose[@]}" up -d --no-build --wait --wait-timeout 180 db app notifier
+previous=$("${compose[@]}" ps -q app)
+previous_image=""
+if [[ -n "$previous" ]]; then
+  previous_image=$(docker inspect -f '{{.Config.Image}}' "$previous")
+  if [[ "$previous_image" != "$APP_IMAGE" ]]; then
+    install -m 700 -d "$root/backups"
+    backup=$(mktemp "$root/backups/.snapshot.XXXXXX")
+    "${compose[@]}" exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner | gzip >"$backup"
+    mv "$backup" "$root/backups/pre-${release:0:12}-$(date +%Y%m%d-%H%M%S).sql.gz"
+  fi
+fi
+restore_previous_app() {
+  if [[ -n "$previous_image" && "$previous_image" != "$APP_IMAGE" ]]; then
+    echo "Preview verification failed; restarting the previous preview image." >&2
+    APP_IMAGE="$previous_image" "${compose[@]}" up -d --no-build --wait --wait-timeout 180 app
+  fi
+}
 origin="http://127.0.0.1:$APP_PORT"
-curl -fsS -X POST -H "Authorization: Bearer $CRON_TOKEN" "$origin/api/revalidate" >/dev/null
 check_health() {
   curl -fsS --max-time 20 "$1/api/health" | python3 -c '
 import json,sys
@@ -88,7 +103,12 @@ assert r["ok"] and r["version"] == sys.argv[1] and r["presentation"] == "agrotra
 print(json.dumps(r))
 ' "$release"
 }
-check_health "$origin"
+if ! "${compose[@]}" up -d --no-build --wait --wait-timeout 180 db app notifier ||
+   ! curl -fsS -X POST -H "Authorization: Bearer $CRON_TOKEN" "$origin/api/revalidate" >/dev/null ||
+   ! check_health "$origin"; then
+  restore_previous_app
+  exit 1
+fi
 
 # Use the existing host nginx. The staging hostname has a dedicated public certificate.
 conf="/etc/nginx/sites-available/$domain"
