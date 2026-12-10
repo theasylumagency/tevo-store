@@ -150,7 +150,7 @@ try {
   await page.fill("input[name=name]", "მეორე მყიდველი");
   await page.fill("input[name=phone]", "+995 577 00 11 22");
   await page.check("input[name=deliveryMethod][value=pickup]");
-  await page.check("input[name=paymentMethod][value=cash]");
+  await page.check("input[name=paymentChoice][value=cash]");
   await page.check("[data-testid=terms]");
   await click("[data-testid=place-order]");
   await page.waitForSelector("[data-testid=order-thanks]");

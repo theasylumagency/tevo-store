@@ -35,6 +35,7 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
   const [row] = await tx.insert(orders).values({
     storeId: store.id,
     status: online ? "pending_payment" : "new",
+    bankProvider:input.bankProvider, installmentTerms:input.loan,
     paymentMethod: input.paymentMethod,
     paymentStatus: online ? "pending" : "unpaid",
     customerName: input.name,

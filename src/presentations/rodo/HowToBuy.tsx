@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getStore, type DeliveryMethod } from "@/config/store";
-import { availablePaymentMethods } from "@/lib/payments/providers";
+import { type DeliveryMethod } from "@/config/store";
+import { checkoutRouting } from "@/lib/payments/routing";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { t } from "@/i18n";
 import css from "./howtobuy.module.css";
@@ -10,8 +10,7 @@ import css from "./howtobuy.module.css";
 /** Same runtime capability check as checkout and the footer: a method appears only when a customer can use it. */
 async function PaymentFacts() {
   await connection();
-  const store = getStore();
-  const methods = availablePaymentMethods(store.id, store.paymentMethods);
+  const {methods} = await checkoutRouting();
   if (!methods.length) return <PaymentPending/>;
   return <ul className={css.facts} data-how-to-buy-payments={methods.join(" ")}>
     {methods.map(method => <li key={method}>

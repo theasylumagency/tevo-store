@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { z } from "zod";
 import { redirect } from "next/navigation";
@@ -9,8 +9,10 @@ import { quoteCart, type Quote } from "@/lib/orders/quote";
 import { applyPaymentResult, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
 import { checkoutReceipt, ReservationFailure } from "@/lib/orders/showcase";
-import { cancelCustomerInstallment } from "@/lib/orders/tbc-checkout";
+import { cancelCustomerInstallment, reconcileTbcPayment } from "@/lib/orders/tbc-checkout";
 import { cookies } from "next/headers";
+import { acceptBogApple } from "@/lib/payments/bog-live";
+import type { BankInteraction } from "@/lib/orders/tbc-checkout";
 import { externalBank, paymentsMode } from "@/lib/payments/providers";
 import type { MessageKey } from "@/i18n";
 import { normalizePhone } from "@/lib/phone";
@@ -36,7 +38,11 @@ const formSchema = z.object({
   city: z.string().trim().max(120).optional(),
   address: z.string().trim().max(300).optional(),
   comment: z.string().trim().max(1000).optional(),
-  bankProvider: z.enum(["bog-sandbox", "flitt-sandbox", "tbc-installment-sandbox"]).optional(),
+  bankProvider: z.enum(["bog","tbc","mock","bog-sandbox","flitt-sandbox","tbc-installment","installment-simulation","tbc-installment-sandbox"]).optional(),
+  walletKind: z.enum(["applePay","googlePay"]).optional(),
+  walletBank: z.enum(["bog","tbc"]).optional(),
+  sheetTotal: z.number().int().positive().optional(),
+  loan: z.object({month:z.number().int().min(1).max(600), type:z.string().trim().min(1).max(100)}).optional(),
   paymentMethod: z.enum(["card", "installment", "cash"]),
   terms: z.literal("on"),
 });
@@ -54,6 +60,7 @@ function deliveryErrors(v: Record<string, string>) {
 export interface CheckoutState {
   ok?: boolean;
   resetAttempt?: boolean;
+  wallet?: {number:string; access:string; attempt:string; local:string; session?:Record<string,unknown>; checkoutToken?:string};
   redirectUrl?: string;
   formError?: MessageKey;
   fieldErrors?: Partial<Record<string, MessageKey>>;
@@ -77,7 +84,14 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   try {
     displayedPrices = z.record(z.string(), z.number().int().nonnegative()).parse(JSON.parse(String(form.get("prices"))));
   } catch { /* Re-quote a form opened before displayed prices were introduced. */ }
-  const parsed = formSchema.safeParse({ ...values, bankProvider: form.get("bankProvider") || undefined });
+  const walletKind = form.get("walletKind");
+  const parsed = formSchema.safeParse({ ...values, bankProvider: form.get("bankProvider") || undefined,
+    walletKind:walletKind || undefined, walletBank:form.get("walletBank") || undefined,
+    sheetTotal: form.has("sheetTotal") ? Number(form.get("sheetTotal")) : undefined,
+    loan:form.has("loanMonth") ? {month:Number(form.get("loanMonth")), type:form.get("loanType")} : undefined });
+  const googleToken = form.get("googleToken");
+  if (walletKind === "googlePay" && form.get("walletBank") === "bog" &&
+      (typeof googleToken !== "string" || !googleToken.length || googleToken.length > 65536)) return {formError:"checkout.error.method_unavailable",values};
   const missing = deliveryErrors(values);
   if (!parsed.success || missing.length) {
     const fieldErrors: CheckoutState["fieldErrors"] = {};
@@ -91,12 +105,17 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
   }
 
   try {
+    let prepared:Pick<NonNullable<CheckoutState["wallet"]>,"attempt"|"session"|"checkoutToken"> | undefined;
+    const interaction:BankInteraction | undefined = parsed.data.walletKind ? {
+      wallet:{kind:parsed.data.walletKind,googleToken:typeof googleToken === "string" ? googleToken : undefined},
+      ready:(attempt,result) => { prepared = {attempt,session:result.walletSession,checkoutToken:result.checkoutToken}; }
+    } : undefined;
     const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices,
       pickupId:parsed.data.deliveryMethod==="pickup" ? String(form.get("pickupId")||"") || undefined : undefined,
       displayedDeliveryFee: Number(form.get("deliveryFee") ?? -1), displayedTariffRevision: Number(form.get("tariffRevision") ?? -1), email: parsed.data.email || null,
-                                                termsVersion });
+                                                termsVersion }, {interaction});
     if (externalBank(order.bankProvider)) await rememberOrder(order.number!, order.accessToken);
-    return { ok: true, redirectUrl };
+    return { ok:true, redirectUrl, wallet:prepared ? {...prepared,local:orderUrl(order),number:order.number!,access:order.accessToken} : undefined };
   } catch (e) {
     if (e instanceof ReservationFailure) {
       const pending = e.reason === "pending";
@@ -120,7 +139,7 @@ async function rememberOrder(number: string, token: string) {
 export async function resumeCheckoutAction(id: string) {
   if (!z.uuidv4().safeParse(id).success) return {state:"missing", url:null};
   const reservation = await checkoutReceipt(id);
-  if (reservation.state !== "missing" || !["bog-sandbox", "bank-sandbox"].includes(paymentsMode())) return reservation;
+  if (reservation.state !== "missing" || !["bog-sandbox", "bank-sandbox","live"].includes(paymentsMode())) return reservation;
   const db = await getDb();
   const [row] = await db.select({ number: schema.orders.number, accessToken: schema.orders.accessToken })
     .from(schema.cardCheckoutReceipts).innerJoin(schema.orders, eq(schema.orders.id, schema.cardCheckoutReceipts.orderId))
@@ -178,4 +197,45 @@ export async function mockPayAction(form: FormData) {
   if (!found || found.payment.provider !== "mock") redirect("/");
   await applyPaymentResult(paymentId, outcome as "succeeded" | "failed" | "cancelled", { simulated: true });
   redirect(orderUrl(found.order));
+}
+
+export async function completeApplePayment(number:string, access:string, attempt:string, encryptedPayment:string) {
+  if (typeof encryptedPayment !== "string" || !encryptedPayment.length || encryptedPayment.length > 65536) return false;
+  const data = await getOrderForCustomer(number,access,false);
+  const pay = data?.payments[0];
+  if (!pay || !data || pay.id !== attempt || pay.provider !== "bog" || data.order.bankProvider !== "bog" ||
+      (pay.raw as {wallet?:string} | null)?.wallet !== "applePay" || !pay.providerRef ||
+      pay.amount !== data.order.total || pay.currency !== "GEL") return false;
+  if (pay.status === "succeeded") return true;
+  if (pay.status !== "pending" || data.order.status !== "pending_payment" ||
+      (pay.holdUntil && pay.holdUntil.getTime() <= Date.now())) return false;
+  const db = await getDb();
+  const tagged = await db.update(schema.payments).set({raw:{wallet:"applePay", submitted:true}}).where(and(
+    eq(schema.payments.id,pay.id), eq(schema.payments.status,"pending"),
+    sql`coalesce(${schema.payments.raw}->>'abandoned','false') = 'false'`)).returning({id:schema.payments.id});
+  if (!tagged.length) return false;
+  // The accept endpoint has its own stable v4 key, distinct from order creation.
+  const key = (parseInt(pay.id[0],16) ^ 8).toString(16) + pay.id.slice(1);
+  const accepted = await acceptBogApple(data.order.storeId,pay.providerRef,encryptedPayment,key);
+  const refreshed = await getOrderForCustomer(number,access);
+  return accepted && refreshed?.order.paymentStatus === "paid";
+}
+
+export async function abandonApplePayment(number:string, access:string, attempt:string) {
+  const data = await getOrderForCustomer(number,access,false);
+  const pay = data?.payments[0];
+  if (!pay || !data || pay.id !== attempt || pay.provider !== "bog" || data.order.bankProvider !== "bog" ||
+      data.order.status !== "pending_payment" || pay.status !== "pending") return;
+  const db = await getDb();
+  // A sheet closed before authorisation cannot be captured. An in-flight accept owns this attempt.
+  const [cancelled] = await db.update(schema.payments).set({raw:{wallet:"applePay",abandoned:true}})
+    .where(and(eq(schema.payments.id,pay.id),eq(schema.payments.status,"pending"),
+      sql`${schema.payments.raw}->>'wallet' = 'applePay' and coalesce(${schema.payments.raw}->>'submitted','false') = 'false'`)).returning();
+  if (cancelled) await reconcileTbcPayment(data.order,cancelled);
+}
+
+export async function cancelApplePaymentAction(form:FormData) {
+  const number = String(form.get("number") ?? ""), token = String(form.get("t") ?? "");
+  await abandonApplePayment(number,token,String(form.get("attempt") ?? ""));
+  redirect("/order/" + encodeURIComponent(number) + "?t=" + encodeURIComponent(token));
 }

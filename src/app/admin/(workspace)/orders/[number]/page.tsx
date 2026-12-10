@@ -140,7 +140,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
             {payments.map((p) => (
               <li key={p.id} className="py-2">
                 <div className="flex justify-between gap-2">
-                  <span>{t(`checkout.payment.${p.method}` as MessageKey)}</span>
+                  <span>{walletLabel(p.raw) ?? t(`checkout.payment.${p.method}` as MessageKey)}</span>
                   <span className="whitespace-nowrap">{formatTetri(p.amount)} · {attemptLabels[p.status] ?? p.status}</span>
                 </div>
                 <details className="tech-details"><summary>ტექნიკური დეტალები</summary>
@@ -170,4 +170,10 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
 
 export default function AdminOrderPage(props: PageProps<"/admin/orders/[number]">) {
   return <Suspense fallback={<AdminLoading/>}><Detail {...props} /></Suspense>;
+}
+
+
+function walletLabel(raw: unknown) {
+  const wallet = (raw as {wallet?:string} | null)?.wallet;
+  return wallet === "applePay" ? "Apple Pay" : wallet === "googlePay" ? "Google Pay" : null;
 }
