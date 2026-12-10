@@ -35,6 +35,7 @@ test("preview, select and refresh the paired historical catalog without creating
   const holds = new Map<string, string>();
   let canonicalProducts: Catalog["products"] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if(String(url).endsWith("?payments=routing")) return Response.json({revision:0,card:"auto",applePay:"bog",googlePay:"bog",bogInstallment:true,tbcInstallment:true});
     if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url.includes("/catalog?")) {
       assert.equal(new Headers(init.headers).get("Authorization"), "Bearer " + bearer);

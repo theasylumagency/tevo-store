@@ -36,6 +36,7 @@ export const orders = pgTable("orders", {
   number: text("number").unique(),
   storeId: text("store_id").notNull(),
   status: text("status").notNull(),                 // see lib/orders/status.ts
+  installmentTerms: jsonb("installment_terms").$type<import("@/lib/payments/types").LoanTerms>(),
   bankProvider: text("bank_provider"),
   bankStoreKey: text("bank_store_key"),
   paymentMethod: text("payment_method").notNull(),  // card | installment | cash

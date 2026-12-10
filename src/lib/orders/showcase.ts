@@ -15,7 +15,7 @@ import type { OrderStatus } from "./status";
 const { showcaseCheckouts: attempts, orders, orderEvents, payments, khidiConnections } = schema;
 type Attempt = typeof attempts.$inferSelect;
 type Input = CheckoutInput & { termsVersion: string };
-export type FrozenCheckout = { input: Input; quote: Quote; deliveryFee: number; conditions?: string | null };
+export type FrozenCheckout = { input: Input; quote: Quote; deliveryFee: number; resolvedProvider?:string; conditions?: string | null };
 export class ReservationFailure extends Error {
   constructor(readonly reason: "declined" | "pending" | "changed" | "staff") { super(reason); }
 }
@@ -28,7 +28,7 @@ async function connection(tx: Tx, storeId: string) {
 }
 
 export function checkoutFingerprint(input: Input) {
-  return createHash("sha256").update(JSON.stringify([...(input.bankProvider ? [input.bankProvider] : []), input.name, input.phone, input.email ?? "",
+  return createHash("sha256").update(JSON.stringify([...(input.bankProvider ? [input.bankProvider] : []), ...(input.walletKind ? [input.walletKind,input.walletBank,input.sheetTotal] : []), ...(input.loan ? [input.loan.month,input.loan.type,input.sheetTotal] : []), input.name, input.phone, input.email ?? "",
     ...(input.pickupId ? [input.pickupId] : []), ...(input.deliveryMethod==="delivery" && input.displayedTariffRevision!==undefined ? [input.displayedTariffRevision,input.displayedDeliveryFee] : []),
     input.deliveryMethod, input.region ?? "", input.city ?? "", input.address ?? "", input.comment ?? "",
     input.paymentMethod, input.termsVersion, input.items.map(i => [i.productId, i.qty]).sort(),
@@ -105,7 +105,7 @@ export async function finishAttempt(id: string) {
       await tx.update(attempts).set({ state: "declined", payload: null, checkedAt: new Date() }).where(eq(attempts.id, id));
       return null;
     }
-    const order = await insertValidatedOrder(tx, getStore(), frozen.input, frozen.quote, frozen.deliveryFee,
+    const order = await insertValidatedOrder(tx, getStore(), {...frozen.input,bankProvider:frozen.resolvedProvider ?? frozen.input.bankProvider}, frozen.quote, frozen.deliveryFee,
       "ონლაინ მარაგი დაჯავშნილია. ხიდის შეკვეთა " + a.hubKey, frozen.conditions ?? null);
     await tx.update(orders).set({ khidiSyncedAt: new Date() }).where(eq(orders.id, order.id));
     await tx.update(attempts).set({ state: "accepted", orderId: order.id, fulfillmentId, confirmBy, payload: null,

@@ -162,7 +162,7 @@ export const ka = {
   "checkout.address": "მისამართი",
   "checkout.comment": "კომენტარი (არასავალდებულო)",
   "checkout.payment": "გადახდა",
-  "checkout.payment.card": "ბარათით ონლაინ",
+  "checkout.payment.card": "ბარათით გადახდა",
   "checkout.payment.card.hint": "Visa / Mastercard, ბანკის დაცულ გვერდზე",
   "checkout.payment.installment": "განვადებით",
   "checkout.payment.installment.hint": "ბანკის ონლაინ განვადება — განაცხადს ბანკის გვერდზე შეავსებთ",

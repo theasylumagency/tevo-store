@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
-import { availablePaymentMethods, bankOptions, paymentsMode } from "@/lib/payments/providers";
+import { paymentsMode } from "@/lib/payments/providers";
+import { checkoutRouting, bankName } from "@/lib/payments/routing";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { readPublication } from "@/lib/catalog/published";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
@@ -21,10 +22,17 @@ async function Form() {
   const manual = hasStaffReservations(catalog);
   if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
-  const bankSandbox = ["bog-sandbox", "bank-sandbox"].includes(paymentsMode());
+  const routes = await checkoutRouting();
+  const onlineAllowed = !manual || ["bog-sandbox","bank-sandbox","live"].includes(paymentsMode());
+  const methods = routes.methods.filter(m => m === "cash" || onlineAllowed);
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
-    <CheckoutForm termsVersion={store.termsVersion} cardBanks={bankOptions("card", store.id).map(p => p.id)} paymentMethods={availablePaymentMethods(store.id, store.paymentMethods).filter(method => !manual || method === "cash" || bankSandbox)}
+    <CheckoutForm termsVersion={store.termsVersion} paymentMethods={methods}
+                  installments={routes.installments.map(p => ({id:p.id, bank:bankName(p.id)}))}
+                  loanClientId={routes.installments.some(p => p.id === "bog") ? process.env["BOG_CLIENT_ID_" + store.id.toUpperCase()] : undefined}
+                  wallets={{applePay:onlineAllowed && store.paymentMethods.includes("card") ? routes.applePay?.config : undefined,
+                    googlePay:onlineAllowed && store.paymentMethods.includes("card") ? routes.googlePay?.config : undefined}}
+                  storeName={store.name}
                   deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
                   testMode={!manual && paymentsMode() === "test"} /></>
   );

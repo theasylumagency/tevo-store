@@ -33,6 +33,7 @@ test("Flitt and TBC use the normal order, release a declined hold, and commit th
   let committed = 0, released = 0, available = 10, flitt = "processing", failCommit = false;
   t.mock.method(installmentTransport, "status", async (url: string) => ({ amount: 274.98, statusId: sessions.get(url.split("/").at(-2)!) }));
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if(String(url).endsWith("?payments=routing")) return Response.json({revision:0,card:"auto",applePay:"bog",googlePay:"bog",bogInstallment:true,tbcInstallment:true});
     if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url === "https://test-api.tbcbank.ge/oauth/token") return Response.json({ access_token: "fixture-token" });
     const body = JSON.parse(String(init.body));

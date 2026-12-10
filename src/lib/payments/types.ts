@@ -1,5 +1,9 @@
 export type OnlineMethod = "card" | "installment";
 
+export type WalletKind = "applePay" | "googlePay";
+export type LoanTerms = { month:number; type:string };
+export type WalletInput = {kind:WalletKind; googleToken?:string};
+
 export interface CreatePaymentInput {
   paymentId: string;        // our payments.id — used as the bank's external order id
   orderNumber: string;
@@ -9,6 +13,8 @@ export interface CreatePaymentInput {
   storeId: string;
   deliveryFee?: number;
   ttl?: number;
+  wallet?:WalletInput;
+  loan?:LoanTerms;
   returnUrl: string;        // where the bank sends the customer back
   callbackUrl: string;      // server-to-server notification
   items: { name: string; qty: number; unitPrice: number; productId: string }[];
@@ -18,12 +24,14 @@ export interface CreatePaymentResult {
   redirectUrl: string;
   providerRef: string | null;
   raw?: unknown;
+  walletSession?: Record<string, unknown>;
+  checkoutToken?: string;
 }
 
 export type PaymentOutcome = "succeeded" | "failed" | "cancelled" | "pending";
 
 export interface PaymentProvider {
-  id: "mock" | "bog" | "bog-sandbox" | "tbc" | "flitt-sandbox" | "tbc-installment-sandbox" | "installment-simulation";
+  id: "mock" | "bog" | "bog-sandbox" | "tbc" | "flitt-sandbox" | "tbc-installment-sandbox" | "tbc-installment" | "installment-simulation";
   supports(method: OnlineMethod): boolean;
   create(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   /**

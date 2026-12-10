@@ -9,7 +9,7 @@ import { cookies } from "next/headers";
 import { externalBank } from "@/lib/payments/providers";
 import { sandboxCredentials } from "@/lib/payments/bog-sandbox";
 import { BankPaymentRefresh } from "@/components/cart/BankPaymentRefresh";
-import { cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
+import { cancelApplePaymentAction, cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
 import { OrderSummary, StatusBadge } from "@/components/OrderSummary";
 import { RetryPaymentButton } from "@/components/cart/RetryPaymentButton";
 import { customerOrderPresentation } from "@/lib/orders/presentation";
@@ -34,7 +34,11 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   const bankRetry = order.paymentMethod === "card" && order.status === "pending_payment" && !externalBank(order.bankProvider) && Boolean(sandboxCredentials(order.storeId))
     && (!data.payments.length || data.payments[0].provider === "bog-sandbox");
   const latest = data.payments[0];
-  const installmentUrl = latest?.provider === "tbc-installment-sandbox" && latest.status === "pending" ? latest.redirectUrl : null;
+  const wallet = latest?.raw as {wallet?:string;submitted?:boolean} | null;
+  const unsignedApple = latest?.provider === "bog" && latest.status === "pending" && wallet?.wallet === "applePay" && !wallet.submitted;
+  const resumeUrl = latest && ["bog","tbc","flitt-sandbox"].includes(latest.provider) && latest.status === "pending" &&
+    latest.redirectUrl?.startsWith("https://") ? latest.redirectUrl : null;
+  const installmentUrl = latest && ["tbc-installment-sandbox","tbc-installment"].includes(latest.provider) && latest.status === "pending" ? latest.redirectUrl : null;
   const tbcRetry = externalBank(order.bankProvider) && order.status === "pending_payment" && (!latest || ["created", "cancelled", "failed"].includes(latest.status)) && !latest?.hubPending;
   const presentation = customerOrderPresentation(order);
 
@@ -53,6 +57,12 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         <p>{presentation.detail}</p>
         {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
         {externalBank(order.bankProvider) && order.status === "pending_payment" && latest && ["opening", "pending"].includes(latest.status) && <BankPaymentRefresh />}
+        {resumeUrl && <a className={ui.primaryAction} href={resumeUrl} rel="noreferrer">გადახდის გაგრძელება</a>}
+        {unsignedApple && <form action={cancelApplePaymentAction}>
+          <input type="hidden" name="number" value={number}/><input type="hidden" name="t" value={token}/>
+          <input type="hidden" name="attempt" value={latest.id}/>
+          <button className={ui.quietAction}>Apple Pay-ის გაუქმება</button>
+        </form>}
         {installmentUrl && <a className={ui.primaryAction} href={installmentUrl} target="_blank" rel="noopener noreferrer">განვადების განაცხადის გახსნა</a>}
         {latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
         {(installmentUrl || (latest?.provider === "installment-simulation" && latest.status === "pending")) && <form action={cancelInstallmentAction}>

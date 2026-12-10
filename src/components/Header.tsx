@@ -12,7 +12,8 @@ import { t } from "@/i18n";
 import { getSettings } from "@/lib/settings";
 import { contactPresentation } from "@/lib/contact-presentation";
 import { createSearchIndex } from "@/lib/catalog/search";
-import { availablePaymentMethods, paymentsMode } from "@/lib/payments/providers";
+import { checkoutRouting } from "@/lib/payments/routing";
+import { paymentsMode } from "@/lib/payments/providers";
 import { StoreNavigation } from "./StoreNavigation";
 
 export async function Header() {
@@ -29,8 +30,7 @@ export async function Header() {
 /** Match the checkout's runtime payment capabilities, including production payments-off mode. */
 async function PaymentNote() {
   await connection();
-  const store = getStore();
-  const methods = availablePaymentMethods(store.id, store.paymentMethods);
+  const {methods} = await checkoutRouting();
   if (paymentsMode() === "test") return <p>{t("footer.payments.test")}</p>;
   const online = methods.filter((method) => method !== "cash");
   return <div className="space-y-2">

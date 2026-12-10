@@ -9,11 +9,12 @@ import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore, type DeliveryMethod, type PaymentMethod } from "@/config/store";
 import { notify } from "@/lib/notify";
+import { checkoutRouting, selectCheckoutProvider, bankName } from "@/lib/payments/routing";
 import { externalBank, providerById, providerFor } from "@/lib/payments/providers";
 import { readBankState, uuid } from "@/lib/payments/bog-sandbox";
-import { beginTbcCheckout, pollTbcPayments, reconcileTbcPayment } from "./tbc-checkout";
+import { type BankInteraction, beginTbcCheckout, pollTbcPayments, reconcileTbcPayment } from "./tbc-checkout";
 import { beginBankCheckout, lockCardCheckout } from "./bank-checkout";
-import type { OnlineMethod, PaymentOutcome } from "@/lib/payments/types";
+import type { OnlineMethod, PaymentOutcome, WalletKind, LoanTerms } from "@/lib/payments/types";
 import { quotePublication, type CartInputLine, type QuoteProblem } from "./quote";
 import { canTransition, type OrderStatus } from "./status";
 import { checkStaffTransition, existingAttempt, finishAttempt, stageAttempt, syncShowcaseCardPayment } from "./showcase";
@@ -27,6 +28,10 @@ export interface CheckoutInput {
   displayedDeliveryFee?: number;
   displayedTariffRevision?: number;
   bankProvider?: string;
+  walletKind?: WalletKind;
+  walletBank?: string;
+  sheetTotal?: number;
+  loan?: LoanTerms;
   items: CartInputLine[];
   displayedPrices?: Record<string, number>;
   name: string;
@@ -51,13 +56,18 @@ export function orderUrl(o: Pick<Order, "number" | "accessToken">) {
   return `/order/${o.number}?t=${o.accessToken}`;
 }
 
-export async function createOrder(input: CheckoutInput & { termsVersion: string }, opts: { acceptChanges?: boolean } = {}) {
+export async function createOrder(input: CheckoutInput & { termsVersion: string }, opts: { acceptChanges?: boolean; interaction?:BankInteraction } = {}) {
   const store = getStore();
   if (!store.paymentMethods.includes(input.paymentMethod) || !store.deliveryMethods.includes(input.deliveryMethod)) {
     throw new CheckoutError("method_unavailable");
   }
   const online = input.paymentMethod !== "cash";
-  const selected = online ? providerFor(input.paymentMethod as OnlineMethod, store.id, input.bankProvider) : null;
+  if (!online && input.bankProvider) throw new CheckoutError("method_unavailable");
+  const selected = online ? selectCheckoutProvider(await checkoutRouting(), input.paymentMethod as OnlineMethod, input.bankProvider, input.walletKind) : null;
+  if (input.walletKind && (!selected || bankName(selected.id) !== input.walletBank || !opts.interaction?.wallet ||
+      opts.interaction.wallet.kind !== input.walletKind || input.paymentMethod !== "card")) throw new CheckoutError("method_unavailable");
+  if (selected?.id === "bog" && input.paymentMethod === "installment" && !input.loan) throw new CheckoutError("method_unavailable");
+  if (input.loan && (selected?.id !== "bog" || input.paymentMethod !== "installment")) throw new CheckoutError("method_unavailable");
   if (online && !selected) throw new CheckoutError("method_unavailable");
 
   const db = await getDb();
@@ -92,17 +102,18 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
       throw new CheckoutError("cart_changed");
     if (input.deliveryMethod === "delivery" && (input.displayedTariffRevision !== quote.tariff?.revision ||
         input.displayedDeliveryFee !== deliveryFee)) throw new CheckoutError("cart_changed");
+    if ((input.walletKind || input.loan) && quote.subtotal + deliveryFee !== input.sheetTotal) throw new CheckoutError("cart_changed");
     if (manual && !newBank) {
       if (!id || !input.displayedPrices || quote.problems.length) throw new CheckoutError("cart_changed", quote.problems);
-      await stageAttempt(tx, id, { input, quote, deliveryFee });
+      await stageAttempt(tx, id, { input, quote, deliveryFee, resolvedProvider:selected?.id });
       return { attemptId: id };
     }
-    let order = await insertValidatedOrder(tx, store, input, quote, deliveryFee);
+    let order = await insertValidatedOrder(tx, store, {...input, bankProvider:selected?.id}, quote, deliveryFee);
     if (newBank) {
       const [binding] = manual ? await tx.select({ key: schema.storeCatalogs.pairedStoreKey }).from(schema.storeCatalogs)
         .where(eq(schema.storeCatalogs.storeId, store.id)) : [];
       if (manual && !binding?.key) throw new CheckoutError("reservation_pending");
-      [order] = await tx.update(orders).set({ bankProvider: selected!.id, bankStoreKey: binding?.key ?? null })
+      [order] = await tx.update(orders).set({ bankStoreKey: binding?.key ?? null })
         .where(eq(orders.id, order.id)).returning();
     }
     if (bankCard && id) await tx.update(schema.cardCheckoutReceipts).set({ orderId: order.id }).where(eq(schema.cardCheckoutReceipts.id, id));
@@ -115,16 +126,24 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
   const order = outcome.order!;
 
   if (!outcome.duplicate) await notify("order_created", order);
-  const redirectUrl = online ? await startPayment(order, input.paymentMethod as OnlineMethod) : orderUrl(order);
+  const redirectUrl = online ? await startPayment(order, input.paymentMethod as OnlineMethod, undefined, opts.interaction) : orderUrl(order);
   return { order, redirectUrl };
 }
 
 /** Creates a payment attempt at the bank and returns where to send the customer. Also used for retries. */
-export async function startPayment(order: Order, method: OnlineMethod, retryId?: string) {
+export async function startPayment(order: Order, method: OnlineMethod, retryId?: string, interaction?:BankInteraction) {
   if (order.deliveryMethod === "delivery" && order.deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
-  const provider = providerFor(method, order.storeId, order.bankProvider);
+  let pinned = order.bankProvider;
+  if (!pinned) {
+    // Older orders predate persisted routing. Preserve the provider of their last attempt.
+    const db = await getDb();
+    const [previous] = await db.select({provider:payments.provider}).from(payments).where(eq(payments.orderId,order.id))
+      .orderBy(desc(payments.createdAt)).limit(1);
+    pinned = previous?.provider ?? (order.khidiSyncedAt && method === "card" ? "bog-sandbox" : null);
+  }
+  const provider = pinned ? providerById(pinned,order.storeId) : providerFor(method,order.storeId);
   if (!provider) throw new CheckoutError("method_unavailable");
-  if (externalBank(provider.id)) return beginTbcCheckout(order, provider, orderUrl(order), retryId);
+  if (externalBank(provider.id)) return beginTbcCheckout(order, provider, orderUrl(order), retryId, interaction);
   if (provider.id === "bog-sandbox") return beginBankCheckout(order, provider, orderUrl(order), retryId);
   const db = await getDb();
   const [pay] = await db.insert(payments).values({
@@ -220,10 +239,16 @@ export async function handleProviderCallback(providerId: string, req: Request) {
   if (provider.id === "bog-sandbox") {
     if (!res.providerRef || !uuid.test(res.providerRef)) return { ok: false as const, status: 400 };
     await reconcileBankPayment(res.paymentId, res.providerRef);
-  } else if (provider.id === "flitt-sandbox") {
+  } else if (provider.id === "flitt-sandbox" || provider.id === "tbc" || provider.id === "bog") {
     const found = await getPayment(res.paymentId);
     if (!found || found.payment.provider !== provider.id) return { ok: false as const, status: 404 };
-    await reconcileTbcPayment(found.order, found.payment);
+    if (provider.id === "bog" && res.providerRef && found.payment.providerRef && found.payment.providerRef !== res.providerRef) return {ok:false as const,status:400};
+    if (provider.id === "bog" && res.providerRef && !found.payment.providerRef && found.payment.status === "opening") {
+      const db = await getDb();
+      await db.update(payments).set({providerRef:res.providerRef,status:"pending"}).where(and(eq(payments.id,found.payment.id),eq(payments.status,"opening"),isNull(payments.providerRef)));
+      const fresh = await getPayment(found.payment.id);
+      if (fresh) await reconcileTbcPayment(fresh.order,fresh.payment);
+    } else await reconcileTbcPayment(found.order, found.payment);
   } else await applyPaymentResult(res.paymentId, res.outcome, res.raw, { provider: provider.id });
   return { ok: true as const, status: 200 };
 }

@@ -59,6 +59,7 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if(String(url).includes("?shipments=")) return Response.json({summary:"collected",refunds:[],shipments:[{
       id:hubReceipt,revision:3,status:"collected",issue:null,updated:new Date().toISOString(),items:[{product:product.id,quantity:2}]}]});
+    if(String(url).endsWith("?payments=routing")) return Response.json({revision:0,card:"auto",applePay:"bog",googlePay:"bog",bogInstallment:true,tbcInstallment:true});
     if(String(url).endsWith("?delivery=tariff")) return Response.json(tariffFixture());
     if (url === "https://api.khidi.app/api/v1/storefront/store-fixture/showcase") {
       const body = JSON.parse(String(init.body));
