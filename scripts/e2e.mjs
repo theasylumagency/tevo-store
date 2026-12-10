@@ -114,23 +114,44 @@ try {
   await vis('input[name=deliveryMethod][value=delivery]').check();
   await vis("[data-testid=delivery-confirmation-required]").waitFor();
   check("unresolved delivery blocks payment", await vis("[data-testid=place-order]").isDisabled());
+  await vis('[name=region]').selectOption({index:1});
+  await vis('[name=city]').fill("მცხეთა");
+  await vis('[name=address]').fill("ტესტის ქ. 10");
   await vis('input[name=deliveryMethod][value=pickup]').check();
   await page.fill("input[name=email]", "buyer@example.com");
+  await vis('[name=comment]').fill("დამირეკეთ მოსვლამდე");
   await page.check("[data-testid=terms]");
   await shot("2-checkout");
   await click("[data-testid=place-order]");
   await page.waitForURL(/\/pay\/mock\//);
   check("card order goes to the (test) bank", true, page.url().replace(BASE, ""));
+  const firstBankSession = page.url();
+  await page.goBack();
+  await page.waitForURL(/\/checkout/);
+  await page.reload();
+  await vis('a:has-text("გადახდის სტატუსის ნახვა")').waitFor();
+  check("bank back and refresh retain the cart", (await text("[data-testid=cart-count]")) === "2");
+  check("bank back and refresh restore the checkout draft",
+    await vis("[name=name]").inputValue() === "ტესტი ტესტიშვილი" && await vis("[name=phone]").inputValue() === "599 12 34 56"
+    && await vis("[name=email]").inputValue() === "buyer@example.com" && await vis("[name=comment]").inputValue() === "დამირეკეთ მოსვლამდე"
+    && await vis('[name=deliveryMethod][value=pickup]').isChecked() && await vis('[name=terms]').isChecked()
+    && await vis("form:has([name=address])").locator("[name=address]").inputValue() === "ტესტის ქ. 10");
+  check("pending checkout locks a second submission", await vis("[data-testid=place-order]").isDisabled());
+  await vis('a:has-text("გადახდის სტატუსის ნახვა")').click();
+  await click("[data-testid=retry-payment]");
+  await page.waitForURL(firstBankSession);
   await click("[data-testid=mock-fail]");
   await page.waitForURL(/\/order\//);
   await page.waitForSelector("[data-testid=retry-payment]");
   check("declined payment offers a retry", true);
   const orderUrl1 = page.url();
-  check("cart is emptied after placing the order", (await page.locator("[data-testid=cart-count]").count()) === 0);
+  check("declined payment retains the cart", (await text("[data-testid=cart-count]")) === "2");
   await click("[data-testid=retry-payment]");
   await page.waitForURL(/\/pay\/mock\//);
   await click("[data-testid=mock-success]");
   await page.waitForSelector("[data-testid=order-thanks]");
+  await page.locator("[data-testid=cart-count]:visible").first().waitFor({state:"hidden"});
+  check("purchased items are removed after verified success", true);
   const status1 = await text("[data-testid=order-status]");
   check("paid order becomes 'ახალი' and shows paid", status1.includes("ახალი") && (await page.locator("text=გადახდილი").count()) > 0);
   const number1 = (await text("[data-testid=order-number]")).replace(/.*\s/, "");

@@ -6,9 +6,10 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import { quoteCart, type Quote } from "@/lib/orders/quote";
-import { applyPaymentResult, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
+import { applyPaymentResult, changeStatus, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
-import { checkoutReceipt, ReservationFailure } from "@/lib/orders/showcase";
+import { recoverCheckout, type CheckoutRecovery } from "@/lib/orders/checkout-recovery";
+import { ReservationFailure } from "@/lib/orders/showcase";
 import { cancelCustomerInstallment, reconcileTbcPayment } from "@/lib/orders/tbc-checkout";
 import { cookies } from "next/headers";
 import { acceptBogApple } from "@/lib/payments/bog-live";
@@ -69,6 +70,11 @@ export interface CheckoutState {
 }
 
 export async function placeOrderAction(_prev: CheckoutState, form: FormData): Promise<CheckoutState> {
+  const checkoutId = String(form.get("checkoutId") ?? "");
+  if (!z.uuidv4().safeParse(checkoutId).success) return {formError:"checkout.error.generic"};
+  const prior = await recoverCheckout(checkoutId);
+  if (prior.url) return {ok:true, redirectUrl:prior.url};
+  if (prior.state === "declined") return {formError:"checkout.error.stock_unconfirmed", resetAttempt:true};
   const values = Object.fromEntries(
     ["name", "phone", "email", "deliveryMethod", "region", "city", "address", "comment", "paymentMethod", "terms"]
       .map((k) => [k, String(form.get(k) ?? "")]),
@@ -110,7 +116,7 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
       wallet:{kind:parsed.data.walletKind,googleToken:typeof googleToken === "string" ? googleToken : undefined},
       ready:(attempt,result) => { prepared = {attempt,session:result.walletSession,checkoutToken:result.checkoutToken}; }
     } : undefined;
-    const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId: String(form.get("checkoutId") ?? ""), items: cart.data, displayedPrices,
+    const { order, redirectUrl } = await createOrder({ ...parsed.data, checkoutId, items: cart.data, displayedPrices,
       pickupId:parsed.data.deliveryMethod==="pickup" ? String(form.get("pickupId")||"") || undefined : undefined,
       displayedDeliveryFee: Number(form.get("deliveryFee") ?? -1), displayedTariffRevision: Number(form.get("tariffRevision") ?? -1), email: parsed.data.email || null,
                                                 termsVersion }, {interaction});
@@ -136,47 +142,39 @@ async function rememberOrder(number: string, token: string) {
     sameSite: "lax", path: "/order/" + number, maxAge: 7 * 86400 });
 }
 
-export async function resumeCheckoutAction(id: string) {
-  if (!z.uuidv4().safeParse(id).success) return {state:"missing", url:null};
-  const reservation = await checkoutReceipt(id);
-  if (reservation.state !== "missing" || !["bog-sandbox", "bank-sandbox","live"].includes(paymentsMode())) return reservation;
-  const db = await getDb();
-  const [row] = await db.select({ number: schema.orders.number, accessToken: schema.orders.accessToken })
-    .from(schema.cardCheckoutReceipts).innerJoin(schema.orders, eq(schema.orders.id, schema.cardCheckoutReceipts.orderId))
-    .where(and(eq(schema.cardCheckoutReceipts.id, id), eq(schema.cardCheckoutReceipts.storeId, getStore().id)));
-  return row ? { state: "accepted", url: orderUrl(row) } : reservation;
+export async function resumeCheckoutAction(id: string): Promise<CheckoutRecovery> {
+  if (!z.uuidv4().safeParse(id).success) return {state:"missing"};
+  return recoverCheckout(id);
 }
 
-/** Customer retries a failed online payment from the order page. */
+/** Check the current attempt at the bank before continuing or retrying. A lookup outage is inconclusive. */
 export async function retryPaymentAction(form: FormData) {
-  const number = String(form.get("number") ?? "");
-  const token = String(form.get("t") ?? "");
-  const data = await getOrderForCustomer(number, token);
-  if (data && externalBank(data.order.bankProvider)) {
-    const latest = data.payments[0], expected = String(form.get("attempt") ?? "");
-    if (latest && latest.id !== expected || data.order.status !== "pending_payment") redirect(orderUrl(data.order));
-    await rememberOrder(number, token);
-    redirect(await startPayment(data.order, data.order.paymentMethod as "card" | "installment", expected));
+  const number = String(form.get("number") ?? ""), token = String(form.get("t") ?? "");
+  const local = "/order/" + encodeURIComponent(number) + "?t=" + encodeURIComponent(token);
+  const data = await getOrderForCustomer(number, token, "strict").catch(() => null);
+  if (!data || data.order.status !== "pending_payment" || data.order.paymentStatus === "paid") redirect(local);
+  const {order} = data, latest = data.payments[0], expected = String(form.get("attempt") ?? "");
+  if ((latest?.id ?? "") !== expected || latest?.hubPending || order.paymentMethod === "cash") redirect(local);
+  if (latest && latest.status === "pending") {
+    // Only the already-open session can be resumed, including in a second tab.
+    redirect(latest.redirectUrl || local);
   }
-  if (data && ["bog-sandbox", "bank-sandbox"].includes(paymentsMode()) && data.order.paymentMethod === "card") {
-    const latest = data.payments[0];
-    if (data.order.status !== "pending_payment" || data.order.paymentStatus === "paid" || (latest && latest.provider !== "bog-sandbox")) redirect(orderUrl(data.order));
-    const expected = String(form.get("attempt") ?? "");
-    if (latest && expected !== latest.id) redirect(orderUrl(data.order));
-    redirect(await startPayment(data.order, "card", expected));
+  if (latest && !["created","failed","cancelled"].includes(latest.status)) redirect(local);
+  if (order.deliveryMethod === "delivery" && order.deliveryFee === null) redirect(local);
+  if (latest?.provider === "mock") {
+    const current = await quoteCart(data.items.map(i => ({productId:i.productId, qty:i.quantity})));
+    if (current.problems.some(p => p.kind === "stock_unconfirmed" || p.kind === "unavailable")) redirect(local + "&payment_blocked=stock");
   }
-  if (data?.payments[0]?.provider === "bog-sandbox") redirect(orderUrl(data.order));
-  if (!data || data.order.paymentStatus !== "failed" || data.order.status !== "pending_payment"
-      || (data.order.paymentMethod !== "card" && data.order.paymentMethod !== "installment")) {
-    redirect(data ? orderUrl(data.order) : "/");
-  }
-  if (data.order.deliveryMethod === "delivery" && data.order.deliveryFee === null) redirect(orderUrl(data.order));
-  const current = await quoteCart(data.items.map(i => ({ productId: i.productId, qty: i.quantity })));
-  if (current.problems.some(p => p.kind === "stock_unconfirmed" || p.kind === "unavailable")) {
-    redirect(orderUrl(data.order) + "&payment_blocked=stock");
-  }
-  const url = await startPayment(data.order, data.order.paymentMethod as "card" | "installment");
-  redirect(url);
+  await rememberOrder(number,token);
+  redirect(await startPayment(order, order.paymentMethod as "card" | "installment", expected));
+}
+
+/** Editing a declined purchase retires the old order under the same order lock used for retries. */
+export async function editFailedCheckoutAction(id: string) {
+  const prior = await resumeCheckoutAction(id);
+  if (prior.state !== "failed") return false;
+  try { await changeStatus(prior.number,"cancelled",null,"customer_checkout"); return true; }
+  catch { return false; }
 }
 
 export async function cancelInstallmentAction(form: FormData) {

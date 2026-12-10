@@ -72,7 +72,12 @@ export async function beginTbcCheckout(order: Order, provider: PaymentProvider, 
   if (!claimed) return localUrl;
   try {
     const ttl = claimed.holdUntil ? Math.floor((claimed.holdUntil.getTime() - Date.now()) / 60000) - 1 : 15;
-    if (ttl < 1) return localUrl;
+    if (ttl < 1) {
+      // This path exits before contacting the bank.
+      await applyPaymentResult(claimed.id,"failed",undefined,{provider:claimed.provider});
+      await synchronize(order,claimed);
+      return localUrl;
+    }
     const result = await provider.create({ paymentId: attempt.id, orderNumber: order.number!, amount: order.total,
       currency: "GEL", method: order.paymentMethod === "card" ? "card" : "installment", storeId: order.storeId,
       ttl, wallet:interaction?.wallet, loan:order.installmentTerms ?? undefined, deliveryFee: order.deliveryFee ?? 0, returnUrl: siteUrl() + localUrl,
@@ -83,7 +88,7 @@ export async function beginTbcCheckout(order: Order, provider: PaymentProvider, 
     if (saved.length) interaction?.ready(attempt.id,result);
     return saved.length ? redirect(result.redirectUrl) : localUrl;
   } catch {
-    // An unrecorded URL is never handed to a customer. Recovery releases its hold after the network deadline.
+    // Keep an unanswered create attached to this attempt until it can be reconciled.
     return localUrl;
   }
 }
@@ -116,16 +121,14 @@ export async function reconcileTbcPayment(order: Order, pay: Payment) {
   let outcome: PaymentOutcome = "pending";
   if (pay.status === "opening" && !pay.redirectUrl) {
     if (Date.now() - pay.createdAt.getTime() < 120000) return;
-    // A live bank may have received the request before the local response was lost.
-    // A Google token can settle immediately even if the create response was lost.
-    // Its signed callback supplies the bank ID. Hosted redirects and Apple sessions
-    // cannot authorise a payment until their response has reached the customer.
-    if (pay.provider === "bog" && (pay.raw as {wallet?:string} | null)?.wallet === "googlePay") return;
-    if (pay.provider === "tbc") {
-      const merchant = flittMerchant(order.storeId,true);
+    // A timeout is not a bank decision. Flitt accepts the original merchant attempt ID.
+    // Other remote adapters need the bank reference (e.g. BOG's signed callback).
+    if (pay.provider === "flitt-sandbox" || pay.provider === "tbc") {
+      const merchant = flittMerchant(order.storeId,pay.provider === "tbc");
       if (!merchant) return;
       outcome = await flittState(pay.id,order.total,merchant);
-    } else outcome = "failed";
+    } else if (pay.provider === "installment-simulation") outcome = "failed";
+    else return;
   } else if (pay.status !== "pending" || !pay.providerRef) return;
   else if (pay.provider === "bog") {
     const wallet = pay.raw as {wallet?:string;abandoned?:boolean;submitted?:boolean} | null;
