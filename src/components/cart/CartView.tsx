@@ -31,6 +31,7 @@ export function useQuote(checkoutQuote?: Quote) {
   const [result, setResult] = useState<QuoteResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [notes, setNotes] = useState<MessageKey[]>([]);
+  const unsubmitted = cart.recovery?.state === "missing";
   const sig = cart.items.map((i) => `${i.productId}:${i.qty}`).join("|");
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -64,7 +65,7 @@ export function useQuote(checkoutQuote?: Quote) {
         if (i.price === null || l.qty !== i.qty || l.name !== i.name) changed = true;
         return { ...i, price: l.unitPrice / 100, qty: l.qty, name: l.name };
       });
-      if (changed) cart.replace(next);
+      if (changed) cart.replace(next,true);
       // Keep change notices visible when reconciliation itself triggers another quote.
       setNotes((previous) => [...new Set([...previous.filter((note) => note !== "cart.problem.no_price" && note !== "cart.problem.stock_unconfirmed"), ...n])]);
     }).catch(() => {
@@ -74,7 +75,7 @@ export function useQuote(checkoutQuote?: Quote) {
     return () => { alive = false; window.clearTimeout(timeout); };
     // Quantity/identity changes and a cart_changed response invalidate the current quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart.ready, sig, attempt, checkoutQuote]);
+  }, [cart.ready, cart.checkoutId, unsubmitted, sig, attempt, checkoutQuote]);
 
   const current = result?.signature === sig && result.attempt === attempt && result.checkoutQuote === checkoutQuote;
   const quote = current ? result.quote : null;
@@ -198,7 +199,7 @@ export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
           {quote && !pricePending && <Totals quote={quote} />}
           {pricePending && <p className={`${ui.notice} ${styles.warning}`}>ერთ ან რამდენიმე პროდუქტს ფასი დასაზუსტებელი აქვს. გადაამოწმეთ მონიშნული პროდუქტები.</p>}
           {stockPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="stock-pending">მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. არჩევანი კალათაში შენახულია. <Link href="/request" className="underline underline-offset-4">ხელმისაწვდომობის დაზუსტება</Link></p>}
-          {canCheckout ? <Link href="/checkout" data-testid="go-checkout" className={`${ui.primaryAction} ${styles.summaryAction}`}>
+          {(canCheckout || cart.checkoutId) ? <Link href="/checkout" data-testid="go-checkout" className={`${ui.primaryAction} ${styles.summaryAction}`}>
             {t("cart.checkout")}
           </Link> : <button type="button" disabled data-testid="go-checkout" className={`${ui.primaryAction} ${styles.summaryAction}`}>{t("cart.checkout")}</button>}
           <Link href="/request" className={`${ui.secondaryAction} ${styles.summaryAction}`} data-testid="request-cart-offer">სრული პირობების დაზუსტება</Link>

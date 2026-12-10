@@ -84,7 +84,7 @@ export function receiptState(receipt: Receipt, bankId: string, order: Pick<BankO
     throw new Error("BOG sandbox receipt mismatch");
   const status = receipt.order_status?.key;
   if (status === "completed" && tetri(units.transfer_amount) !== order.total) throw new Error("BOG sandbox transfer mismatch");
-  return status === "completed" || status === "rejected" ? status : "pending";
+  return status === "completed" || status === "rejected" || status === "expired" || status === "cancelled" ? status : "pending";
 }
 
 export async function readBankState(store: string, bankId: string, order: Pick<BankOrder, "attemptId" | "total">) {

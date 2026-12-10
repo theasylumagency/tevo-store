@@ -6,6 +6,7 @@ import { resolveRouting, selectCheckoutProvider, type Routing } from "../../src/
 import { openBog, acceptBogApple } from "../../src/lib/payments/bog-live";
 import { getDb, schema } from "../../src/db";
 import { createOrder, getOrderForCustomer, startPayment } from "../../src/lib/orders/service";
+import { recoverCheckout } from "../../src/lib/orders/checkout-recovery";
 import { readPublication } from "../../src/lib/catalog/published";
 import { seal } from "../../src/lib/khidi/credentials";
 import { pickupId, tariffFixture } from "../fixtures/delivery-tariff";
@@ -40,7 +41,7 @@ test("wallet order and reservation settle once on the original bank after routin
   await db.update(schema.storeCatalogs).set({published:catalog,pairedStoreKey:"store-test"}).where(eq(schema.storeCatalogs.storeId,"rodo"));
   const binding = randomUUID();
   await db.insert(schema.khidiConnections).values({storeId:"rodo",active:{id:binding,storeKey:"store-test",sealedBearer:seal("fixture-token","rodo",binding+":bearer")}});
-  let policy:Routing = routes, attempts=0, holds=0, commits=0, captured=false, id="";
+  let policy:Routing = routes, attempts=0, holds=0, commits=0, captured=false, offline=false, id="";
   const bankId=randomUUID(), encrypted="opaque-google-token";
   t.mock.method(globalThis,"fetch",async (url:string, init:RequestInit) => {
     if (url.endsWith("?payments=routing")) return Response.json(policy);
@@ -53,6 +54,7 @@ test("wallet order and reservation settle once on the original bank after routin
       assert.equal(body.purchase_units.total_amount,115);
       return Response.json({id:bankId,_links:{redirect:{href:"https://payment.bog.ge/api/3ds/check"}}});
     }
+    if (url.includes("/receipt/") && offline) throw new Error("Bank status unavailable");
     if (url.includes("/receipt/")) return Response.json({order_id:bankId,external_order_id:id,order_status:{key:captured?"completed":"processing"},
       purchase_units:{currency_code:"GEL",request_amount:"115.00",transfer_amount:captured?"115.00":"0.00"}});
     const body=JSON.parse(String(init.body));
@@ -65,6 +67,12 @@ test("wallet order and reservation settle once on the original bank after routin
   const interaction={wallet:{kind:"googlePay" as const,googleToken:encrypted},ready:()=>{}};
   await assert.rejects(createOrder({...input,sheetTotal:100},{interaction}),/cart_changed/);
   const {order,redirectUrl}=await createOrder(input,{interaction});
+  offline = true;
+  await assert.rejects(getOrderForCustomer(order.number!,order.accessToken,"strict"),/Bank status unavailable/);
+  assert.equal((await recoverCheckout(input.checkoutId)).state,"awaiting");
+  assert.equal(attempts,1);
+  offline = false;
+  assert.equal((await recoverCheckout(input.checkoutId)).state,"awaiting");
   assert.equal(order.bankProvider,"bog"); assert.equal(redirectUrl,"https://payment.bog.ge/api/3ds/check");
   assert.equal((await createOrder(input,{interaction})).order.id,order.id);
   policy={...routes,googlePay:"off",card:"tbc"};
@@ -73,6 +81,7 @@ test("wallet order and reservation settle once on the original bank after routin
   captured=true;
   await getOrderForCustomer(order.number!,order.accessToken);
   const paid=(await getOrderForCustomer(order.number!,order.accessToken))!;
+  assert.deepEqual(await recoverCheckout(input.checkoutId),{state:"settled",url:"/order/"+order.number+"?t="+order.accessToken,items:input.items});
   assert.equal(paid.order.paymentStatus,"paid"); assert.equal(holds,1); assert.equal(attempts,1); assert.equal(commits,1);
   assert.ok(!JSON.stringify(paid.payments[0]).includes(encrypted));
 });

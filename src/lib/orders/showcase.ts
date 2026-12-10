@@ -235,7 +235,8 @@ export async function checkoutReceipt(id: string) {
   const [row] = await db.select({state:attempts.state, number: orders.number, token: orders.accessToken})
     .from(attempts).leftJoin(orders, eq(orders.id, attempts.orderId))
     .where(and(eq(attempts.id, id), eq(attempts.storeId, getStore().id)));
-  return {state:row?.state ?? "missing", url:row?.number && row.token ? "/order/" + row.number + "?t=" + row.token : null};
+  const order = row?.number && row.token ? {number:row.number, accessToken:row.token} : null;
+  return {state:row?.state ?? "missing", order, url:order ? "/order/" + order.number + "?t=" + order.accessToken : null};
 }
 
 export async function expireDueShowcaseHolds() {

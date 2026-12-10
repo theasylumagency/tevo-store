@@ -8,11 +8,12 @@ import Link from "next/link";
 import { useDecisionSignals } from "@/components/analytics/DecisionSignals";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { placeOrderAction, resumeCheckoutAction, type CheckoutState } from "@/app/actions/checkout";
+import { placeOrderAction, editFailedCheckoutAction, type CheckoutState } from "@/app/actions/checkout";
 import type { DeliveryMethod, PaymentMethod } from "@/config/store";
 import { t, type MessageKey } from "@/i18n";
 import { formatTetri } from "@/lib/money";
 import ui from "@/components/storefront/foundation.module.css";
+import { readDraft, saveDraft } from "./checkout-draft";
 import { useCart } from "./CartProvider";
 import { CartThumbnail, QuoteFeedback, Totals, useQuote } from "./CartView";
 import { cartCopy } from "./cartCopy";
@@ -31,69 +32,55 @@ interface Props {
   termsVersion: string;
 }
 
-export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMode, installments, wallets, storeName, loanClientId, termsVersion }: Props) {
+export function CheckoutForm(props:Props) {
   const cart = useCart();
-  const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
-  const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
+  return cart.ready ? <CheckoutFields {...props}/> : <PurchaseLoading checkout/>;
+}
+
+function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, installments, wallets, storeName, loanClientId, termsVersion }: Props) {
+  const cart = useCart();
+  const [v] = useState(() => readDraft(cart.draftKey,cart.checkoutId));
   const formRef = useRef<HTMLFormElement>(null);
-  const attemptRef = useRef<HTMLInputElement>(null);
   const walletDraft = useRef<FormData | null>(null);
-  const [recovering, setRecovering] = useState(false);
-  const clearCart = cart.clear;
-  useEffect(() => {
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function check() {
-      let id: string | null;
-      try { id = sessionStorage.getItem("checkout-attempt"); } catch { return; }
-      if (!id) return;
-      try {
-        const result = await resumeCheckoutAction(id);
-        if (disposed) return;
-        if (result.url) {
-          sessionStorage.removeItem("checkout-attempt");
-          clearCart();
-          window.location.assign(result.url);
-          return;
-        }
-        if (result.state === "declined") {
-          sessionStorage.removeItem("checkout-attempt");
-          if (attemptRef.current) attemptRef.current.value = "";
-        }
-        setRecovering(result.state === "pending");
-        if (result.state === "pending") timer = setTimeout(check, 6000);
-      } catch {
-        if (!disposed) timer = setTimeout(check, 10000);
-      }
-    }
-    void check();
-    return () => { disposed = true; clearTimeout(timer); };
-  }, [clearCart, state]);
-  const v = state.values ?? {};
-  const [delivery, setDelivery] = useState<DeliveryMethod>((v.deliveryMethod as DeliveryMethod) || deliveryMethods[0]);
-  const [payment, setPayment] = useState<PaymentMethod>((v.paymentMethod as PaymentMethod) || paymentMethods[0]);
-  const [installment,setInstallment] = useState(installments[0]?.id ?? "");
-  const [loan,setLoan] = useState<(LoanTerms & {total:number}) | null>(null);
   const [walletBusy,setWalletBusy] = useState(false);
   const [paymentMessage,setPaymentMessage] = useState("");
+  async function submit(data: FormData) {
+    try {
+      const id = await cart.claimCheckout(String(data.get("items")));
+      data.set("checkoutId",id);
+      if (formRef.current) saveDraft(cart.draftKey,id,formRef.current);
+      const result = await placeOrderAction({},data);
+      if (!result.ok) cart.refreshCheckout();
+      return result;
+    } catch {
+      cart.refreshCheckout();
+      return {formError:"checkout.error.generic" as const};
+    }
+  }
+  const [state, action, pending] = useActionState<CheckoutState, FormData>((_previous,data) => submit(data), {});
+  const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
+  const [delivery, setDelivery] = useState<DeliveryMethod>(deliveryMethods.find(m => m === v.deliveryMethod) ?? deliveryMethods[0]);
+  const initialInstallment = installments.find(i => i.id === v.paymentChoice);
+  const [payment, setPayment] = useState<PaymentMethod>((initialInstallment ? "installment" : paymentMethods.find(m => m === v.paymentChoice)) ?? paymentMethods[0]);
+  const [installment,setInstallment] = useState(initialInstallment?.id ?? installments[0]?.id ?? "");
+  const [loan,setLoan] = useState<(LoanTerms & {total:number}) | null>(() =>
+    initialInstallment?.id === "bog" && v.loanType && Number(v.loanMonth) > 0 && Number(v.sheetTotal) > 0
+      ? {month:Number(v.loanMonth),type:v.loanType,total:Number(v.sheetTotal)} : null);
   const paymentChoices = paymentMethods.flatMap<{method:PaymentMethod;provider:Props["installments"][number]|null}>(method => method === "installment"
     ? installments.map(provider => ({method,provider})) : [{method,provider:null}]);
   const [addressDraft, setAddressDraft] = useState({ region: v.region ?? "", city: v.city ?? "", address: v.address ?? "" });
 
   useEffect(() => {
-    if (state.ok && state.redirectUrl) {
-      try { sessionStorage.removeItem("checkout-attempt"); } catch { /* storage unavailable */ }
-      cart.clear();
-      window.location.assign(state.redirectUrl);   // may be the bank's domain
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.ok, state.redirectUrl]);
+    if (state.ok && state.redirectUrl) window.location.assign(state.redirectUrl);
+  }, [state.ok,state.redirectUrl]);
+  useEffect(() => {
+    // A restored bank-back page may still hold a completed React action in memory.
+    const restore = (e:PageTransitionEvent) => { if (e.persisted) window.location.reload(); };
+    window.addEventListener("pageshow",restore);
+    return () => window.removeEventListener("pageshow",restore);
+  }, []);
 
   useEffect(() => {
-    if (state.resetAttempt) {
-      try { sessionStorage.removeItem("checkout-attempt"); } catch { /* storage unavailable */ }
-      if (attemptRef.current) attemptRef.current.value = "";
-    }
     if (state.fieldErrors) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     else if (state.formError) formRef.current?.querySelector<HTMLElement>("#checkout-error")?.focus();
   }, [state]);
@@ -108,8 +95,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
   ] : []);
 
   if (!cart.ready) return <PurchaseLoading checkout />;
-  if (recovering) return <p role="status" className={ui.notice}>{t("checkout.error.reservation_pending")}</p>;
-  if (!cart.items.length && !state.ok) {
+  if (!cart.items.length && !cart.checkoutId && !state.ok) {
     return <div className={styles.cartBody}>
       {notes.map((note) => <p key={note} className={ui.notice}>{t(note)}</p>)}
       <EmptyCart />
@@ -118,20 +104,14 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
 
   const err = (k: string) => state.fieldErrors?.[k];
   const field = styles.field;
-  const blocked = walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || (delivery==="pickup" && Boolean(quote?.tariff) && !quote?.tariff?.pickupPoints?.length);
-  const fieldsDisabled = walletBusy || pending || Boolean(state.ok);
+  const prior = cart.recovery;
+  const reviewing = Boolean(cart.checkoutId && (!prior || prior.state !== "missing"));
+  const blocked = reviewing || walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || (delivery==="pickup" && Boolean(quote?.tariff) && !quote?.tariff?.pickupPoints?.length);
+  const fieldsDisabled = reviewing || walletBusy || pending || Boolean(state.ok);
   const total = (quote?.subtotal ?? 0) + (delivery === "delivery" ? quote?.deliveryFee ?? 0 : 0);
   const needsLoan = payment === "installment" && installment === "bog";
-  function ensureId() {
-    if (attemptRef.current && !attemptRef.current.value) {
-      let id = crypto.randomUUID() as string;
-      try { id = sessionStorage.getItem("checkout-attempt") || id; sessionStorage.setItem("checkout-attempt",id); } catch { /* in-memory retry */ }
-      attemptRef.current.value = id;
-    }
-  }
   function validateWallet() {
     if (!formRef.current?.reportValidity()) return false;
-    ensureId();
     walletDraft.current = new FormData(formRef.current);
     return true;
   }
@@ -141,12 +121,9 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
     data.set("paymentMethod","card"); data.delete("bankProvider"); data.delete("loanMonth"); data.delete("loanType");
     data.set("walletKind",kind); data.set("walletBank",bank); data.set("sheetTotal",String(total));
     if (token) data.set("googleToken",token);
-    const result = await placeOrderAction({},data);
+    const result = await submit(data);
     if (!result.ok) {
       setPaymentMessage(t(result.formError ?? "checkout.error.required"));
-      if (result.resetAttempt && attemptRef.current) {
-        attemptRef.current.value = ""; try {sessionStorage.removeItem("checkout-attempt");} catch { /* unavailable */ }
-      }
     }
     return result;
   }
@@ -164,14 +141,15 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
 
   return (
     <form ref={formRef} action={action}
+      onChange={e => saveDraft(cart.draftKey,cart.checkoutId,e.currentTarget)}
       onSubmit={(event) => {
         if (blocked || !payment) { event.preventDefault(); return; }
         if (needsLoan && (!loan || loan.total !== total)) {event.preventDefault(); void chooseLoan(); return;}
-        ensureId();
+        saveDraft(cart.draftKey,cart.checkoutId,event.currentTarget);
         void reportDecisionEvent("checkout_submit");
       }}
       // A resolved Action also resets native radios after validation errors. Keep the draft and
-      // checked controls aligned with React state; successful checkout clears the cart and redirects.
+      // checked controls aligned with React state.
       onReset={(event) => event.preventDefault()}
       className={styles.checkoutGrid} noValidate aria-busy={pending}>
       <input type="hidden" name="paymentMethod" value={payment ?? ""} />
@@ -183,10 +161,17 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
       <input type="hidden" name="deliveryFee" value={delivery === "pickup" ? 0 : quote?.deliveryFee ?? -1}/>
       <input type="hidden" name="tariffRevision" value={quote?.tariff?.revision ?? -1}/>
       <input type="hidden" name="termsVersion" value={termsVersion} />
-      <input type="hidden" name="checkoutId" ref={attemptRef} />
       <input type="hidden" name="prices" value={JSON.stringify(Object.fromEntries((quote?.lines ?? []).map(l => [l.productId, l.unitPrice])))} />
       <input type="hidden" name="items" value={JSON.stringify(cart.items.map((i) => ({ productId: i.productId, qty: i.qty })))} />
       <div className={styles.formSections}>
+        {reviewing && !pending && !walletBusy && !state.ok && <div className={ui.notice} role="status">
+          <p>{prior?.state === "failed" ? "წინა გადახდა ვერ შესრულდა. თქვენი კალათა და შევსებული მონაცემები შენახულია."
+            : "წინა გადახდის საბოლოო პასუხს ვამოწმებთ. თქვენი კალათა და შევსებული მონაცემები შენახულია."}</p>
+          {prior?.url && <Link className={ui.primaryAction} href={prior.url}>გადახდის სტატუსის ნახვა</Link>}
+          {prior?.state === "failed" && <button type="button" className={ui.quietAction} onClick={async () => {
+            await editFailedCheckoutAction(cart.checkoutId!); cart.refreshCheckout();
+          }}>შეკვეთის შეცვლა</button>}
+        </div>}
         {state.formError && <p id="checkout-error" role="alert" tabIndex={-1} className={`${ui.notice} ${styles.warning}`}>{t(state.formError)}</p>}
         {state.fieldErrors && <p role="alert" className={`${ui.notice} ${styles.warning}`}>გთხოვთ, შეამოწმოთ მონიშნული ველები. შეყვანილი ინფორმაცია შენარჩუნებულია.</p>}
         {notes.map((n) => <p key={n} className={ui.notice}>{t(n)}</p>)}
@@ -220,7 +205,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
               <FieldError id="checkout-delivery-error" msg={err("deliveryMethod")} />
             </div>
             {/* Keep the user's address mounted; disable it while hidden so pickup never submits an address. */}
-            {delivery==="pickup" && quote?.tariff && <label>გატანის ადგილი<select name="pickupId" required>
+            {delivery==="pickup" && quote?.tariff && <label>გატანის ადგილი<select name="pickupId" defaultValue={v.pickupId} required>
               {!quote.tariff.pickupPoints?.length && <option value="">თვითგატანა დროებით მიუწვდომელია</option>}
               {quote.tariff.pickupPoints?.map(p=><option key={p.id} value={p.id}>{p.name} · {p.address} · {p.hours}</option>)}</select></label>}
             <fieldset className={styles.addressFields} hidden={delivery !== "delivery"} disabled={delivery !== "delivery" || fieldsDisabled}>
@@ -296,7 +281,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
           <Link href="/info/warranty" target="_blank">{t("legal.warranty")}</Link>
         </div>
         <label className={styles.terms}>
-          <input type="checkbox" name="terms" defaultChecked={v.terms === "on"} data-testid="terms"
+          <input type="checkbox" name="terms" defaultChecked={v.termsVersion === termsVersion && v.terms === "on"} data-testid="terms"
                  disabled={fieldsDisabled} required aria-invalid={Boolean(err("terms"))} aria-describedby={err("terms") ? "checkout-terms-error" : undefined} />
           <span className={styles.termsCopy}>{t("checkout.terms.agree")}{" "}
             <Link href="/info/terms" target="_blank">{t("checkout.terms.link")}<span className="sr-only"> — ახალ ჩანართში</span></Link>
@@ -308,7 +293,7 @@ export function CheckoutForm({ paymentMethods, deliveryMethods, regions, testMod
         {paymentMessage && <p role="alert">{paymentMessage}</p>}
         <WalletButtons key={total} settings={wallets} total={total} name={storeName} disabled={blocked || !quote}
           validate={validateWallet} pay={payWallet} onBusy={setWalletBusy}
-          finish={url => {try {sessionStorage.removeItem("checkout-attempt");} catch { /* unavailable */ } cart.clear(); window.location.assign(url);}}/>
+          finish={url => window.location.assign(url)}/>
         <button type="submit" disabled={blocked || !payment} data-testid="place-order"
                 className={`${ui.primaryAction} ${styles.summaryAction}`}>
           {pending ? cartCopy.pending : state.ok ? cartCopy.redirecting : payment === "cash" ? t("checkout.submit") : t("checkout.submit.pay")}

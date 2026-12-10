@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { getOrderDocument, getOrderForCustomer } from "@/lib/orders/service";
 import { cookies } from "next/headers";
 import { externalBank } from "@/lib/payments/providers";
-import { sandboxCredentials } from "@/lib/payments/bog-sandbox";
+
 import { BankPaymentRefresh } from "@/components/cart/BankPaymentRefresh";
 import { cancelApplePaymentAction, cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
 import { OrderSummary, StatusBadge } from "@/components/OrderSummary";
@@ -31,15 +31,14 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   </section>;
   const { order, items } = data;
   const purchaseDocument = await getOrderDocument(order.id);
-  const bankRetry = order.paymentMethod === "card" && order.status === "pending_payment" && !externalBank(order.bankProvider) && Boolean(sandboxCredentials(order.storeId))
-    && (!data.payments.length || data.payments[0].provider === "bog-sandbox");
   const latest = data.payments[0];
   const wallet = latest?.raw as {wallet?:string;submitted?:boolean} | null;
   const unsignedApple = latest?.provider === "bog" && latest.status === "pending" && wallet?.wallet === "applePay" && !wallet.submitted;
-  const resumeUrl = latest && ["bog","tbc","flitt-sandbox"].includes(latest.provider) && latest.status === "pending" &&
-    latest.redirectUrl?.startsWith("https://") ? latest.redirectUrl : null;
-  const installmentUrl = latest && ["tbc-installment-sandbox","tbc-installment"].includes(latest.provider) && latest.status === "pending" ? latest.redirectUrl : null;
-  const tbcRetry = externalBank(order.bankProvider) && order.status === "pending_payment" && (!latest || ["created", "cancelled", "failed"].includes(latest.status)) && !latest?.hubPending;
+  const installment = latest && ["tbc-installment-sandbox","tbc-installment"].includes(latest.provider);
+  const awaiting = order.status === "pending_payment" && order.paymentStatus !== "paid";
+  const resume = awaiting && latest?.status === "pending" && latest.redirectUrl &&
+    (latest.provider === "mock" || latest.redirectUrl.startsWith("https://"));
+  const retry = awaiting && !latest?.hubPending && (!latest || ["created","cancelled","failed"].includes(latest.status));
   const presentation = customerOrderPresentation(order);
 
   return (
@@ -56,27 +55,26 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         <h2 id="order-feedback-heading">{presentation.title}</h2>
         <p>{presentation.detail}</p>
         {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
-        {externalBank(order.bankProvider) && order.status === "pending_payment" && latest && ["opening", "pending"].includes(latest.status) && <BankPaymentRefresh />}
-        {resumeUrl && <a className={ui.primaryAction} href={resumeUrl} rel="noreferrer">გადახდის გაგრძელება</a>}
+        <BankPaymentRefresh paymentStatus={order.paymentStatus} watchBank={Boolean(awaiting && latest && (externalBank(latest.provider) || latest.provider === "bog-sandbox") && ["opening","pending"].includes(latest.status))}/>
         {unsignedApple && <form action={cancelApplePaymentAction}>
           <input type="hidden" name="number" value={number}/><input type="hidden" name="t" value={token}/>
           <input type="hidden" name="attempt" value={latest.id}/>
           <button className={ui.quietAction}>Apple Pay-ის გაუქმება</button>
         </form>}
-        {installmentUrl && <a className={ui.primaryAction} href={installmentUrl} target="_blank" rel="noopener noreferrer">განვადების განაცხადის გახსნა</a>}
         {latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
-        {(installmentUrl || (latest?.provider === "installment-simulation" && latest.status === "pending")) && <form action={cancelInstallmentAction}>
+        {((installment || latest?.provider === "installment-simulation") && latest?.status === "pending") && <form action={cancelInstallmentAction}>
           <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
           <input type="hidden" name="attempt" value={latest.id} />
           <button className={ui.quietAction}>განვადების განაცხადის გაუქმება</button>
         </form>}
-        {((presentation.canRetryPayment && !externalBank(order.bankProvider)) || bankRetry || tbcRetry) && sp.payment_blocked !== "stock" && (
+        {(resume || retry) && sp.payment_blocked !== "stock" && (
           <form action={retryPaymentAction}>
             <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
             <input type="hidden" name="attempt" value={data.payments[0]?.id ?? ""} />
-            <RetryPaymentButton />
+            <RetryPaymentButton label={resume ? installment ? "განვადების განაცხადის გაგრძელება" : "გადახდის გაგრძელება" : undefined} />
           </form>
         )}
+        {awaiting && <Link className={ui.quietAction} href="/checkout">შეკვეთის ფორმაში დაბრუნება</Link>}
       </section>
       {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
       <OrderSummary order={order} items={items} presentation="storefront" />

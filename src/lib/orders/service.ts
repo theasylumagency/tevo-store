@@ -77,7 +77,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
   if (bankCard && (!id || !input.displayedPrices)) throw new CheckoutError("cart_changed");
   const outcome = await db.transaction(async (tx) => {
     if (id && await existingAttempt(tx, id, input)) return { attemptId: id };
-    if (bankCard && id) {
+    if (id) {
       const previous = await lockCardCheckout(tx, id, store.id, input);
       if (previous) return { order: previous, duplicate: true };
     }
@@ -116,7 +116,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
       [order] = await tx.update(orders).set({ bankStoreKey: binding?.key ?? null })
         .where(eq(orders.id, order.id)).returning();
     }
-    if (bankCard && id) await tx.update(schema.cardCheckoutReceipts).set({ orderId: order.id }).where(eq(schema.cardCheckoutReceipts.id, id));
+    if (id) await tx.update(schema.cardCheckoutReceipts).set({ orderId: order.id }).where(eq(schema.cardCheckoutReceipts.id, id));
     return { order };
   });
   if (outcome.attemptId) {
@@ -125,6 +125,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
   }
   const order = outcome.order!;
 
+  if (outcome.duplicate && !bankCard) return {order, redirectUrl:orderUrl(order)};
   if (!outcome.duplicate) await notify("order_created", order);
   const redirectUrl = online ? await startPayment(order, input.paymentMethod as OnlineMethod, undefined, opts.interaction) : orderUrl(order);
   return { order, redirectUrl };
@@ -146,9 +147,17 @@ export async function startPayment(order: Order, method: OnlineMethod, retryId?:
   if (externalBank(provider.id)) return beginTbcCheckout(order, provider, orderUrl(order), retryId, interaction);
   if (provider.id === "bog-sandbox") return beginBankCheckout(order, provider, orderUrl(order), retryId);
   const db = await getDb();
-  const [pay] = await db.insert(payments).values({
-    orderId: order.id, provider: provider.id, method, status: "created", amount: order.total, currency: order.currency,
-  }).returning();
+  const pay = await db.transaction(async tx => {
+    const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for("update");
+    if (current.status !== "pending_payment" || current.paymentStatus === "paid") return;
+    const [last] = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)).limit(1);
+    if (last && (last.id !== retryId || !["failed","cancelled"].includes(last.status))) return;
+    const [next] = await tx.insert(payments).values({orderId:order.id, provider:provider.id, method,
+      status:"created", amount:order.total, currency:order.currency}).returning();
+    await tx.update(orders).set({paymentStatus:"pending", updatedAt:new Date()}).where(eq(orders.id,order.id));
+    return next;
+  });
+  if (!pay) return orderUrl(order);
   const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
   try {
     const res = await provider.create({
@@ -159,7 +168,6 @@ export async function startPayment(order: Order, method: OnlineMethod, retryId?:
     });
     await db.update(payments).set({ status: "pending", providerRef: res.providerRef, redirectUrl: res.redirectUrl,
                                     raw: (res.raw ?? null) as never, updatedAt: new Date() }).where(eq(payments.id, pay.id));
-    await db.update(orders).set({ paymentStatus: "pending", updatedAt: new Date() }).where(eq(orders.id, order.id));
     return res.redirectUrl;
   } catch (e) {
     await db.update(payments).set({ status: "failed", raw: { error: String(e) } as never, updatedAt: new Date() })
@@ -271,20 +279,22 @@ async function loadOrder(where: ReturnType<typeof eq>) {
 }
 
 /** Customer view: the order number alone is not enough, the secret link token is required. */
-export async function getOrderForCustomer(number: string, token: string | undefined, refreshBank = true) {
+export async function getOrderForCustomer(number: string, token: string | undefined, refreshBank: boolean | "strict" = true) {
   if (!token) return null;
   const data = await loadOrder(eq(orders.number, number));
   if (!data || !sameToken(data.order.accessToken, token)) return null;
   if (!refreshBank) return data;
   const attempt = data.payments[0];
+  if (refreshBank === "strict" && attempt?.status === "pending" && attempt.provider !== "mock" &&
+      (!attempt.providerRef || !providerById(attempt.provider,data.order.storeId))) throw new Error("Bank lookup unavailable");
   if (attempt && externalBank(attempt.provider) && (["opening", "pending"].includes(attempt.status) || attempt.hubPending)) {
-    try { await reconcileTbcPayment(data.order, attempt); } catch { /* The worker retries unavailable services. */ }
+    try { await reconcileTbcPayment(data.order, attempt); } catch (error) { if (refreshBank === "strict") throw error; }
     return loadOrder(eq(orders.id, data.order.id));
   }
   if (attempt?.provider === "bog-sandbox" && attempt.providerRef && ["created", "pending"].includes(attempt.status)
       && data.order.storeId === getStore().id && providerById("bog-sandbox", data.order.storeId)) {
     try { if (await reconcileBankPayment(attempt.id, attempt.providerRef)) return loadOrder(eq(orders.id, data.order.id)); }
-    catch { /* Bank unavailable: retain the last confirmed state. */ }
+    catch (error) { if (refreshBank === "strict") throw error; }
   }
   return data;
 }
@@ -337,6 +347,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
   const order = await db.transaction(async (tx) => {
     const [o] = await tx.select().from(orders).where(and(eq(orders.number,number),eq(orders.storeId,getStore().id))).for("update");
     if (!o) throw new Error("not_found");
+    if (actor === "customer_checkout" && (o.status !== "pending_payment" || o.paymentStatus !== "failed")) throw new Error("bad_transition");
     if (externalBank(o.bankProvider)) {
       const [last] = await tx.select().from(payments).where(eq(payments.orderId, o.id)).orderBy(desc(payments.createdAt)).limit(1);
       if (last?.hubPending || (o.status === "pending_payment" && (to !== "cancelled" || (last && !["failed", "cancelled"].includes(last.status))))) throw new Error("bad_transition");
