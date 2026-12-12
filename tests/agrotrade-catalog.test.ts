@@ -1,3 +1,4 @@
+import { machineMenu, seasonAt } from "../src/presentations/agrotrade/selection";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -73,5 +74,24 @@ test("size links lead to the exact tire facet, without tubes, hidden sizes or du
   for (const size of sizes) {
     const results = applyQuery(tires, parseQuery({ tire_size: size }, catalog), catalog);
     assert.ok(results.length && results.every(p => p.attributes.tire_size === size));
+  }
+});
+
+test("saved machines list only exact published Khidi fits, with neither hidden nor duplicate parts", () => {
+  const machine = visible.find(p => p.product_type === "MOTOBLOCK" && p.model && p.brand)!;
+  const tire = visible.find(p => p.product_type === "TIRE")!;
+  const relation = {type: "fits" as const, product_id:machine.id};
+  const records = [machine, {...tire, relations:[relation,relation]},
+    {...tire,id:"at-901",visible:false,relations:[relation]},
+    {...tire,id:"at-902",relations:[{type:"same_size" as const, product_id:machine.id}]}];
+  assert.deepEqual(machineMenu(records, "file")[0].parts, []);
+  assert.deepEqual(machineMenu(records, "khidi_api")[0].parts, [{slug:tire.slug,name:tire.name,group:"საბურავები და დისკები"}]);
+  assert.deepEqual(machineMenu([{...machine,visible:false},tire],"khidi_api"), []);
+});
+
+test("seasonal guides follow the calendar in Georgia, including rollover at local midnight", () => {
+  for (const [time,type] of [["03-31T19:59","MOTOBLOCK"],["03-31T20:00","SPRAYER"],
+    ["05-31T20:00","WATER_PUMP"],["08-31T20:00","FEED_MILL"],["10-31T20:00","MOTOBLOCK"]]) {
+    assert.equal(seasonAt(Date.parse("2026-"+time+"Z")).type,type);
   }
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type TouchEvent } from "react";
 import Link from "next/link";
 import { Arrow } from "./Brand";
 import { FieldPhotos } from "./FieldPhotos";
@@ -25,14 +25,32 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
   const [selection, select] = useState(pages[0]?.id);
   const active = pages.find(page => page.id === selection) ?? pages[0];
   const panelId = useId();
-  const panel = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const { scene, types } = active;
 
   function turnTo(id: string) {
     select(id);
-    if (panel.current && panel.current.getBoundingClientRect().top < 0) {
-      panel.current.scrollIntoView({ block: "start" });
-    }
+    const row = strip.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const entry = row.children[pages.findIndex(page => page.id === id)];
+    if (!entry) return;
+    const box = entry.getBoundingClientRect();
+    row.scrollLeft += box.x - row.getBoundingClientRect().x - (row.clientWidth - box.width) / 2;
+  }
+
+  function swipe(event: TouchEvent) {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || event.touches.length || !event.changedTouches.length) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.6 * Math.abs(dy)) return;
+    swiped.current = true;
+    const index = (pages.indexOf(active) + (dx < 0 ? 1 : -1) + pages.length) % pages.length;
+    turnTo(pages[index].id);
   }
 
   return <section id="catalog" className={css.spread} aria-label={title}>
@@ -41,7 +59,7 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
         <h2>{title}</h2>
         <Link href="/search">ყველა <Arrow diagonal/></Link>
       </div>
-      <div className={css.entries}>
+      <div ref={strip} className={css.entries}>
         {pages.map((page, i) => <div className={css.entry} data-selected={page === active} key={page.id}>
           <button type="button" aria-pressed={page === active} aria-controls={panelId} onClick={() => turnTo(page.id)}>
             <span className={css.number} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
@@ -53,8 +71,20 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
         </div>)}
       </div>
     </div>
-    <div className={css.page} ref={panel} id={panelId} aria-live="polite" aria-atomic="true">
-      <Link className={css.field} data-region={scene?.file} href={active.href} prefetch={false}>
+    <div className={css.page} id={panelId} aria-live="polite" aria-atomic="true">
+      <Link className={css.field} data-region={scene?.file} href={active.href} prefetch={false}
+        onPointerDown={() => { swiped.current = false; }}
+        onTouchStart={event => {
+          swiped.current = false;
+          const point = event.touches[0];
+          touch.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+        }}
+        onTouchCancel={() => { touch.current = null; }}
+        onTouchEnd={swipe}
+        onClick={event => {
+          if (swiped.current && event.detail > 0) event.preventDefault();
+          swiped.current = false;
+        }}>
         {scene && <>
           <FieldPhotos scene={scene} pages={pages}/>
           <Locator scene={scene}/>

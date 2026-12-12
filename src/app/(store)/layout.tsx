@@ -33,7 +33,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <EquipmentSelection storeId={store.id}><CatalogPanelProvider>
       <DecisionLinkSignals />
       <Suspense><ScheduledRefresh/></Suspense>
-      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<><Suspense><DeliveryNotice/></Suspense><Suspense><Header /></Suspense></>} footer={<Footer />}>{children}</Shell>
+      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<>{presentation !== "agrotrade" && <Suspense><DeliveryNotice/></Suspense>}<Suspense><Header /></Suspense></>} footer={<Footer />}>{children}</Shell>
       </CatalogPanelProvider></EquipmentSelection>
       </ChoiceProvider>
     </CartProvider>

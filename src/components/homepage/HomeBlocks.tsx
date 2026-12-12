@@ -1,3 +1,4 @@
+import { cardDetails } from "@/lib/catalog/card-details";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import Image, { getImageProps } from "next/image";
@@ -71,9 +72,10 @@ export function HomeDecisions({ model }: Props) {
 /** The existing editorial block order, conditions and actions remain shared until a real experiment requires a new composition. */
 export function HomeProductCards({ products, model }: { products: Product[]; model: HomePresentationModel }) {
   const { available, badges, brands, review } = model;
+  const facts = cardDetails(products);
   const rodo = getStorefrontPresentation() === "rodo";
-  return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4} data-home-products="" tabIndex={rodo ? 0 : undefined} aria-label={rodo ? "პროდუქტების სია" : undefined}>
-    {products.map(p => <li key={p.id}><ProductCard p={p} badge={badges.byId.get(p.id)} available={available}
+  return <div className={grid.gridFrame}><ul className={grid.grid} data-columns={4} data-home-products="" aria-label={rodo ? "პროდუქტების სია" : undefined}>
+    {products.map(p => <li key={p.id}><ProductCard p={p} facts={facts.get(p.id)} badge={badges.byId.get(p.id)} available={available}
       brand={p.brand ? brands.get(p.brand) ?? p.brand : null} review={review}/></li>)}
   </ul></div>;
 }

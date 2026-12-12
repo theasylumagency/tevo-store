@@ -23,7 +23,7 @@ export async function Header() {
   const [nav, { catalog, visible }, {contact}] = await Promise.all([getNavigation(), getIndex(), getSettings()]);
   const review = store.showReview && <div className="bg-warn-soft px-4 py-2 text-center text-sm leading-5 text-warn">{t("review.banner")}</div>;
   const navigation = <StoreNavigation presentation={presentation} contact={contactPresentation(contact)} maxQuantity={store.maxQuantityPerLine} storeName={store.name} nav={nav} searchIndex={createSearchIndex(catalog, visible)} />;
-  if (presentation === "agrotrade") return <AgrotradeHeader review={store.showReview}>{navigation}</AgrotradeHeader>;
+  if (presentation === "agrotrade") return <AgrotradeHeader review={store.showReview} contact={contactPresentation(contact)}>{navigation}</AgrotradeHeader>;
   if (presentation === "rodo") return <RodoHeaderFrame review={review}>{navigation}</RodoHeaderFrame>;
   if (presentation === "asylum-lab") return <LabHeaderFrame review={review}>{navigation}</LabHeaderFrame>;
   return <header data-storefront-header="standard" className="relative z-30 border-b border-line bg-surface">{review}{navigation}</header>;
