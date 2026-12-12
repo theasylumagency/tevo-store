@@ -14,7 +14,7 @@ import ui from "@/components/storefront/foundation.module.css";
 import css from "./mega-panel.module.css";
 
 type Close=()=>void;
-export function WorkView({index,initialTask,close,openEquipment,maxQuantity}:{index:CatalogSearchIndex;initialTask?:string;close:Close;openEquipment:(task:string)=>void;maxQuantity:number}) {
+export function WorkView({index,initialTask,close,openEquipment,maxQuantity,soilGuide}:{soilGuide?:boolean;index:CatalogSearchIndex;initialTask?:string;close:Close;openEquipment:(task:string)=>void;maxQuantity:number}) {
   const tasks=DECISION_TASKS.filter(t=>t.id!=="parts"&&workGroups(t,index,"all",null).length>0);
   const [taskId,setTaskId]=useState(initialTask&&tasks.some(t=>t.id===initialTask)?initialTask:"");
   const [detail,setDetail]=useState(Boolean(taskId));
@@ -48,6 +48,7 @@ export function WorkView({index,initialTask,close,openEquipment,maxQuantity}:{in
       {task?<>
         <button type="button" className={css.mobileBack} onClick={back}><ChevronIcon size={16} className="rotate-180"/>ყველა სამუშაო</button>
         <header className={css.heading}><h3>{task.title}</h3><p>{task.intro}</p></header>
+        {soilGuide && task.id === "soil" && <Link href="/choose/soil" onNavigate={close} className={ui.primaryAction}>მოტობლოკის შერჩევა ნაკვეთის მიხედვით</Link>}
         <div className={css.chips} aria-label="რა გჭირდება">
           {([["all","ყველა ვარიანტი"],["machine","ტექნიკას ვეძებ"],["existing","ტექნიკა უკვე მაქვს"]] as const).map(([v,label])=>
             <button key={v} type="button" aria-pressed={need===v} className={css.chip} onClick={()=>{setNeed(v);if(v==="existing")openEquipment(task.id);}}>{label}</button>)}
@@ -178,7 +179,7 @@ export function EquipmentView({ index, close, modelId, initialBrand, taskContext
       : !current ? <p role="status" className={ui.notice}>მონაცემები მოწმდება…</p>
       : current.error ? <div className={css.empty}><h3>{current.error==="missing"?"მოდელი აღარ ჩანს კატალოგში":"მონაცემები ვერ ჩაიტვირთა"}</h3><p>თავსებადობაზე დასკვნას ვერ გავაკეთებთ.</p>{current.error==="failed" && <button type="button" className={ui.secondaryAction} onClick={()=>{setState(null);setRetry(n=>n+1);}}>ხელახლა ცდა</button>}{contactAvailable&&<Link href="/info/contact" onNavigate={close} className={ui.quietAction}>დაგვიკავშირდი</Link>}</div>
       : current.result && <>
-        <header className={css.heading}><p>შენი ტექნიკა</p><h3>{current.result.machine.name}</h3><Link href={current.result.machine.href} onNavigate={close} className={ui.quietAction}>მოდელის მონაცემები</Link></header>
+        <header className={css.heading}><p>შენი ტექნიკა</p><h3>{options.find(p=>p.id===id)?.variantLabel ?? current.result.machine.name}</h3><Link href={current.result.machine.href} onNavigate={close} className={ui.quietAction}>მოდელის მონაცემები</Link></header>
         {saved.includes(id) ? <p className="text-sm font-semibold text-accent">შენახულია ამ ბრაუზერში</p> : <button type="button" data-testid="save-equipment" className={ui.secondaryAction} disabled={saved.length>=10} onClick={()=>persist(id, true)}>ჩემი ტექნიკის შენახვა</button>}
         {current.result.candidates.length===0 && <div className={ui.notice}>ამ მოდელისთვის ნაწილი ჯერ ვერ მოვძებნეთ. თუ კონკრეტულ ნაწილს ეძებ, მოგვწერე მისი დასახელება და ტექნიკის მოდელი.</div>}
         {headings.map(h=>{const items=current.result!.candidates.filter(c=>c.evidence===h.evidence);return items.length>0&&<section key={h.evidence} className={css.role} data-evidence={h.evidence}>

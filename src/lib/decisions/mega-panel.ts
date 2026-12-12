@@ -20,7 +20,8 @@ export function machineTypes() {
 }
 export function equipmentOptions(index: CatalogSearchIndex): SearchDocument[] {
   const types = machineTypes();
-  return index.products.filter(p => p.brandId && p.model?.trim() && types.has(p.typeId)).sort((a,b)=>a.name.localeCompare(b.name,"ka"));
+  return index.products.filter(p => p.brandId && p.model?.trim() && types.has(p.typeId))
+    .map(p => p.variantLabel ? { ...p, name: p.variantLabel } : p).sort((a,b)=>a.name.localeCompare(b.name,"ka"));
 }
 export function workGroups(task: DecisionTask, index: CatalogSearchIndex, need: WorkNeed, budget: number | null) {
   const roles: { role: WorkRole; types: readonly string[] }[] = [

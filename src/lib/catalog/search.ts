@@ -1,3 +1,4 @@
+import { variantLabels } from "./variant-labels";
 import type { Catalog, Product } from "./types";
 import { intentProducts, knownIntent, isIntent, MAX_QUERY } from "./search-intent";
 import { translit } from "../translit";
@@ -8,6 +9,7 @@ export interface SearchDocument {
   slug: string;
   name: string;
   model: string | null;
+  variantLabel?: string;
   brandId: string | null;
   brandName: string | null;
   typeId: string;
@@ -61,6 +63,7 @@ const TYPE_ALIASES: Record<string, string[]> = { MOTOBLOCK: ["კულტივ
 
 export function createSearchIndex(catalog: Catalog, products: Product[] = catalog.products): CatalogSearchIndex {
   const visible = products.filter((product) => product.visible);
+  const labels = variantLabels(visible);
   const brands = new Map(catalog.brands.map((brand) => [brand.id, brand]));
   const count = (key: "product_type" | "category", id: string) => visible.filter((p) => p[key] === id).length;
   return {
@@ -68,6 +71,7 @@ export function createSearchIndex(catalog: Catalog, products: Product[] = catalo
       const image = p.media.find((m) => m.role === "main") ?? p.media[0];
       return {
         id: p.id, slug: p.slug, name: p.name, model: p.model,
+        ...(labels.has(p.id) ? { variantLabel: labels.get(p.id) } : {}),
         brandId: p.brand, brandName: p.brand ? brands.get(p.brand)?.name ?? p.brand : null,
         typeId: p.product_type, categoryId: p.category,
         price: p.price.promo ?? p.price.base, image: image ? `/media/${image.file}` : null,

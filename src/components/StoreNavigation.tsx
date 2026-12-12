@@ -178,7 +178,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
 
             </>}
             {open && <div hidden={view!=="work"} className={view==="work"?mega.pane:undefined}>
-              <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
+              <WorkView soilGuide={presentation==="agrotrade"} index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
             </div>}
             {open && <div hidden={view!=="equipment"} className={view==="equipment"?mega.pane:undefined}>
               <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>

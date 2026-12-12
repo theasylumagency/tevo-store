@@ -1,3 +1,5 @@
+import { getStorefrontPresentation } from "@/config/presentation";
+import { SoilGuide } from "@/presentations/agrotrade/SoilGuide";
 import { Suspense } from "react";
 import Link from "next/link";
 import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
@@ -27,6 +29,9 @@ async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">
     <Breadcrumbs items={[{ href: "/", label: "მთავარი" }, { href: "/choose", label: "არჩევა სამუშაოს მიხედვით" }, { label: task.title }]} />
     <div className={css.page}>
       <DecisionSignals key={task.id} events={[task.event]} />
+      {getStorefrontPresentation() === "agrotrade" && task.id === "soil" && products.length > 0
+        ? <Suspense fallback={<ListingSkeleton/>}><SoilGuide {...{ task, products, groups, searchParams }}/></Suspense>
+        : <>
       <header className={css.heading}>
         <h1 className={ui.pageTitle}>{task.title}</h1><p className={ui.lead}>{task.intro}</p>
         <div className={ui.actions}><a href="#task-products" className={ui.primaryAction}>პროდუქტების ნახვა</a><Link href="/choose" className={ui.quietAction}>სხვა სამუშაო</Link></div>
@@ -56,6 +61,7 @@ async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">
           <div className={ui.actions}><Link href="/compare" className={ui.secondaryAction}>შედარების ნახვა</Link><Link href="/saved" className={ui.quietAction}>შენახული პროდუქტები</Link></div>
         </> : <div className={ui.state}><p className={ui.stateTitle}>ამ ჯგუფის პროდუქტები ჯერ არ ჩანს</p><p className={ui.stateCopy}>ეს არ ნიშნავს, რომ სამუშაოს შესრულება შეუძლებელია. სხვა არჩევანისთვის გამოიყენე კატალოგი ან დაუკავშირდი მაღაზიას.</p><StoreCatalogLink className={ui.secondaryAction}>სრული კატალოგი</StoreCatalogLink></div>}
       </section>
+      </>}
       <DecisionFeedback key={task.id} area="task" />
     </div>
   </>;

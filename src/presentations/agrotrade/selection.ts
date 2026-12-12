@@ -1,3 +1,4 @@
+import { variantLabels } from "@/lib/catalog/variant-labels";
 import { tbilisiDay } from "@/lib/badges/model";
 import type { Product } from "@/lib/catalog/types";
 import { isEquipmentComponent, machineTypes } from "@/lib/decisions/mega-panel";
@@ -13,10 +14,11 @@ export type Machine = { id: string; name: string; parts: Part[] };
 /** An exact published part → machine link is required. Sizes and model codes alone cannot establish fit. */
 export function machineMenu(products: Product[], sourceKind: string) {
   const types = machineTypes();
+  const labels = variantLabels(products);
   const models = new Map<string, Machine>();
   for (const p of products) {
     if (p.visible && p.brand && p.model?.trim() && types.has(p.product_type)) {
-      models.set(p.id, { id: p.id, name: p.name, parts: [] });
+      models.set(p.id, { id: p.id, name: labels.get(p.id) ?? p.name, parts: [] });
     }
   }
   if (sourceKind === "khidi_api") {
