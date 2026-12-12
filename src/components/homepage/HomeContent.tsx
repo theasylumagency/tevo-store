@@ -1,4 +1,5 @@
 import { getStorefrontPresentation, isIndustrialPresentation } from "@/config/presentation";
+import { AgrotradeHome } from "@/presentations/agrotrade/Home";
 import { StandardHome } from "@/presentations/standard/Home";
 import { AsylumHome } from "@/presentations/asylum-lab/Home";
 import { RodoHome } from "@/presentations/rodo/Home";
@@ -11,6 +12,7 @@ import { buildIronCards } from "@/lib/homepage/iron";
 export async function HomeContent(input: HomeContentInput) {
   const presentation = getStorefrontPresentation();
   const model = await prepareHome(input);
+  if (presentation === "agrotrade") return <AgrotradeHome model={model}/>;
   if (isIndustrialPresentation(presentation)) {
     const Home = presentation === "rodo" ? RodoHome : AsylumHome;
     const { catalog, visible } = await getIndex();
