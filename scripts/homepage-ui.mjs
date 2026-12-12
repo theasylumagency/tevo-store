@@ -327,15 +327,19 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
       assert.deepEqual(await ironIds(home), initialIron);
       if (process.env.STOREFRONT_PRESENTATION === "rodo") {
         await assertIronComposition(home, initialIron.length);
-        for (const selector of ["[data-iron-grid]", "[data-home-products]"]) {
-          const shelf = home.locator(selector).first();
-          const readable = await shelf.evaluate(grid => {
-            const width = grid.firstElementChild.getBoundingClientRect().width;
-            return width > grid.clientWidth * 0.75 && width < grid.clientWidth
-              && grid.scrollWidth > grid.clientWidth && getComputedStyle(grid).scrollSnapType.startsWith("x");
-          });
-          assert.ok(readable, `${selector} shows a readable card with room to preview the next one`);
-        }
+        const diagrams = home.locator("[data-iron-grid]").first();
+        assert.ok(await diagrams.evaluate(grid => {
+          const width = grid.firstElementChild.getBoundingClientRect().width;
+          return width > grid.clientWidth * 0.75 && width < grid.clientWidth
+            && grid.scrollWidth > grid.clientWidth && getComputedStyle(grid).scrollSnapType.startsWith("x");
+        }), "diagram carousel previews the next item");
+        const products = home.locator("[data-home-products]").first();
+        assert.ok(await products.evaluate(grid => {
+          const boxes = [...grid.children].map(card => card.getBoundingClientRect());
+          return boxes.length > 0 && grid.scrollWidth <= grid.clientWidth + 1 &&
+            boxes.every((box, index) => box.width >= grid.clientWidth - 1 &&
+              (!index || box.top >= boxes[index - 1].bottom - 1));
+        }), "mobile product cards use a single full-width vertical list");
         const paths = home.getByTestId("decision-entry").locator("[data-lab-path-grid]");
         assert.equal(await paths.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length), 2, "two visible columns on mobile");
       } else await assertIronComposition(home, 1);

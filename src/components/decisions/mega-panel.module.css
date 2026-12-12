@@ -1,5 +1,32 @@
-.tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap: .4rem; padding:.5rem 1rem; border-bottom:1px solid var(--line); background:var(--surface); flex-shrink:0; }
-.tab { min-width:0; min-height:48px; padding:.55rem .3rem; border-radius:var(--store-radius); font-weight:600; font-size:.875rem; color:var(--ink-2); border:1px solid transparent; overflow-wrap:anywhere; text-align:center; }
+/* One viewport-sized frame. The lists, never the dialog itself, own scrolling. */
+.dialog {
+  inset: 0; margin: auto; width: 100%; max-width: 100%;
+  height: 100dvh; max-height: 100dvh; border-radius: 0;
+}
+.frame { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top); }
+.top { display: flex; align-items: center; justify-content: space-between; flex: none; padding: .45rem 1rem; }
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.categories { display: none; }
+.back {
+  display: flex; align-items: center; gap: .5rem; color: var(--accent); font-size: .875rem; font-weight: 650;
+  min-height: 48px; margin-bottom: .7rem; position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--line); width: 100%;
+}
+.browse { display: inline-flex; align-items: center; gap: .6rem; padding: .6rem 1rem; min-height: 44px;
+  border-radius: var(--store-radius); background: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: .9rem; }
+.browse:hover { text-decoration: underline; }
+.help { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-top: 1px solid var(--line); background: var(--bg);
+  padding: .35rem 1.25rem max(.35rem,env(safe-area-inset-bottom)); }
+@media (min-width:1024px) {
+  .dialog { width: min(1180px, 100% - 2rem); height: min(770px, 100dvh - 2rem); border-radius: var(--store-radius-lg); }
+  .top { padding: .6rem 1.5rem 0; }
+  .body { display: flex; flex-direction: column; overflow: hidden; }
+  .categories, .pane { flex: 1; min-height: 0; }
+  .categories { display: grid; grid-template-columns: 310px minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .categories > *, .work > *, .equipment > * { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .help { flex: none; padding-inline: 1.5rem; }
+}
+.tabs { display:grid; grid-template-columns:1.25fr 1fr 1.2fr; gap:.2rem; padding:0 .6rem .5rem; border-bottom:1px solid var(--line); background:var(--surface); flex-shrink:0; }
+.tab { min-width:0; min-height:44px; padding:.4rem .1rem; border-radius:var(--store-radius); font-weight:600; font-size:clamp(.72rem,3.5vw,.9rem); color:var(--ink-2); border:1px solid transparent; overflow-wrap:normal; text-align:center; }
 .tab[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
 .work,.equipment { display:grid; align-items:start; min-width:0; }
 .rail,.equipmentControls { display:grid; align-content:start; gap:.5rem; padding:1rem; min-width:0; border-bottom:1px solid var(--line); }
@@ -37,7 +64,7 @@
 @media (min-width:1024px) {
  .tabs { padding:.75rem 1.5rem; }
  .tab { font-size:1rem; }
- .work,.equipment { grid-template-columns:minmax(250px,32%) minmax(0,1fr); min-height:420px; }
+ .work,.equipment { grid-template-columns:minmax(250px,32%) minmax(0,1fr); height:100%; grid-template-rows:minmax(0,1fr); align-items:stretch; }
  .rail,.equipmentControls { border-bottom:0; border-right:1px solid var(--line); background:var(--bg); height:100%; padding:1.25rem; }
  .content { padding:1.5rem 2rem; }
 }
@@ -86,4 +113,13 @@
 }
 @container (min-width:900px) {
  .homeGrid[data-contact="false"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+@media (max-height: 480px) {
+  .top { padding-block: 0; }
+  .tabs { padding-block: .125rem; }
+  .dialog { height: 100dvh; }
+}
+@media (max-width: 345px) {
+  .tabs { padding-inline: .2rem; gap: 0; grid-template-columns: 1.35fr 1fr 1fr; }
 }

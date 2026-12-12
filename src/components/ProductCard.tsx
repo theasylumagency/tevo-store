@@ -1,3 +1,4 @@
+import { cardIdentity, type CardDetails } from "@/lib/catalog/card-details";
 import type { ProductBadges } from "@/lib/badges/model";
 import { ProductBadge } from "./badges/ProductBadge";
 import Link from "next/link";
@@ -10,30 +11,34 @@ import { t } from "@/i18n";
 import { formatSpec, productHighlights } from "@/lib/catalog/product-presentation";
 import css from "./storefront/catalog.module.css";
 
-export function ProductCard({ p, brand, available, review, badge }: {
+export function ProductCard({ p, brand, available, review, badge, facts }: {
   p: Product;
   brand: string | null;
   available: Set<string>;
   review?: boolean;
   showDetails?: boolean;
   badge?: ProductBadges;
+  facts?: CardDetails;
 }) {
   const img = mainImage(p);
-  const details = productHighlights(p);
+  const details = facts?.specs ?? productHighlights(p);
+  const identity = cardIdentity(p, brand);
+  const description = facts?.feature ?? p.subtitle?.split("·").map(s => s.trim()).filter(s =>
+    s && !p.name.includes(s) && !details.some(f => formatSpec(f) === s)).join(" · ");
   return (
     <article className={css.card} data-product-card={p.id}>
       <Link href={`/p/${p.slug}`} className={css.cardLink}>
       <ProductImage item={img} alt={p.name} available={!!img && available.has(img.file)}
-                    sizes="(min-width:1280px) 290px, (min-width:1024px) 25vw, (min-width:720px) 32vw, (min-width:384px) 46vw, 92vw" className={css.photo} />
+                    sizes="(min-width:1280px) 290px, (min-width:1024px) 25vw, (min-width:800px) 32vw, (min-width:640px) 47vw, 94vw" className={css.photo} />
       <div className={css.cardBody}>
         <div className={css.cardIdentity} data-card-zone="identity">
-        <span className={css.identity}>
-          {brand && <span className={css.brand}>{brand}</span>}
-          {p.model && <span className={css.model}><span className="sr-only">მოდელი: </span>{p.model}</span>}
-        </span>
+        {(identity.brand || identity.model) && <span className={css.identity}>
+          {identity.brand && <span className={css.brand}>{identity.brand}</span>}
+          {identity.model && <span className={css.model}><span className="sr-only">მოდელი: </span>{identity.model}</span>}
+        </span>}
         {badge && <ProductBadge data={badge}/>}
         <span className={css.name}>{p.name}</span>
-        {p.subtitle && <span className={css.subtitle}>{p.subtitle}</span>}
+        {description && <span className={css.subtitle}>{description}</span>}
         </div>
         <div className={css.specSlot} data-card-zone="specs">
         {details.length > 0 && <dl className={css.specs}>{details.map(s => <div key={s.key}>
