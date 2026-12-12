@@ -58,7 +58,8 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   const [mobileCategory, setMobileCategory] = useState<string | null>(null);
   const lastMobileCategory = useRef<string | null>(null);
   const dialogId = useId();
-  const anchorRef=useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const listPosition = useRef(0);
 
   useLayoutEffect(() => {
     return () => {
@@ -84,6 +85,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
 
   function close() { panel?.closePanel(); setMobileCategory(null); lastMobileCategory.current = null; }
   function changeView(next: PanelView, task?:string) {
+    body.current?.scrollTo(0, 0);
     panel?.openPanel(next, task ?? panel.selection?.task, panel.selection?.brand);
     void reportDecisionEvent(next === "categories" ? "mega_categories" : next === "work" ? "mega_work" : "mega_equipment");
   }
@@ -98,17 +100,14 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   }
 
   return (
-    <div ref={anchorRef} className={industrial ? "relative z-40 bg-bg" : "relative z-40 bg-surface"}>
+    <div className={industrial ? "relative z-40 bg-bg" : "relative z-40 bg-surface"}>
       <Navigation storeName={storeName} searchIndex={searchIndex} quickLinks={quickLinks} contact={contact} catalogOpen={open} dialogId={dialogId} onOpenCatalog={openCatalog}/>
 
-
-      <OverlayDialog anchorRef={anchorRef} id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`} className={"inset-y-0 left-0 m-0 h-dvh w-full max-w-[440px] rounded-none lg:inset-x-4 lg:top-[var(--dialog-top,2rem)] lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[var(--dialog-height,calc(100dvh-64px))] lg:w-[calc(100%-32px)] lg:max-w-[1180px] lg:rounded-2xl" + (industrial ? " " + theme.theme : "")}>
-        <div className="flex h-full min-h-0 flex-col lg:max-h-[calc(100dvh-64px)]">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 lg:px-6 lg:py-5">
-            <div>
-              <h2 id={`${dialogId}-title`} className="text-xl font-bold">{text.catalog}</h2>
-              <p className="mt-1 text-sm text-ink-2">ერთი კატალოგი · აირჩიე შენთვის მოსახერხებელი ხედი</p>
-            </div>
+      <OverlayDialog id={dialogId} open={open} onClose={close} labelledBy={`${dialogId}-title`}
+        className={mega.dialog + (industrial ? " " + theme.theme : "")}>
+        <div className={mega.frame}>
+          <div className={mega.top}>
+            <h2 id={`${dialogId}-title`} className="text-xl font-bold">{text.catalog}</h2>
             <button type="button" onClick={close} aria-label={text.closeCatalog} data-dialog-autofocus className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line text-ink-2 transition-colors hover:bg-bg"><CloseIcon /></button>
           </div>
 
@@ -116,65 +115,79 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
             {([["categories","კატეგორიები"],["work","სამუშაო"],["equipment","ჩემი ტექნიკა"]] as const).map(([id,label])=>
               <button key={id} type="button" data-testid={"mega-tab-"+id} aria-pressed={view===id} className={mega.tab} onClick={()=>changeView(id)}>{label}</button>)}
           </nav>
-          {view === "categories" && <>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:hidden">
-            {mobileCurrent ? (
-              <div className="p-5">
-                <button type="button" onClick={() => { lastMobileCategory.current = mobileCurrent.id; setMobileCategory(null); }} ref={(node) => { if (node) node.focus(); }} className="mb-5 flex min-h-11 items-center gap-2 text-sm font-medium text-ink-2"><ChevronIcon size={16} className="rotate-180" />{text.catalogAll}</button>
-                <div className="mb-5 flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><CategoryIcon category={mobileCurrent.id} size={25} /></span><div><h3 className="text-lg font-bold leading-snug">{mobileCurrent.name}</h3><p className="mt-1 text-sm text-ink-2">{mobileCurrent.count} {text.products}</p></div></div>
-                <Link href={categoryHref(mobileCurrent)} onNavigate={close} className="mb-4 flex min-h-12 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{text.categoryAll}</Link>
-                <nav aria-label={mobileCurrent.name} className="divide-y divide-line">
-                  {mobileCurrent.types.map((type) => <Link key={type.id} href={typeHref(mobileCurrent, type)} onNavigate={close} className="flex min-h-16 items-center justify-between gap-3 py-3 text-base"><span>{type.name}</span><span className="rounded-md bg-bg px-2 py-1 text-sm text-ink-2">{type.count}</span></Link>)}
+          <div ref={body} className={mega.body}>
+            {view === "categories" && <>
+            <div className="lg:hidden">
+              {mobileCurrent ? (
+                <div className="px-4 pb-4">
+                  <button type="button" onClick={() => { lastMobileCategory.current = mobileCurrent.id; setMobileCategory(null); }} autoFocus className={mega.back}><ChevronIcon size={16} className="rotate-180" />{text.catalogAll}</button>
+                  <div className="mb-5 flex items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><CategoryIcon category={mobileCurrent.id} size={25} /></span><div><h3 className="text-lg font-bold leading-snug">{mobileCurrent.name}</h3><p className="mt-1 text-sm text-ink-2">{mobileCurrent.count} {text.products}</p></div></div>
+                  <Link href={categoryHref(mobileCurrent)} onNavigate={close} className="mb-4 flex min-h-12 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink">{text.categoryAll}</Link>
+                  <nav aria-label={mobileCurrent.name} className="divide-y divide-line">
+                    {mobileCurrent.types.map((type) => <Link key={type.id} href={typeHref(mobileCurrent, type)} onNavigate={close} className="flex min-h-16 items-center justify-between gap-3 py-3 text-base"><span>{type.name}</span><span className="rounded-md bg-bg px-2 py-1 text-sm text-ink-2">{type.count}</span></Link>)}
+                  </nav>
+                  <BrandLinks index={searchIndex} category={mobileCurrent} close={close}/>
+                </div>
+              ) : (
+                <nav aria-label={text.catalogAll} className="p-2.5">
+                  {nav.map((category) => <button key={category.id} type="button" onClick={() => {
+                      listPosition.current = body.current?.scrollTop ?? 0;
+                      body.current?.scrollTo(0, 0);
+                      setMobileCategory(category.id);
+                      setSelected(category.id);
+                    }}
+                    ref={node => {
+                      if (node && lastMobileCategory.current === category.id) {
+                        node.focus({ preventScroll: true });
+                        body.current?.scrollTo(0, listPosition.current);
+                        lastMobileCategory.current = null;
+                      }
+                    }}
+                    className="flex min-h-16 w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-bg">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-bg text-ink-2"><CategoryIcon category={category.id} size={24} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-[.94rem] font-medium leading-snug">{category.name}</span><span className="mt-1 block text-sm text-ink-2">{category.count} {text.products}</span></span>
+                    <ChevronIcon size={17} className="shrink-0 text-ink-2" />
+                  </button>)}
                 </nav>
-                <BrandLinks index={searchIndex} category={mobileCurrent} close={close}/>
-              </div>
-            ) : (
-              <nav aria-label={text.catalogAll} className="p-2.5">
-                {nav.map((category) => <button key={category.id} type="button" onClick={() => setMobileCategory(category.id)}
-                  ref={(node) => { if (node && lastMobileCategory.current === category.id) { node.focus(); lastMobileCategory.current = null; } }}
-                  className="flex min-h-[74px] w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-bg">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-bg text-ink-2"><CategoryIcon category={category.id} size={24} /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-base font-medium leading-snug">{category.name}</span><span className="mt-1 block text-sm text-ink-2">{category.count} {text.products}</span></span>
-                  <ChevronIcon size={17} className="shrink-0 text-ink-2" />
+              )}
+            </div>
+
+            {desktopCategory && <div className={mega.categories}>
+              <nav aria-label={text.catalogAll} className="border-r border-line bg-bg/70 p-3">
+                {nav.map((category) => <button type="button" key={category.id} onClick={() => { setSelected(category.id); setMobileCategory(category.id); }} aria-pressed={desktopCategory.id === category.id}
+                  className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors ${desktopCategory.id === category.id ? "bg-surface font-semibold text-accent shadow-sm" : "text-ink-2 hover:bg-surface"}`}>
+                  <CategoryIcon category={category.id} size={22} className="shrink-0" />
+                  <span className="flex-1 leading-relaxed">{category.name}</span>
+                  <ChevronIcon size={15} className={`shrink-0 ${desktopCategory.id === category.id ? "opacity-100" : "opacity-35"}`} />
                 </button>)}
               </nav>
-            )}
-          </div>
+              <section key={desktopCategory.id} aria-label={desktopCategory.name} className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+                  <div><h3 className="text-xl font-bold leading-relaxed">{desktopCategory.name}</h3><p className="mt-1 text-sm text-ink-2">{desktopCategory.count} {text.products}</p></div>
+                  <Link href={categoryHref(desktopCategory)} onNavigate={close} className={mega.browse}>
+                    {text.categoryAll}<ChevronIcon size={16}/>
+                  </Link>
+                </div>
+                <nav aria-label={desktopCategory.name} className="my-5 grid grid-cols-2 gap-3">
+                  {desktopCategory.types.map((type) => <Link key={type.id} href={typeHref(desktopCategory, type)} onNavigate={close} className="group min-h-20 rounded-xl border border-line p-3 transition-colors hover:border-accent/40 hover:bg-accent-soft/40"><span className="block text-base font-semibold leading-relaxed group-hover:text-accent">{type.name}</span><span className="mt-2 block text-sm text-ink-2">{type.count} {text.products}</span></Link>)}
+                </nav>
+                <BrandLinks index={searchIndex} category={desktopCategory} close={close}/>
+              </section>
+            </div>}
 
-          {desktopCategory && <div className="hidden min-h-0 flex-1 grid-cols-[310px_1fr] overflow-y-auto lg:grid">
-            <nav aria-label={text.catalogAll} className="border-r border-line bg-bg/70 p-3">
-              {nav.map((category) => <button type="button" key={category.id} onClick={() => setSelected(category.id)} aria-pressed={desktopCategory.id === category.id}
-                className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors ${desktopCategory.id === category.id ? "bg-surface font-semibold text-accent shadow-sm" : "text-ink-2 hover:bg-surface"}`}>
-                <CategoryIcon category={category.id} size={22} className="shrink-0" />
-                <span className="flex-1 leading-relaxed">{category.name}</span>
-                <ChevronIcon size={15} className={`shrink-0 ${desktopCategory.id === category.id ? "opacity-100" : "opacity-35"}`} />
-              </button>)}
+            </>}
+            {open && <div hidden={view!=="work"} className={view==="work"?mega.pane:undefined}>
+              <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
+            </div>}
+            {open && <div hidden={view!=="equipment"} className={view==="equipment"?mega.pane:undefined}>
+              <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
+            </div>}
+            <nav aria-label="მომხმარებლის დახმარება" className={mega.help}>
+              <StoreCatalogLink onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</StoreCatalogLink>
+              <Link href="/info/delivery" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.delivery}</Link>
+              {(contact.phone||contact.email)&&<Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>}
             </nav>
-            <section aria-label={desktopCategory.name} className="p-7">
-              <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
-                <div><h3 className="text-xl font-bold leading-relaxed">{desktopCategory.name}</h3><p className="mt-1 text-sm text-ink-2">{desktopCategory.count} {text.products}</p></div>
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><CategoryIcon category={desktopCategory.id} size={27} /></span>
-              </div>
-              <nav aria-label={desktopCategory.name} className="my-5 grid grid-cols-2 gap-3">
-                {desktopCategory.types.map((type) => <Link key={type.id} href={typeHref(desktopCategory, type)} onNavigate={close} className="group min-h-24 rounded-xl border border-line p-4 transition-colors hover:border-accent/40 hover:bg-accent-soft/40"><span className="block text-base font-semibold leading-relaxed group-hover:text-accent">{type.name}</span><span className="mt-2 block text-sm text-ink-2">{type.count} {text.products}</span></Link>)}
-              </nav>
-              <BrandLinks index={searchIndex} category={desktopCategory} close={close}/>
-              <Link href={categoryHref(desktopCategory)} onNavigate={close} className="inline-flex min-h-11 items-center rounded-xl bg-accent-soft px-4 text-sm font-semibold text-accent hover:bg-accent-soft/70">{text.categoryAll}</Link>
-            </section>
-          </div>}
-
-          </>}
-          {open && <div hidden={view!=="work"} className={view==="work"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
-            <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
-          </div>}
-          {open && <div hidden={view!=="equipment"} className={view==="equipment"?"min-h-0 flex-1 overflow-y-auto overscroll-contain":undefined}>
-            <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
-          </div>}
-          <nav aria-label="მომხმარებლის დახმარება" className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-line bg-bg/60 px-5 py-3 lg:px-6">
-            <StoreCatalogLink onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</StoreCatalogLink>
-            <Link href="/info/delivery" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.delivery}</Link>
-            {(contact.phone||contact.email)&&<Link href="/info/contact" onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">{text.contact}</Link>}
-          </nav>
+          </div>
         </div>
       </OverlayDialog>
     </div>

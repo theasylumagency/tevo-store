@@ -33,8 +33,8 @@
 .directoryLink { display: flex; min-width: 0; min-height: 72px; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--store-radius); background: var(--surface); font-size: 1rem; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .directoryLink:hover { border-color: var(--accent); color: var(--accent); }
 .directoryLink span:last-child { color: var(--ink-2); font-size: .875rem; font-weight: 400; flex-shrink: 0; }
-@container product-grid (min-width: 22rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; } .cardBody { padding: .875rem; } }
-@container product-grid (min-width: 43rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; } .cardBody { padding: 1rem; } }
+@container product-grid (min-width: 37rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; } .cardBody { padding: .875rem; } }
+@container product-grid (min-width: 47rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; } .cardBody { padding: 1rem; } }
 @container product-grid (min-width: 62rem) { .grid[data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 640px) { .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .directory { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -82,15 +82,26 @@
   :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .specSlot .specs > div:last-child { border-bottom: 0; }
   :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardFoot { margin-top: 0; padding-top: 0; }
   :is([data-storefront-shell="rodo"],[data-home-presentation="rodo"]) .cardCommerce .review { justify-self: start; }
-  @container product-grid (max-width: 37.99rem) {
-    [data-home-presentation="rodo"] .grid[data-home-products] {
-      grid-template-rows: repeat(5,auto); grid-auto-flow: column; row-gap: 0;
-    }
-    [data-home-presentation="rodo"] .grid[data-home-products] > li { margin-block-end: 0; }
-  }
 }
 
-/* RODO's four-product shelves remain one horizontal shelf on compact screens. */
 @container product-grid (min-width: 62rem) {
   [data-home-presentation="rodo"] .grid[data-home-products] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+
+
+@container product-grid (max-width: 36.999rem) {
+  .grid .photo { aspect-ratio: 3/2; max-height: 18rem; }
+  .grid .photo img { padding: .45rem; }
+  .grid .cardBody { padding: .75rem 1rem; gap: .35rem; }
+  .grid .name { font-size: 1.08rem; line-height: 1.4; }
+  .grid .specs { gap: .15rem; margin: 0; font-size: .84rem; }
+  .grid .specs > div { justify-content: space-between; padding-block: .1rem; }
+  .grid .specs dd { font-weight: 600; }
+  .grid .cardFoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .2rem .6rem; }
+  .grid .availability { font-size: .8rem; }
+  .grid [data-choice-actions] { padding: .5rem .85rem; }
+  [data-storefront-shell="rodo"] .grid .cardBody { padding-block: 0; gap: 0; }
+  [data-storefront-shell="rodo"] .grid .cardIdentity,
+  [data-storefront-shell="rodo"] .grid .cardCommerce { padding-block: .5rem; gap: .2rem; }
+  [data-storefront-shell="rodo"] .grid .specSlot .specs { padding-block: .15rem; }
 }

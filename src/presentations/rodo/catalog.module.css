@@ -34,3 +34,11 @@
   .hero .eyebrow, .hero h1, .hero p:not(.count) { grid-column: 1; }
   .count { grid-column: 2; grid-row: 2; align-self: center; }
 }
+
+@container (max-width: 39.99rem) {
+  .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; padding: .8rem 1rem; }
+  .hero .eyebrow, .hero p:not(.count) { display: none; }
+  .hero h1 { font-size: 1.5rem; }
+  .count strong { font-size: 1rem; }
+  .help { margin-top: .35rem; }
+}
