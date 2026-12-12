@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import sharp from "sharp";
 import type { Catalog, Product } from "../src/lib/catalog/types";
 import { applyQuery, parseQuery } from "../src/lib/catalog/filters";
 import { catalogPage, tireSizes } from "../src/presentations/agrotrade/catalog";
@@ -34,6 +35,19 @@ test("the regional catalogue pairs each scene with a real product type and keeps
     assert.equal(fallback.href, page.href);
   }
   assert.equal(files.size, navigation.length);
+});
+
+test("each mobile scene preserves the desktop framing with a smaller transfer", async () => {
+  for (const category of navigation) {
+    const name = catalogPage(category, visible).scene!.file + ".webp";
+    const desktop = readFileSync("public/agrotrade/regions/" + name);
+    const mobile = readFileSync("public/agrotrade/regions/mobile/" + name);
+    const [original, small] = await Promise.all([sharp(desktop).metadata(), sharp(mobile).metadata()]);
+    assert.equal(small.format, "webp", name);
+    assert.equal(small.width, 960, name);
+    assert.equal(original.width * small.height, original.height * small.width, name);
+    assert.ok(mobile.length < desktop.length / 2, name);
+  }
 });
 
 test("the price range uses sale prices and excludes hidden, unavailable and unconfirmed paired products", () => {

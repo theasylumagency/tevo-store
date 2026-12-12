@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Arrow } from "./Brand";
+import { FieldPhotos } from "./FieldPhotos";
 import type { catalogPage } from "./catalog";
 import css from "./store.module.css";
 
@@ -57,8 +57,7 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
     <div className={css.page} ref={panel} id={panelId} aria-live="polite" aria-atomic="true">
       <Link className={css.field} data-region={scene?.file} href={target.href} prefetch={false}>
         {scene && <>
-          <Image key={scene.file} className={css.scene} fill unoptimized fetchPriority="high" loading="eager"
-            src={"/agrotrade/regions/" + scene.file + ".webp"} alt={scene.caption} style={{objectPosition: scene.focus + " 37%"}}/>
+          <FieldPhotos scene={scene} pages={pages}/>
           <Locator scene={scene}/>
         </>}
         <div className={css.cover}>

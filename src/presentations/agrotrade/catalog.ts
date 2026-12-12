@@ -2,8 +2,9 @@ import type { NavigationCategory } from "@/components/StoreNavigation";
 import type { Product } from "@/lib/catalog/types";
 import { homeEligible, homePrice } from "@/lib/homepage/selection";
 import { formatPrice } from "@/lib/format";
+import type { regionPhotos } from "./regionPhotos";
 
-type Scene = { file: string; place: string; point: [number, number]; type: string; caption: string; focus: string };
+type Scene = { file: keyof typeof regionPhotos; place: string; point: [number, number]; type: string; caption: string; focus: string };
 const scenes: Partial<Record<string, Scene>> = {
   AGRI_MACHINERY: { file: "kakheti", place: "კახეთი", point: [102, 42], type: "MOTOBLOCK", caption: "ვენახში რიგებს შორის მიწის დამუშავება", focus: "51%" },
   FARM_EQUIPMENT: { file: "samtskhe", place: "სამცხე-ჯავახეთი", point: [60, 50], type: "FEED_MILL", caption: "ფერმერი მარცვლეულს ფქვავს", focus: "56%" },
