@@ -28,6 +28,18 @@ try {
       assert.equal(await page.locator("#catalog img").count(), 1);
     }
     assert.equal(photos.length, 8, "switching should not fetch another photo");
+    if (width === 390) {
+      await buttons.nth(7).click();
+      await front.waitFor();
+      const warmed = Promise.withResolvers();
+      page.on("response", response => {
+        if (region.test(response.url()) && photos.length === 16) warmed.resolve();
+      });
+      await page.setViewportSize({ width: 1440, height: 860 });
+      const timeout = setTimeout(() => warmed.reject(new Error("Missing full size scene after resize")), 10000);
+      await warmed.promise.finally(() => clearTimeout(timeout));
+      assert.equal(new Set(photos.map(r => r.url())).size, 16);
+    }
     await page.close();
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { catalogPage } from "./catalog";
 import { regionPhotos } from "./regionPhotos";
 import css from "./store.module.css";
@@ -10,17 +10,21 @@ type Scene = NonNullable<Page["scene"]>;
 const mobile = "(max-width: 875px)";
 
 // Wait for the first visible photo, then warm at most two images at low priority.
-function useWarmPhotos(pages: Page[], first?: Scene["file"]) {
+function useWarmPhotos(pages: Page[], current: Scene["file"]) {
+  const [started, setStarted] = useState(false);
+  // Orientation can change after several selections. Exclude the photo the <picture> is loading now.
+  const activeFile = useEffectEvent(() => current);
   useEffect(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (!first || connection?.saveData) return;
+    if (!started || connection?.saveData) return;
     const viewport = matchMedia(mobile);
     let generation = 0;
     function warm() {
       const batch = ++generation;
       const size = viewport.matches ? "mobile" : "desktop";
+      const visible = activeFile();
       const queue = pages.flatMap(({ scene }) =>
-        scene && scene.file !== first ? [regionPhotos[scene.file][size]] : []);
+        scene && scene.file !== visible ? [regionPhotos[scene.file][size]] : []);
       async function next() {
         while (batch === generation && queue.length) {
           const image = new Image();
@@ -39,19 +43,20 @@ function useWarmPhotos(pages: Page[], first?: Scene["file"]) {
       generation++;
       viewport.removeEventListener("change", warm);
     };
-  }, [first, pages]);
+  }, [started, pages]);
+  return useCallback(() => setStarted(true), []);
 }
 
 type LayerProps = {
   scene: Scene;
   layer: "back" | "front" | "incoming";
   onReady: (scene: Scene) => void;
-  onFirst: (file: Scene["file"]) => void;
+  onFirst: () => void;
 };
 
 function Photo({ scene, layer, onReady, onFirst }: LayerProps) {
   const ref = useRef<HTMLImageElement>(null);
-  const [source, setSource] = useState<"auto" | "desktop" | "failed">("auto");
+  const [source, setSource] = useState<"auto" | "desktop" | "mobile" | "failed">("auto");
   const urls = regionPhotos[scene.file];
 
   useEffect(() => {
@@ -69,18 +74,18 @@ function Photo({ scene, layer, onReady, onFirst }: LayerProps) {
         await img.decode();
       } catch {
         if (disposed || url !== img.currentSrc) return;
-        if (source === "auto" && url.endsWith(urls.mobile)) {
-          setSource("desktop");
+        if (source === "auto") {
+          setSource(url.endsWith(urls.mobile) ? "desktop" : "mobile");
           return;
         }
         // Keep the selected catalogue and its links usable even if both renditions fail.
         setSource("failed");
-        onFirst(scene.file);
+        onFirst();
         onReady(scene);
         return;
       }
       if (disposed || url !== img.currentSrc) return;
-      onFirst(scene.file);
+      onFirst();
       if (layer !== "incoming") return;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches && img.animate) {
         fade = img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out", fill: "forwards" });
@@ -104,19 +109,18 @@ function Photo({ scene, layer, onReady, onFirst }: LayerProps) {
   if (source === "failed") return null;
   return <picture>
     {source === "auto" && <source media={mobile} srcSet={urls.mobile}/>}
-    <img ref={ref} src={urls.desktop} width={1536} height={1024} fetchPriority="high" decoding="async"
-      aria-hidden={layer === "back" || undefined} alt={layer === "back" ? "" : scene.caption} className={css.scene} data-layer={layer}
+    <img key={source} ref={ref} src={source === "mobile" ? urls.mobile : urls.desktop}
+      width={1536} height={1024} fetchPriority="high" decoding="async"
+      alt={layer === "back" ? "" : scene.caption} className={css.scene} data-layer={layer}
       style={{ objectPosition: scene.focus + " 37%" }}/>
   </picture>;
 }
 
 export function FieldPhotos({ scene, pages }: { scene: Scene; pages: Page[] }) {
   const [base, setBase] = useState(scene);
-  const [first, setFirst] = useState<Scene["file"]>();
-  useWarmPhotos(pages, first);
-  const rememberFirst = useCallback((file: Scene["file"]) => setFirst(current => current ?? file), []);
+  const onFirst = useWarmPhotos(pages, scene.file);
   const switching = base.file !== scene.file;
-  const props = { onReady: setBase, onFirst: rememberFirst };
+  const props = { onReady: setBase, onFirst };
   return <>
     {switching && <Photo key={base.file} scene={base} layer="back" {...props}/>}
     <Photo key={scene.file} scene={scene} layer={switching ? "incoming" : "front"} {...props}/>
