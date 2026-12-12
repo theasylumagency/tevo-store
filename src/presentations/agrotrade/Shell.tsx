@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { Brand } from "./Brand";
 import type { ShellProps } from "@/presentations/contracts";
 import css from "./store.module.css";
 
@@ -21,7 +21,7 @@ export function AgrotradeFooter({ storeName, links, contact, payments }: {
 }) {
   return <footer data-storefront-footer="agrotrade" className={css.footer}>
     <div className={css.footGrid}>
-      <div><Link href="/" className={css.wordmark}>{storeName}</Link>{contact}</div>
+      <div><Brand name={storeName}/>{contact}</div>
       {links}<div className={css.footPay}><h2>გადახდა</h2>{payments}</div>
     </div>
   </footer>;
