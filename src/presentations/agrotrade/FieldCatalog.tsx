@@ -26,8 +26,7 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
   const active = pages.find(page => page.id === selection) ?? pages[0];
   const panelId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const { scene, feature, types, prices } = active;
-  const target = feature ?? { href: active.href, title: active.name, count: active.count };
+  const { scene, types } = active;
 
   function turnTo(id: string) {
     select(id);
@@ -55,23 +54,22 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
       </div>
     </div>
     <div className={css.page} ref={panel} id={panelId} aria-live="polite" aria-atomic="true">
-      <Link className={css.field} data-region={scene?.file} href={target.href} prefetch={false}>
+      <Link className={css.field} data-region={scene?.file} href={active.href} prefetch={false}>
         {scene && <>
           <FieldPhotos scene={scene} pages={pages}/>
           <Locator scene={scene}/>
         </>}
         <div className={css.cover}>
-          <h2>{target.title}</h2>
-          <div className={css.featureMeta}>
-            {prices && <span className={css.range}>{prices}</span>}
-            <span className={css.show}>{target.count} პროდუქტი <Arrow/></span>
-          </div>
+          <h2>{active.name}</h2>
+          <span className={css.show}>ყველა პროდუქტი ({active.count}) <Arrow/></span>
         </div>
       </Link>
-      <div className={css.related}>
-        {types.slice(0, 3).map(t => <Link href={t.href} key={t.href} prefetch={false}>{t.name}<Arrow diagonal/></Link>)}
-        <Link href={active.href} prefetch={false}>{types.length ? "ყველა" : active.name} ({active.count})<Arrow diagonal/></Link>
-      </div>
+      {types.length > 0 && <nav className={css.related} key={active.id} aria-label={active.name + " — ქვეკატეგორიები"}>
+        {types.map(t => <Link href={t.href} key={t.href} prefetch={false}
+          aria-label={t.name + " — " + t.count + " პროდუქტი"}>
+          <span>{t.name} <span className={css.typeCount}>({t.count})</span></span><Arrow diagonal/>
+        </Link>)}
+      </nav>}
     </div>
   </section>;
 }

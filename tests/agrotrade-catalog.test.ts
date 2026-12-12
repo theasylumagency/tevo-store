@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import sharp from "sharp";
-import type { Catalog, Product } from "../src/lib/catalog/types";
+import type { Catalog } from "../src/lib/catalog/types";
 import { applyQuery, parseQuery } from "../src/lib/catalog/filters";
 import { catalogPage, tireSizes } from "../src/presentations/agrotrade/catalog";
 
@@ -17,29 +17,29 @@ const navigation = catalog.categories.map(category => ({
   })).filter(t => t.count),
 }));
 
-test("the regional catalogue pairs each scene with a real product type and keeps category links", () => {
+test("each regional cover represents the whole category and exposes every visible type once", () => {
   const files = new Set<string>();
   for (const category of navigation) {
-    const page = catalogPage(category, visible);
-    assert.ok(page.scene && page.feature);
+    const page = catalogPage(category);
+    assert.ok(page.scene);
     assert.ok(existsSync("public/agrotrade/regions/" + page.scene.file + ".webp"));
     files.add(page.scene.file);
     assert.equal(page.href, "/catalog/" + category.slug);
-    assert.equal(page.feature.href, page.href + "/" + slug(page.scene.type));
-    assert.ok(page.feature.count > 0);
-    assert.equal(page.types.length, category.types.length - 1);
-    const fallback = catalogPage({ ...category, types: category.types.filter(t => t.id !== page.scene!.type) }, visible);
-    assert.equal(fallback.feature, undefined);
-    assert.equal(fallback.scene, undefined);
-    assert.equal(fallback.prices, null);
-    assert.equal(fallback.href, page.href);
+    assert.equal(page.name, category.name);
+    assert.equal(page.count, category.count);
+    assert.equal(page.types.length, category.types.length);
+    assert.equal(page.types.reduce((sum, type) => sum + type.count, 0), category.count);
+    for (const t of category.types) {
+      const href = page.href + "/" + t.slug;
+      assert.deepEqual(page.types.find(type => type.href === href), { name: t.name, count: t.count, href });
+    }
   }
   assert.equal(files.size, navigation.length);
 });
 
 test("each mobile scene preserves the desktop framing with a smaller transfer", async () => {
   for (const category of navigation) {
-    const name = catalogPage(category, visible).scene!.file + ".webp";
+    const name = catalogPage(category).scene!.file + ".webp";
     const desktop = readFileSync("public/agrotrade/regions/" + name);
     const mobile = readFileSync("public/agrotrade/regions/mobile/" + name);
     const [original, small] = await Promise.all([sharp(desktop).metadata(), sharp(mobile).metadata()]);
@@ -50,19 +50,18 @@ test("each mobile scene preserves the desktop framing with a smaller transfer", 
   }
 });
 
-test("the price range uses sale prices and excludes hidden, unavailable and unconfirmed paired products", () => {
-  const cat = navigation.find(c => c.id === "AGRI_MACHINERY")!;
-  const item = visible.find(p => p.product_type === "MOTOBLOCK")!;
-  const priced: Product = { ...item, price: { currency: "GEL", base: 580, promo: 450 }, availability: { status: "in_stock", available_to_sell: 1 } };
-  const excluded: Product[] = [
-    { ...priced, visible: false, price: { ...priced.price, promo: 1 } },
-    { ...priced, availability: { status: "out_of_stock" } },
-    { ...priced, availability: { status: "in_stock", available_to_sell: 0 } },
-    { ...priced, availability: { status: "confirm_with_store", available_to_sell: null } },
-  ];
-  assert.equal(catalogPage(cat, excluded).prices, null);
-  assert.equal(catalogPage(cat, [priced, ...excluded]).prices, "450 ₾");
-  assert.equal(catalogPage(cat, [priced, { ...priced, price: { ...priced.price, promo: null } }]).prices, "450 ₾ – 580 ₾");
+test("the irrigation cover follows the category even when the pictured type changes or is absent", () => {
+  const category = navigation.find(c => c.id === "SPRAYING_IRRIGATION")!;
+  const pumps = category.types.find(t => t.id === "WATER_PUMP")!;
+  const page = catalogPage(category);
+  assert.equal(page.types[0].href, page.href + "/" + pumps.slug);
+  assert.equal(page.types[0].count, pumps.count);
+  assert.ok(page.count > pumps.count);
+  const withoutPumps = catalogPage({ ...category, count: category.count - pumps.count, types: category.types.filter(t => t !== pumps) });
+  assert.equal(withoutPumps.count, page.count - pumps.count);
+  assert.equal(withoutPumps.href, page.href);
+  assert.equal(withoutPumps.scene, page.scene);
+  assert.ok(!withoutPumps.types.some(t => t.href === page.types[0].href));
 });
 
 test("size links lead to the exact tire facet, without tubes, hidden sizes or duplicates", () => {

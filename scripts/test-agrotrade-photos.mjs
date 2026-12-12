@@ -21,11 +21,30 @@ try {
     }
     const front = page.locator('#catalog img[data-layer="front"]');
     const buttons = page.locator("#catalog button");
+    const cover = page.locator("#catalog a[data-region]");
     for (const index of [1, 2, 3, 4, 5, 6, 7, 0]) {
-      await buttons.nth(index).click();
+      const button = buttons.nth(index);
+      await button.click();
       await front.waitFor();
       assert.equal(await front.evaluate(i => i.naturalWidth), width === 390 ? 960 : 1536);
       assert.equal(await page.locator("#catalog img").count(), 1);
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      const category = await button.evaluate(b => ({
+        name: b.lastElementChild.textContent,
+        href: b.nextElementSibling.getAttribute("href"),
+        count: Number(b.nextElementSibling.textContent),
+      }));
+      assert.equal(await cover.getAttribute("href"), category.href);
+      assert.equal(await cover.locator("h2").textContent(), category.name);
+      const text = await cover.innerText();
+      assert.ok(text.includes(`ყველა პროდუქტი (${category.count})`));
+      assert.doesNotMatch(text, /₾/);
+      const shortcuts = await page.locator("#catalog nav a").evaluateAll(links => links.map(link => ({
+        href: link.getAttribute("href"),
+        count: Number(link.textContent.match(/\((\d+)\)$/)?.[1]),
+      })));
+      assert.ok(shortcuts.every(t => t.href.startsWith(category.href + "/") && t.count > 0));
+      assert.equal(shortcuts.reduce((sum, t) => sum + t.count, 0), category.count);
     }
     assert.equal(photos.length, 8, "switching should not fetch another photo");
     if (width === 390) {
