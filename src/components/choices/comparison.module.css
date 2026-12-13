@@ -15,7 +15,8 @@
 .share label { font-size: .875rem; font-weight: 600; }
 .share input { min-width: 0; width: 100%; min-height: 48px; padding: .75rem; border: 1px solid var(--line); border-radius: var(--store-radius); background: var(--surface); color: var(--ink); font-size: 1rem; }
 .scrollHint { color: var(--ink-2); font-size: .875rem; line-height: 1.7; }
-.tableRegion { --comparison-label-width: 140px; --comparison-product-width: 224px; width: 100%; min-width: 0; max-height: min(56rem, max(28rem, 78dvh)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--store-radius-lg); background: var(--surface); scrollbar-gutter: stable; scroll-padding-inline-start: var(--comparison-label-width); }
+/* Anchor off-screen price labels to the scroll region, so wider tables never widen the document. */
+.tableRegion { position: relative; --comparison-label-width: 140px; --comparison-product-width: 224px; width: 100%; min-width: 0; max-height: min(56rem, max(28rem, 78dvh)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--store-radius-lg); background: var(--surface); scrollbar-gutter: stable; scroll-padding-inline-start: var(--comparison-label-width); }
 .tableRegion:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .table { width: 100%; min-width: calc(var(--comparison-label-width) + var(--comparison-columns) * var(--comparison-product-width)); border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: .875rem; line-height: 1.65; }
 .labelColumn { width: var(--comparison-label-width); }
@@ -55,11 +56,15 @@
   .tableRegion { --comparison-label-width: 96px; --comparison-product-width: 176px; max-height: max(28rem, 76dvh); border-radius: var(--store-radius); }
 }
 
+@media (max-width: 359px) {
+  .tableRegion { --comparison-label-width: 92px; --comparison-product-width: 156px; }
+  .table th, .table td { padding-inline: .55rem; }
+}
+
 /* RODO relative values are factual comparisons, never a good/bad ranking. */
 .baselineNote { color: var(--ink-2); font-size: .875rem; line-height: 1.65; margin-bottom: .5rem; }
 .baseline { display: inline-block; justify-self: start; padding: .2rem .45rem; background: var(--accent-soft); color: var(--ink); border-radius: 4px; font-size: .75rem; }
 .delta { display: inline-block; margin-inline-start: .4rem; padding: .15rem .35rem; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: var(--surface); font-family: var(--rodo-mono, monospace); font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.page[data-relative-differences] .tableRegion { position: relative; }
 .page[data-relative-differences] .table thead th { background: var(--rodo-paper-dim); }
 .page[data-relative-differences] .table .rowHeading { background: var(--rodo-paper); }
 .page[data-relative-differences] .different td { background: var(--rodo-paper-raised); font-weight: 600; }

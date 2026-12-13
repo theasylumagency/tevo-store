@@ -50,6 +50,28 @@ try {
   await compare.click();
   await page.waitForURL("**/compare?ids=*");
   assert.equal(new URL(page.url()).searchParams.get("ids").split(",").length,3);
+  const region=page.getByRole("region",{name:"პროდუქტების მახასიათებლების შედარება"});
+  await region.waitFor();
+  for (const width of [320,360,390,430]) {
+    await page.setViewportSize({width,height:844});
+    const box=await region.evaluate(async el=>{
+      await document.fonts.ready;
+      const first=el.querySelector("thead th");
+      const cell=el.querySelector("tbody td");
+      el.scrollLeft=el.scrollWidth;
+      return {
+        pageWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
+        regionWidth:el.clientWidth,combined:first.getBoundingClientRect().width+cell.getBoundingClientRect().width,
+        tableOffset:el.scrollLeft,pageOffset:window.scrollX,
+        lastVisible:el.querySelector("thead th:last-child").getBoundingClientRect().right <= el.getBoundingClientRect().right+1,
+      };
+    });
+    console.log("comparison",width,box.pageWidth,box.scrollWidth,box.regionWidth,box.combined);
+    assert.ok(box.scrollWidth<=box.pageWidth+1 && box.pageOffset===0,"only the comparison should scroll");
+    assert.ok(box.tableOffset>0 && box.lastVisible,"final comparison column reachable");
+    assert.ok(box.combined<=box.regionWidth+1,"a whole product column fits beside the labels");
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.goBack();
   await page.waitForURL(target);
   await page.reload({waitUntil:"domcontentloaded",timeout:35000});
