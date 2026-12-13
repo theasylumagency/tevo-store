@@ -48,7 +48,7 @@ export function WorkView({index,initialTask,close,openEquipment,maxQuantity,soil
       {task?<>
         <button type="button" className={css.mobileBack} onClick={back}><ChevronIcon size={16} className="rotate-180"/>ყველა სამუშაო</button>
         <header className={css.heading}><h3>{task.title}</h3><p>{task.intro}</p></header>
-        {soilGuide && task.id === "soil" && <Link href="/choose/soil" onNavigate={close} className={ui.primaryAction}>მოტობლოკის შერჩევა ნაკვეთის მიხედვით</Link>}
+        {soilGuide && task.id === "soil" && <Link href="/choose/soil" onNavigate={close} className={ui.primaryAction}>ტექნიკის შერჩევა ნაკვეთის მიხედვით</Link>}
         <div className={css.chips} aria-label="რა გჭირდება">
           {([["all","ყველა ვარიანტი"],["machine","ტექნიკას ვეძებ"],["existing","ტექნიკა უკვე მაქვს"]] as const).map(([v,label])=>
             <button key={v} type="button" aria-pressed={need===v} className={css.chip} onClick={()=>{setNeed(v);if(v==="existing")openEquipment(task.id);}}>{label}</button>)}

@@ -2,18 +2,17 @@
 export type PlotContext = {
   area?: {sqm:number; label:string};
   idleYears?: number;
-  goal?: "prepare" | "mow" | "rows" | "unsure";
+  goal?: "prepare" | "mow" | "rows" | "travel" | "unsure";
+  cut?: "edges" | "lawn" | "field";
   scope?: "whole" | "part";
   density?: "sparse" | "mixed" | "dense" | "unknown";
   cover?: "grass" | "brush" | "clear" | "unknown";
 };
-export type Topic = "goal" | "scope" | "cover" | "density";
+export type Topic = "cut" | "goal" | "scope" | "cover" | "density";
 
 export const options = {
-  goal: [
-    ["prepare","დათესვა ან დარგვა"], ["mow","ბალახის მოთიბვა"],
-    ["rows","რიგებს შორის მიწის დამუშავება"], ["unsure","ჯერ არ ვიცი"],
-  ],
+  goal: [["mow","ბალახი"], ["prepare","მიწის დამუშავება"], ["travel","გადაადგილება"]],
+  cut: [["edges","ხეებთან და ღობესთან"],["lawn","გაზონზე"],["field","ღია მინდორში"]],
   scope: [["whole","მთელ ნაკვეთზე"],["part","მხოლოდ ნაწილზე"],["rows","რიგებს შორის"]],
   cover: [["grass","ძირითადად ბალახია"], ["brush","ბუჩქები ან ამონაყარია"],
     ["clear","მიწა თითქმის სუფთაა"], ["unknown","ჯერ არ მინახავს"]],
@@ -42,13 +41,22 @@ export function plotAnswer(topic: Topic, raw:string): Partial<PlotContext> | nul
     return density ? {density} : unsure.test(t) || /ვერ ვაფასებ/.test(t) ? {density:"unknown"} : null;
   }
   if (!t || /არ (?:მინდა|მჭირდება|ვაპირებ|არის|მაქვს)|ნუ (?:მირჩევ|შემომთავაზ)/.test(t)) return null;
+  if (topic==="cut") {
+    if (/მინდორ|სათიბი მოტობლოკ|მთელ|მთლიან|სრულად/.test(t)) return {goal:"mow",cut:"field",...plotAnswer("scope",t)};
+    if (/გაზონ|თანაბრად|სწორ ზედაპირ/.test(t)) return {goal:"mow",cut:"lawn"};
+    if (/ხეებ|ხეებს|ხეებთან|ღობ|კიდე|უსწორმასწორ|ცელი|ცელით|ტრიმერ/.test(t)) return {goal:"mow",cut:"edges"};
+  }
   if (topic==="goal") {
+    if (/კვადროციკლ|გადაადგილ|შემოვლა|შემოვიარო|შემოვლას/.test(t)) return {goal:"travel"};
     const rows=/რიგ(?:ებ)?ს? შორის|რიგთაშორის|მწკრივებს შორის/.test(t);
-    const sow=/დათეს|დავთეს|დავრგ|დარგვ|გაშენებ|გავაშენ|დასათეს|დასარგავ|მოვხნა|მოხვნა|სახნავ|გაფხვიერ|დავამუშავ|დამუშავება მინდა/.test(t);
-    const mow=/მოთიბ|მოვთიბ|გავთიბ|გათიბ|გასათიბ|გაკრეჭ|გავკრიჭ/.test(t);
-    if (mow && sow) return null;
+    const sow=/დათეს|დავთეს|დავრგ|დარგვ|გაშენებ|გავაშენ|დასათეს|დასარგავ|მოვხნა|მოხვნა|სახნავ|გაფხვიერ|დავამუშავ|მიწის დამუშავება|დამუშავება მინდა|მოტობლოკ|დავთესო|დარგვა|გუთან/.test(t);
+    const mow=/მოთიბ|მოვთიბ|გავთიბ|გათიბ|გასათიბ|გაკრეჭ|გავკრიჭ|გავკრეჭ|გაზონ|ცელი|ცელით|სათიბ|ბალახის მოცილებ/.test(t);
+    if (/სათიბი მოტობლოკ/.test(t)) return {goal:"mow",cut:"field"};
+    if (mow && sow) return {goal:"prepare",cover:"grass",...plotAnswer("scope",t)};
     if (/არ ვიცი (?:ჯერ )?რა (?:გავაკეთო|დავთესო|დავრგო)/.test(t)) return {goal:"unsure"};
     if (mow) {
+      const cut=plotAnswer("cut",t);
+      if (cut?.cut) return cut;
       const scope=plotAnswer("scope",t)?.scope;
       return scope ? {goal:"mow",scope} : {goal:"mow"};
     }
@@ -97,30 +105,41 @@ export function readPlotContext(normalized:string) {
   const goal=plotAnswer("goal",text);
   // Uncertainty about equipment does not mean the farmer has no plans.
   if (goal?.goal!=="unsure") Object.assign(context,goal);
-  if (/ბუჩქ|ამონაყარ|ჯაგნარ|ბალახი|ბალახმა|სარეველებით|თითქმის სუფთაა/.test(text)) {
+  if (/ბუჩქ|ამონაყარ|ჯაგნარ|ბალახ|სარეველ|თითქმის სუფთაა/.test(text)) {
     Object.assign(context,plotAnswer("cover",text));
   }
+  if (context.cover==="grass" && !context.goal && /ხეებ|ღობ|კიდე|გაზონ|მინდორ|მთელ|მთლიან/.test(text)) Object.assign(context,plotAnswer("cut",text));
   return {text,context};
 }
 
 export function nextTopic(c:PlotContext):Topic|null {
-  if (!c.goal) return "goal";
-  if (c.goal==="rows") return null;
-  if (c.goal==="prepare" && !c.scope) return "scope";
-  if (!c.cover) return "cover";
-  if (c.cover==="grass" && c.goal!=="prepare") {
-    if (!c.density) return "density";
-    if (c.goal==="mow" && !c.scope) return "scope";
-  }
-  return null;
+  if (c.goal==="travel" || c.goal==="rows") return null;
+  if (c.goal==="prepare") return c.scope ? null : "scope";
+  if (c.cover==="brush") return null;
+  if (c.goal==="mow" || c.cover==="grass") return c.cut || c.scope==="whole" ? null : "cut";
+  return "goal";
 }
 
-export function question(topic:Topic, c:PlotContext={}) {
-  if (topic==="density") return "რამდენად ჩანს მიწა ბალახის ღეროებს შორის?";
-  if (topic==="scope" && c.goal==="mow") return "მთელ ნაკვეთს გათიბავ თუ მხოლოდ ნაწილს?";
-  if (topic==="scope") return "მთელ ნაკვეთზე აპირებ მუშაობას თუ მხოლოდ ნაწილზე?";
-  if (topic==="cover") return "ახლა რა მდგომარეობაშია ნაკვეთი?";
+export function question(topic:Topic) {
+  if (topic==="scope") return "სად აპირებ მიწის დამუშავებას?";
+  if (topic==="cut") return "სად გინდა ბალახის მოთიბვა?";
   return "რისი გაკეთება გინდა პირველ რიგში?";
+}
+
+export function explanation(c:PlotContext) {
+  const topic=nextTopic(c);
+  if (topic==="scope") return c.cover==="grass" ?
+    "დათესვისთვის მიწაც მოსამზადებელია. ამიტომ სათიბთან ერთად მოტობლოკსაც გაჩვენებ." :
+    "რიგებს შორის სიგანე გვზღუდავს, ღია ნაკვეთზე კი მნიშვნელოვანია, რამდენი გავლა დაგჭირდება.";
+  if (topic==="cut") return "ხეებთან ცელი გამოგადგება, გაზონზე საკრეჭი, ღია მინდორში კი სათიბი მოტობლოკიც.";
+  if (topic==="goal") return "მაგალითად, თუ ბალახი გაწუხებს, მხოლოდ სათიბ ტექნიკას გაჩვენებ.";
+  if (c.goal==="travel") return "დიდ ნაკვეთზე გადაადგილებისთვის მოზრდილთა კვადროციკლები შევარჩიე.";
+  if (c.goal==="prepare" && c.scope==="whole") return "ფართო ფრეზით ნაკლები გავლა დაგჭირდება. ყიდვამდე ტრაქტორით დამუშავების ფასიც შეადარე.";
+  if (c.goal==="prepare") return "ნაკვეთის ნაწილისთვის მოტობლოკების შედარება სამუშაო სიგანით შეგიძლია.";
+  if (c.cover==="brush") return "ბუჩქების მოსაშორებლად ცელის შერჩევამდე მაღაზიას აჩვენე ამონაყარის ფოტო.";
+  if (c.cut==="edges") return "ხეებთან და ღობის გასწვრივ ცელით ვიწრო ადგილებსაც მისწვდები.";
+  if (c.cut==="lawn") return "გაზონისთვის შევარჩიე მოდელი, რომელსაც ჭრის სიმაღლეს შეუცვლი.";
+  return "ღია მინდვრისთვის სათიბი მოტობლოკიც განიხილე. მთელი ნაკვეთის გათიბვამდე გაიგე მექანიზებული თიბვის ფასი.";
 }
 
 // An illustrative length at 1 m width, not a prediction of working time or machine capacity.
@@ -130,17 +149,4 @@ export function coverageExample(c:PlotContext) {
   const length=distance>=1000 ? Number((distance/1000).toFixed(3))+" კმ" : distance+" მ";
   const operation=c.goal==="mow" ? "გათიბავ" : "დაამუშავებ";
   return "თუ მთელ ფართობს 1 მ სიგანის ზოლებად ერთხელ "+operation+", დაახლოებით "+length+"-ის გავლა მოგიწევს. მობრუნებები და ზოლების გადაფარვა აქ არ ჩაგვითვლია.";
-}
-
-export function grassAdvice({area,scope,goal,density}:PlotContext) {
-  const observed = density==="dense" ? "რადგან ბალახი ხშირია, მომსახურების ფასის დაზუსტებაში ნაკვეთის ფოტოც დაგეხმარება." :
-    density==="mixed" ? "რადგან ბალახი ადგილ-ადგილ ხშირია, ცალ-ცალკე შეაფასე ხშირი და მეჩხერი მონაკვეთები." :
-    density==="sparse" ? "რადგან ბალახი მეჩხერია, ჯერ ნახე, სად არის მოთიბვა საჭირო." :
-    "გადაწყვეტილებამდე დაათვალიერე ნაკვეთის რამდენიმე ადგილი და შეადარე, სად უფრო მეტად ფარავს ბალახი მიწას.";
-  if (scope==="part" && goal==="mow") return "თუ მხოლოდ კიდეებს ან ვიწრო ადგილებს უვლი, შეიძლება ხელის სათიბიც გამოგადგეს. "+(density==="dense" ? "შერჩევისას გადაამოწმე, გამოდგება თუ არა კონკრეტული მოდელი ხშირი ბალახისთვის." : observed);
-  const scale = area ? "მთელი ნაკვეთი "+area.label+"-ია. " : "";
-  const mowing = scope==="whole" && goal==="mow" ?
-    "ჯერ გაიგე, რა დაგიჯდება მთლიანი ფართობის მექანიზებული თიბვა და რა დროში დასრულდება. ტექნიკის შეძენამდე შეადარე ერთი სეზონის ხარჯები." :
-    "თუ მთელი ნაკვეთის გათიბვას გადაწყვეტ, ჯერ გაიგე მექანიზებული თიბვის ფასი და ვადა. თუ დათესვას აპირებ, მიწის მომზადების ხარჯიც გაითვალისწინე.";
-  return scale+mowing+" "+observed;
 }

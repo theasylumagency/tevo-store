@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlotVoice } from "./PlotVoice";
 import { mergePlot, understandPlot } from "./plot-dictation";
-import { PlotDialogue } from "./PlotDialogue";
+import { offers, type Example } from "./plot-offers";
+import { PlotDialogue, Suggestions } from "./PlotDialogue";
 import { Arrow } from "./Brand";
 import { type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
 import css from "./soil.module.css";
@@ -27,17 +28,20 @@ function RowDrawing({ rows, fraction }: { rows: boolean; fraction: number }) {
   </svg>;
 }
 
-export function PlotForm({ initial, models, voiceReady }: { initial: Answers; models: ModelFacts[]; voiceReady: boolean }) {
+export function PlotForm({ initial, models, voiceReady, examples, expanded }: {
+  initial: Answers; models: ModelFacts[]; voiceReady: boolean; examples:Example[]; expanded:boolean;
+}) {
   const [data,setData] = useState(initial);
   const [direct,setDirect] = useState(!!initial.width);
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [reset,setReset] = useState(0);
+  const manual = useRef<HTMLDetailsElement>(null);
   const [draft,setDraft]=useState<string|null>(null);
   const preview=understandPlot(draft??"");
   function apply(fields:Partial<Answers>) {
     const next = mergePlot(data,fields);
     setDraft(null);
+    if (manual.current) manual.current.open=true;
     setData(next);setDirect(next.plot==="rows" && !!next.width);
     requestAnimationFrame(()=>{
       form.current?.focus({preventScroll:true});
@@ -54,20 +58,22 @@ export function PlotForm({ initial, models, voiceReady }: { initial: Answers; mo
       <span><input name={key} inputMode="decimal" value={data[key]} maxLength={12} placeholder={"მაგ. " + placeholder}
         onChange={e=>setData({...data,[key]:e.target.value})} aria-label={label + " (" + unit + ")"}/>{unit}</span>
     </label>;
-  return <div className={css.picker} id="plot-guide" data-guided={preview.guided || undefined}>
+  return <div className={css.workspace} id="plot-guide" data-guided={preview.guided || undefined}>
+    <PlotVoice ready={voiceReady} {...{draft,setDraft,preview,apply}}/>
+    {preview.guided && <PlotDialogue key={draft} ready={voiceReady} context={preview.context} examples={examples}
+      budget={preview.fields.budget} reset={()=>setDraft(null)} apply={fields=>apply({...preview.fields,...fields})}/>}
+    <details ref={manual} open={expanded} className={css.calculator} hidden={preview.guided}>
+      <summary>მოტობლოკის შერჩევა ზომებით</summary>
+      <div className={css.picker}>
     <div className={css.fieldNote}>
-      <h1>{preview.guided ? "შენი ნაკვეთი" : "როგორ შევარჩიოთ მოტობლოკი?"}</h1>
-      {!preview.guided && <RowDrawing rows={rows} fraction={ratio}/>}
-      <PlotVoice key={reset} ready={voiceReady} {...{draft,setDraft,preview,apply}}/>
-      {!preview.guided && <div><h2>{rows ? "გაზომე ყველაზე ვიწრო ადგილი" : "რამდენი გავლა დაგჭირდება?"}</h2>
+      <RowDrawing rows={rows} fraction={ratio}/>
+      <div><h2>{rows ? "გაზომე ყველაზე ვიწრო ადგილი" : "რამდენი გავლა დაგჭირდება?"}</h2>
         <p>{rows ? "რიგებს შორის მანძილს ორივე მხარეს დასატოვებელ ადგილს გამოვაკლებთ."
           : "მიუთითე ნაკვეთის სიგანე მეტრებში, სამუშაო მიმართულების განივად. მოდელებს გავლების რაოდენობითაც შეადარებ."}</p>
         <p>{rows ? "ვადარებთ ფრეზის სამუშაო სიგანეს. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე."
           : "სია მოიცავს მხოლოდ იმ მოდელებს, რომელთა სამუშაო სიგანეც ნაკვეთის სიგანეს არ აღემატება."}</p>
-      </div>}
+      </div>
     </div>
-    {preview.guided ? <PlotDialogue key={draft} ready={voiceReady} context={preview.context}
-      apply={fields=>apply({...preview.fields,...fields})}/> :
     <form ref={form} tabIndex={-1} aria-label="შერჩევის პირობები" action={guidePath+"#task-products"} method="get" className={css.form} onSubmit={event=>{
       event.preventDefault();
       if (matches) router.push(plotHref(data));
@@ -111,9 +117,14 @@ export function PlotForm({ initial, models, voiceReady }: { initial: Answers; mo
       {error && <p role="alert">{error}</p>}
       <div className={css.apply}>
         <button disabled={!matches} type="submit"><span aria-live="polite">{matches?.length ? "მაჩვენე " + matches.length + " მოდელი" : "შედეგების ნახვა"}</span><Arrow/></button>
-        <button type="button" onClick={()=>{ setDraft(null);setReset(n=>n+1);setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
+        <button type="button" onClick={()=>{ setDraft(null);setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
       </div>
       {matches?.length===0 && <p role="status">ამ პირობებით მოდელი ვერ მოიძებნა. შედეგებში ნახავ, რა შეგიძლია შეცვალო.</p>}
-    </form>}
+    </form>
+      </div>
+    </details>
+    {draft===null && !expanded && <div className={css.starters}>
+      <Suggestions items={offers({},examples)} heading="რა შეიძლება გამოგადგეს"/>
+    </div>}
   </div>;
 }

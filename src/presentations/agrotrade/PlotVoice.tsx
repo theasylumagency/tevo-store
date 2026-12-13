@@ -1,6 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
+import photo from "../../../public/agrotrade/regions/kakheti.webp";
 import { VoiceSearch } from "@/components/VoiceSearch";
 import type { understandPlot } from "./plot-dictation";
 import type { Answers } from "./soil";
@@ -11,52 +13,46 @@ export function PlotVoice({ ready, apply, draft, setDraft, preview }: {
   draft:string|null; setDraft:(text:string|null)=>void; preview:ReturnType<typeof understandPlot>;
 }) {
   const [busy,setBusy] = useState(false);
-  const [applied,setApplied] = useState(false);
-  const summary=useRef<HTMLDivElement>(null);
+  const [writing,setWriting] = useState(false);
+  const panel=useRef<HTMLElement>(null);
   const scrollAfterSpeech=useRef(false);
-  function transcribed(text:string) {
-    scrollAfterSpeech.current=true;
-    setDraft(text);
-    setApplied(false);
-  }
+  const {guided}=preview;
   useLayoutEffect(()=>{
     if (!scrollAfterSpeech.current) return;
     scrollAfterSpeech.current=false;
-    const node=summary.current;
-    const guide=node?.closest("#plot-guide");
-    const question=guide?.querySelector("h2");
-    if (!node || !guide || !question) return;
-    // On wide screens the question starts above the transcript summary.
-    // In one column keep the summary just above the question and its mic.
-    if (question.getBoundingClientRect().top < node.getBoundingClientRect().top) {
-      guide.scrollIntoView({block:"nearest",behavior:"instant"});
-    } else {
-      node.scrollIntoView({block:"start",behavior:"instant"});
-    }
+    panel.current?.closest("#plot-guide")?.scrollIntoView({block:"start",behavior:"instant"});
   },[draft]);
-  return <section aria-label="ნაკვეთის აღწერა" className={css.voice}>
-    <div className={css.voiceActions}>
-      {ready && !preview.guided && <VoiceSearch plot onBusy={setBusy} onText={transcribed}/>}
-      {!busy && draft===null && <button type="button" className={css.write}
-        onClick={()=>{setDraft("");setApplied(false);}}>ტექსტით აღწერა</button>}
+
+  const editor=<label className={css.message}>
+    <span className="sr-only">ნაკვეთის აღწერა</span>
+    <textarea aria-label="ნაკვეთის აღწერა" value={draft??""} placeholder="მაგ. 9 ჰექტარი მაქვს, ორი წელია არ დამიმუშავებია…"
+      maxLength={1600} rows={guided ? 2 : 3} autoFocus={writing} disabled={busy} onChange={e=>setDraft(e.target.value)}/>
+  </label>;
+  return <section ref={panel} aria-label="ნაკვეთის აღწერა" className={guided ? css.transcript : css.start}>
+    {!guided && <Image src={photo} alt="" fill preload sizes="(max-width: 700px) 100vw, 68vw"/>}
+    <div className={css.voice}>
+      <h1 className={guided ? "sr-only" : undefined}>რა გჭირდება ნაკვეთზე?</h1>
+      {!guided && draft===null && <p>მოგვიყევი, რა გაქვს გასაკეთებელი. ტექნიკას ერთად შევარჩევთ.</p>}
+      {!guided && <div className={css.voiceActions}>
+        {ready && <VoiceSearch plot onBusy={setBusy} onText={text=>{scrollAfterSpeech.current=true;setWriting(false);setDraft(text);}}/>}
+        {!busy && draft===null && <button type="button" className={ready ? css.write : css.accept}
+          onClick={()=>{setWriting(true);setDraft("");}}>ტექსტით აღწერა</button>}
+      </div>}
+      {draft!==null && <div className={css.review}>
+        {guided && !writing ? <details><summary>ჩანაწერის ტექსტი</summary>{editor}</details> : editor}
+        {!guided && <>
+          <div role="status">
+            {!!preview.labels.length && <p className={css.understood}>{preview.labels.join(" · ")}</p>}
+            {draft.trim() && <p>{preview.note}</p>}
+          </div>
+          <div className={css.voiceActions}>
+            {Object.keys(preview.fields).length>0 && <button type="button" disabled={busy} className={css.accept}
+              onClick={()=>apply(preview.fields)}>ფორმაში გადატანა</button>}
+            <button type="button" className={css.write} disabled={busy} onClick={()=>setDraft(null)}>დახურვა</button>
+          </div>
+        </>}
+      </div>}
+      {ready && !guided && !busy && <small>ჩანაწერს ტექსტად ElevenLabs გარდაქმნის. პირადი მონაცემები გამოტოვე.</small>}
     </div>
-    {!busy && draft===null && <p role="status">{applied ? "მონაცემები გადავიტანეთ. გადაამოწმე და ნახე მოდელები." :
-      "მოგვიყევი, როგორი ნაკვეთი გაქვს და რას აპირებ. თუ ჯერ არ იცი, რა ტექნიკა გჭირდება, ერთად დავაზუსტოთ."}</p>}
-    {ready && !busy && <small>ჩანაწერს ტექსტად გადასატანად ElevenLabs-ს ვუგზავნით. პირადი მონაცემები გამოტოვე.</small>}
-    {draft!==null && <div className={css.review}>
-      <label>ნაკვეთის აღწერა
-        <textarea aria-label="ნაკვეთის აღწერა" value={draft} maxLength={1600} rows={4}
-          disabled={busy} onChange={e=>setDraft(e.target.value)}/>
-      </label>
-      <div role="status" ref={preview.guided ? summary : null}>
-        {!!preview.labels.length && <p className={css.understood}>{preview.labels.join(" · ")}</p>}
-        {draft.trim() && !preview.guided && <p>{preview.note}</p>}
-      </div>
-      <div className={css.voiceActions}>
-        {!preview.guided && <button type="button" disabled={!Object.keys(preview.fields).length || busy} className={css.accept}
-          onClick={()=>{apply(preview.fields);setDraft(null);setApplied(true);}}>ფორმაში გადატანა</button>}
-        <button type="button" className={css.write} disabled={busy} onClick={()=>setDraft(null)}>დახურვა</button>
-      </div>
-    </div>}
   </section>;
 }

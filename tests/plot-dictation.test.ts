@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { followUp, mergePlot, rowDistance, understandPlot } from "../src/presentations/agrotrade/plot-dictation";
-import { coverageExample, grassAdvice, nextTopic, plotAnswer } from "../src/presentations/agrotrade/plot-context";
+import { coverageExample, nextTopic, plotAnswer } from "../src/presentations/agrotrade/plot-context";
 import { initialPlot, limits, plotHref } from "../src/presentations/agrotrade/soil";
 
 test("spoken number words, unit conversions and a margin yield a strict working width",()=>{
@@ -85,7 +85,7 @@ test("area and earlier answers inform only the relevant follow-ups",()=>{
   const land=understandPlot("9 ჰა მაქვს. მინდა ბოსტნის გაშენება.").context;
   assert.equal(nextTopic(land),"scope");
   const whole={...land,...plotAnswer("scope","მთლიანად მინდა")};
-  assert.equal(nextTopic(whole),"cover");
+  assert.equal(nextTopic(whole),null);
   assert.match(coverageExample(whole)!,/90 კმ/);
   assert.equal(coverageExample({...whole,...plotAnswer("scope","მხოლოდ ნახევარზე")}),undefined);
   assert.equal(nextTopic({...whole,...plotAnswer("cover","ბუჩქებია")}),null);
@@ -98,7 +98,7 @@ test("area and earlier answers inform only the relevant follow-ups",()=>{
   assert.deepEqual(plotAnswer("goal","აქ ბალახია და ბუჩქებია"),{goal:"unsure",cover:"brush"});
   assert.equal(understandPlot("2 წელია, რაც მიწა არ დამუშავებულა").context.idleYears,2);
   assert.equal(plotAnswer("cover","ბუჩქები არ არის"),null);
-  assert.equal(nextTopic(understandPlot("მთელ ნაკვეთზე სიმინდი მინდა დავთესო, 9 ჰა მაქვს").context),"cover");
+  assert.equal(nextTopic(understandPlot("მთელ ნაკვეთზე სიმინდი მინდა დავთესო, 9 ჰა მაქვს").context),null);
   assert.equal(understandPlot("9 ჰა მიწა მაქვს, რიგებს შორის 120 სმ, თითო მხარეს 10 სმ").guided,false);
 });
 
@@ -121,14 +121,13 @@ test("grass is a cover, not a request for a mower or a measure of density",()=>{
   assert.equal(grass.cover,"grass");
   assert.equal(grass.density,undefined);
   assert.equal(grass.scope,undefined);
-  assert.equal(nextTopic(grass),"density");
+  assert.equal(nextTopic(grass),"cut");
   const known={...grass,...followUp(grass,"density","მიწა თითქმის არ ჩანს")};
   assert.equal(known.density,"dense");
-  assert.equal(nextTopic(known),null);
-  assert.match(grassAdvice(known),/დაახლოებით 9 ჰა/);
-  assert.doesNotMatch(grassAdvice(known),/რა ფართობს|რამდენად ხშირია/);
+  assert.equal(nextTopic(known),"cut");
+  assert.equal(known.area?.label,"დაახლოებით 9 ჰა");
   const mow={...known,...followUp(known,"goal","მხოლოდ მოთიბვა მინდა")};
-  assert.equal(nextTopic(mow),"scope");
+  assert.equal(nextTopic(mow),"cut");
   assert.equal(mow.idleYears,2);
   assert.equal(mow.density,"dense");
   const all={...mow,...followUp(mow,"scope","მთელ ნაკვეთზე")};
@@ -142,11 +141,11 @@ test("grass is a cover, not a request for a mower or a measure of density",()=>{
 test("recognize density once whether supplied in the description or a reply",()=>{
   const start=understandPlot("9 ჰა მიწა მაქვს. ორი წელია არ დამიმუშავებია. ბალახი ძალიან ხშირია.").context;
   assert.equal(start.density,"dense");
-  assert.equal(nextTopic({...start,goal:"unsure"}),null);
+  assert.equal(nextTopic({...start,goal:"unsure"}),"cut");
   for (const [raw,density] of [["ხშირი ბალახია","dense"],["ბალახი მეჩხერია","sparse"],["ადგილ-ადგილ ხშირი ბალახია","mixed"]] as const) {
     const c=followUp({goal:"unsure"},"cover",raw)!;
     assert.equal(c.density,density);
-    assert.equal(nextTopic({...c,goal:"unsure"}),null);
+    assert.equal(nextTopic({...c,goal:"unsure"}),"cut");
   }
   assert.equal(plotAnswer("density","კარგად ჩანს")?.density,"sparse");
   assert.equal(plotAnswer("density","თითქმის არ ჩანს.")?.density,"dense");

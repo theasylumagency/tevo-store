@@ -95,10 +95,10 @@ export function understandPlot(raw: string) {
   ].filter(Boolean);
   const guided = !!raw.trim() && !conflict && !ambiguous.size &&
     !fields.span && !fields.spacing && !fields.width && !fields.margin && !fields.depth &&
-    (!!context.area || !!context.idleYears || !!context.goal || !Object.keys(fields).length);
+    (!!context.area || !!context.idleYears || !!context.goal || !!context.cover || !Object.keys(fields).length);
   const topic=nextTopic(context);
   const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
-    guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic,context) :
+    guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic) :
     fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
     labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
     "მომიყევი, რას აპირებ ნაკვეთზე.";
@@ -108,14 +108,15 @@ export function understandPlot(raw: string) {
 // A spoken reply may contain more facts than the one we asked about.
 // Preserve the original plot area if a later reply describes just a section.
 export function followUp(current:PlotContext, topic:Topic, raw:string):PlotContext|null {
-  const direct=plotAnswer(topic,raw);
   const {context}=readPlotContext(normalize(raw));
-  if (current.area) delete context.area;
-  if (current.idleYears) delete context.idleYears;
-  if (topic!=="goal" && current.goal && current.goal!=="unsure") delete context.goal;
-  if (current.scope && topic!=="scope") delete context.scope;
-  if (!direct && !Object.keys(context).some(k=>!(k in current))) return null;
-  return {...context,...direct};
+  const direct=plotAnswer(topic,raw);
+  if (current.area && /ნაწილ|მონაკვეთ/.test(raw)) delete context.area;
+  // A new objective can replace the question in progress, e.g. sowing after mowing.
+  const patch={...direct,...context};
+  if (patch.goal==="unsure" && current.goal==="mow" && patch.cover==="grass") delete patch.goal;
+  if (context.goal && current.goal!==context.goal && !context.scope) delete patch.scope;
+  if (context.goal && context.goal!=="mow") delete patch.cut;
+  return Object.keys(patch).length ? patch : null;
 }
 
 /** Short answers refer to the current question, not to the entire plot description. */

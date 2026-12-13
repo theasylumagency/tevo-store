@@ -28,6 +28,7 @@ try {
     console.log("layout",width,height);
   }
   await page.setViewportSize({width:390,height:844});
+  await form.getByText("მოტობლოკის შერჩევა ზომებით",{exact:true}).click();
   await form.getByRole("button",{name:"სამუშაო სიგანე უკვე ვიცი"}).click();
   await field("width").fill("-30");
   assert.ok(await submit.isDisabled());
@@ -126,6 +127,7 @@ try {
   assert.equal(await field("spacing").inputValue(),"");
   assert.equal(await field("depth").inputValue(),"");
   await page.waitForURL(base+"/choose/soil#plot-guide");
+  await page.getByRole("link",{name:/ყველა მოტობლოკი/}).click();
   await results.getByRole("heading",{name:"ყველა მოტობლოკი"}).waitFor();
   await open("/choose/soil?plot=rows&width=70&soil=worked&depth=20&budget=1500#task-products");
   await compare.waitFor();

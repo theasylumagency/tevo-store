@@ -25,11 +25,12 @@ async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">
   const { catalog } = await getIndex();
   const { products, groups } = taskScope(task, catalog);
   const path = "/choose/" + task.id;
+  const plotGuide=getStorefrontPresentation() === "agrotrade" && task.id === "soil" && products.length > 0;
   return <>
-    <Breadcrumbs items={[{ href: "/", label: "მთავარი" }, { href: "/choose", label: "არჩევა სამუშაოს მიხედვით" }, { label: task.title }]} />
+    <Breadcrumbs items={[{ href: "/", label: "მთავარი" }, { href: "/choose", label: "არჩევა სამუშაოს მიხედვით" }, { label: plotGuide ? "შერჩევა ნაკვეთის მიხედვით" : task.title }]} />
     <div className={css.page}>
       <DecisionSignals key={task.id} events={[task.event]} />
-      {getStorefrontPresentation() === "agrotrade" && task.id === "soil" && products.length > 0
+      {plotGuide
         ? <Suspense fallback={<ListingSkeleton/>}><SoilGuide {...{ task, products, groups, searchParams }}/></Suspense>
         : <>
       <header className={css.heading}>

@@ -1,3 +1,6 @@
+import { getIndex } from "@/lib/catalog";
+import { getAvailableMedia } from "@/lib/media";
+import { plotExamples } from "./plot-offers";
 import { storeSpeech } from "@/lib/catalog/store-speech";
 import Link from "next/link";
 import { Listing } from "@/components/Listing";
@@ -14,6 +17,8 @@ export async function SoilGuide({ task, products, groups, searchParams }: TaskSc
 }) {
   const answers = readPlot(await searchParams);
   const models = plotFacts(products);
+  const [{visible},files]=await Promise.all([getIndex(),getAvailableMedia()]);
+  const examples=plotExamples(visible,new Set(files),new Map(models.map(m=>[m.id,m.width])));
   const matches = answers && selectPlot(models,answers);
   const byId = new Map(products.map(p=>[p.id,p]));
   const selected = matches?.map(m=>byId.get(m.id)!) ?? [];
@@ -21,9 +26,10 @@ export async function SoilGuide({ task, products, groups, searchParams }: TaskSc
   const values = answers && limits(answers);
   const initial = answers && values ? answers : initialPlot;
   return <div className={css.guide}>
-    <PlotForm voiceReady={!!storeSpeech()?.configured} key={JSON.stringify(initial)} models={models} initial={initial}/>
+    <PlotForm examples={examples} expanded={!!answers} voiceReady={!!storeSpeech()?.configured} key={JSON.stringify(initial)} models={models} initial={initial}/>
     <nav className={css.links} aria-label="არჩევანის გზები">
-      <Link href={path + "#task-products"}>ყველა მოტობლოკი ({products.length})</Link>
+      {answers ? <Link href={path + "#task-products"}>ყველა მოტობლოკი ({products.length})</Link>
+        : <a href="#task-products">ყველა მოტობლოკი ({products.length})</a>}
       <Link href="/choose">სხვა სამუშაო</Link>
       <Link href="/info/contact">მაღაზიასთან დაკავშირება</Link>
     </nav>
