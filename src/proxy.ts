@@ -35,6 +35,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname === "/choose" || pathname.startsWith("/choose/")) {
+    if (pathname === "/choose/plot" && getStorefrontPresentation() === "agrotrade") return NextResponse.next();
     const parts = pathname.split("/").filter(Boolean);
     if (parts.length === 1 || (parts.length === 2 && getDecisionTask(parts[1]))) return NextResponse.next();
     return NextResponse.rewrite(new URL("/_not-found-route", request.url));
