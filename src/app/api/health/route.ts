@@ -1,4 +1,5 @@
 import { storeSpeech } from "@/lib/catalog/store-speech";
+import { searchIntentConfig } from "@/lib/catalog/search-provider";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { getIndex } from "@/lib/catalog";
@@ -10,7 +11,9 @@ export async function GET() {
     const [db, { visible, catalog }] = await Promise.all([getDb(), getIndex()]);
     await db.execute(sql`select 1`);
     const speech = storeSpeech();
-    return Response.json({ ok: true, ...(speech && {speech}), version: process.env.BUILD_SHA ?? "dev", presentation: getStorefrontPresentation(), products: visible.length, catalog: catalog.generated_at },
+    const presentation = getStorefrontPresentation();
+    const search = presentation === "agrotrade" ? { searchIntent: { configured: !!searchIntentConfig() } } : {};
+    return Response.json({ ok: true, ...(speech && {speech}), ...search, version: process.env.BUILD_SHA ?? "dev", presentation, products: visible.length, catalog: catalog.generated_at },
                          { headers: { "cache-control": "no-store" } });
   } catch (e) {
     console.error("health check failed", e);

@@ -1,14 +1,15 @@
 import { DECISION_TASKS } from "@/lib/decisions/tasks";
 import { canAskModel, isIntent, knownIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
 import { sameStore, withinLimit, readBounded } from "@/lib/catalog/search-request";
+import { searchIntentConfig } from "@/lib/catalog/search-provider";
 import { scrubPhrase, type ModelMiss } from "@/lib/analytics/search-sample";
 import { getIndex } from "@/lib/catalog";
 
 export async function POST(req: Request) {
   if (!sameStore(req)) return new Response(null, { status: 403 });
   const none = (reason: ModelMiss) => Response.json({ meaning: null, reason });
-  const key = process.env.RODO_OPENAI_API_KEY;
-  if (!key || !withinLimit("search-intent-request", 250)) return none("empty/skipped");
+  const config = searchIntentConfig();
+  if (!config || !withinLimit("search-intent-request", 250)) return none("empty/skipped");
   try {
     const body = await readBounded(req, 2048);
     if (!body) return none("empty/skipped");
@@ -22,9 +23,9 @@ export async function POST(req: Request) {
     const types = catalog.product_types.filter(t => typeIds.has(t.id));
     const brands = catalog.brands.filter(b => brandIds.has(b.id));
     const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST", signal: AbortSignal.timeout(3000), cache: "no-store",
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: process.env.RODO_SEARCH_MODEL || "gpt-5.4-nano", store: false,
+      method: "POST", signal: AbortSignal.timeout(3000), cache: "no-store", redirect: "error",
+      headers: { Authorization: "Bearer " + config.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: config.model, store: false,
         instructions: [
           "A shopper in a Georgian farm and garden equipment store typed or dictated a search. Map it onto the store's catalog so the store can show the right products. Never recommend or invent products.",
           "task: the work the shopper wants to do, if they describe one. Use unknown for unclear or unrelated requests, negation, several different tasks, or a machine they already own.",

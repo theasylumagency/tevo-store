@@ -11,6 +11,19 @@ test("spoken number words, unit conversions and a margin yield a strict working 
   assert.equal(understandPlot("რიგებს შორის 90 სმ, თითო მხარეს 10-10 სმ").fields.margin,"10");
 });
 
+test("compound lengths are a single measurement, distinct from depth and margins",()=>{
+  for (const text of ["1 მეტრი და 20 სანტიმეტრია","ერთი მეტრი და ოცი სანტიმეტრი","1 მ 20 სმ","1.2 მეტრია","1,20 მ","120 სმ"]) {
+    assert.equal(understandPlot("რიგებს შორის "+text).fields.spacing,"120",text);
+  }
+  const row = understandPlot("რიგებს შორის 1 მ 20 სმ, თითო მხარეს 10 სმ ვტოვებ. სიღრმე 20 სმ.");
+  assert.deepEqual(row.fields,{plot:"rows",spacing:"120",margin:"10",depth:"20"});
+  assert.equal(limits(mergePlot(initialPlot,row.fields))?.width,100);
+  assert.equal(understandPlot("ნაკვეთის სიგანე 15 მეტრი და 50 სანტიმეტრია.").fields.span,"15.5");
+  assert.equal(understandPlot("რიგებს შორის 1 მეტრი და 20 სმ სიღრმე").fields.spacing,"100");
+  assert.equal(understandPlot("რიგებს შორის 1 მეტრი და თითო მხარეს 10 სმ").fields.spacing,"100");
+  assert.equal(understandPlot("რიგებს შორის 1 მეტრი და 10 სმ ვტოვებ").fields.spacing,"100");
+});
+
 test("land area and years are not widths, budgets, or proof of first tillage",()=>{
   const x=understandPlot("მაქვს 1500 კვადრატული მეტრი მიწა კახეთში. რამდენიმე წელია არ დამიმუშავებია. მინდა ბოსტნის გაშენება. დაახლოებით 2000 ლარის დახარჯვა შემიძლია.");
   assert.deepEqual(x.fields,{budget:"2000"});

@@ -29,6 +29,9 @@ function normalize(raw: string) {
     .replace(/(\d+000)\s+([1-9]00)(?!\d)/g,(_,a,b)=>String(+a + +b))
     .replace(/(\d+00)\s+([1-9]\d?)(?!\d)/g,(_,a,b)=>String(+a + +b))
     .replace(/(\d+)\s*(?:კვადრატულ[ი]?|კვ\.?|m²|მ²|მ2)\s*(?:მეტრ[ა-ჰ]*|მ)?/g," ფართობი ")
+    // A single measurement may use both units. Do not add a separate depth or margin.
+    .replace(/(?<![\d.,-])(\d{1,6})\s*(?:მეტრი|მ)\s+(?:და\s+)?(\d{1,2})\s*(?:სანტიმეტრ[ა-ჰ]*|სმ[ა-ჰ]*)(?![ა-ჰ])(?!\s*(?:სიღრმ|ღრმად|თითო|ორივე მხარ|ვტოვებ|დავტოვებ))/g,
+      (_,m,cm)=>String(Number(m)*100+Number(cm))+" სმ")
     .replace(/\s+/g," ").trim();
 }
 
