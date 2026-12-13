@@ -18,7 +18,7 @@ hundreds.slice(1).forEach((word,i)=>{
   numerals.set(word.slice(0,-1),(i+1)*100);
 });
 
-function normalize(raw: string) {
+export function normalize(raw: string) {
   return raw.slice(0,1600).toLowerCase()
     .replace(/(\d)[,.](\d{3})(?=\s*(?:ლარ|₾|[-–—]|$))/g,"$1$2")
     .replace(/(\d),(\d)/g,"$1.$2")
@@ -61,7 +61,11 @@ export function understandPlot(raw: string) {
   const open = /ღია ნაკვეთ|ღია მინდორ|გაშლილ ნაკვეთ|რიგები არ/.test(text);
   const first = /პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
   const worked = /უკვე დამუშავებულ|მიწა დამუშავებულ|დამუშავებული (?:მიწა|ნიადაგი)|გაფხვიერება/.test(text);
-  if (first!==worked && !context.idleYears && !/(?:არ|ვერ|აღარ) დამიმუშავებია|არ არის დამუშავებული/.test(text)) fields.soil = first ? "first" : "worked";
+  const ploughed=/(?:უკვე |ადრე )?(?:მოხნული|მოვხანი|დავხანი)|ადრე დამუშავებულ/.test(text);
+  const unploughed=/მოსახნავ|ჯერ არ (?:არის )?მოხნულ|არ მომიხნავს|ყამირ/.test(text);
+  if (unploughed && (!context.idleYears || /მოსახნავ|ყამირ/.test(text))) fields.soil="first";
+  else if (ploughed || (worked && !/არ არის დამუშავებული|დაუმუშავებელი მიწა/.test(text))) fields.soil="worked";
+  else if (first && !worked && !context.idleYears) fields.soil="first";
   if (open!==rows) fields.plot = open ? "open" : "rows";
 
   function set(key:Input, value:number) {

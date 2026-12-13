@@ -8,11 +8,13 @@ import { VoiceSearch } from "@/components/VoiceSearch";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { formatPrice } from "@/lib/format";
 import { Arrow } from "./Brand";
+import { usePlotMeaning } from "./usePlotMeaning";
+import { applyMeaning } from "./plot-meaning";
 import { SharePlot } from "./SharePlot";
 import { coverageExample, nextTopic, options, explanation, plantingNames, question } from "./plot-context";
 import { followUp, rowDistance, understandPlot } from "./plot-dictation";
-import { directions, offers, minimumPrice, soilComparison, type Example, type PlotStep as Step } from "./plot-offers";
-import { type Answers, checkCentimetres, validatePlot } from "./soil";
+import { directions, offers, minimumPrice, soilRecommendation, soilComparison, type Example, type PlotStep as Step } from "./plot-offers";
+import { type Answers, checkCentimetres, validatePlot, headings, plotHref, largeArea } from "./soil";
 import { measureError, measurements, plotLink } from "./plot-state";
 import css from "./soil.module.css";
 
@@ -27,7 +29,11 @@ function selections(c:Step) {
   const items:[keyof Step,string][]=[];
   if (c.area) items.push(["area",c.area.label]);
   if (c.idleYears) items.push(["idleYears",c.idleYears+" წელი დაუმუშავებელი"]);
-  if (c.demand) items.push(["demand",c.demand==="heavy"?"მძიმე მიწა":"მეტი სიმძლავრე"]);
+  if(c.heavySoil) items.push(["heavySoil","მძიმე მიწა"]);
+  if(c.demand && !(c.heavySoil && c.demand==="heavy")) items.push(["demand",c.demand==="heavy"?"მეტი წონა":"მეტი სიმძლავრე"]);
+  if(c.light) items.push(["light","მსუბუქი მოდელი"]);
+  if(c.noTiller) items.push(["noTiller","მოტობლოკის გარეშე"]);
+  if(c.soil && c.soil!=="unknown") items.push(["soil",c.soil==="worked"?"დამუშავებული მიწა":"პირველი დამუშავება"]);
   if (c.noGrass) items.push(["noGrass","თიბვის გარეშე"]);
   if (c.cover==="grass" || c.goal==="mow") items.push(["cover","ბალახი"]);
   else if (c.cover==="brush") items.push(["cover","ბუჩქები"]);
@@ -61,8 +67,8 @@ export function PlotStarters({choose}:{choose:(step:Step)=>void}) {
   </div>;
 }
 
-function Suggestions({items,all,heading,current,minimum,contact}:{
-  items:Example[];all:Example[];heading:string;current:Step;minimum:number|null;contact:ContactPresentation;
+function Suggestions({items,all,heading,current,minimum,changes,contact}:{
+  items:Example[];all:Example[];heading:string;current:Step;minimum:number|null; changes:ReturnType<typeof soilRecommendation>["changes"];contact:ContactPresentation;
 }) {
   const [expanded,setExpanded]=useState(false);
   const comparison=soilComparison(current,items);
@@ -75,10 +81,11 @@ function Suggestions({items,all,heading,current,minimum,contact}:{
       const [label,reason]=directions[item.kind];
       const detail=comparison?.details.get(item.href);
       const m=item.model;
+      const reasonLabel=detail?.reason ?? (item.reason && headings[item.reason]);
       return <li key={item.href}><Link prefetch={false} href={item.href} className={css.product} data-kind={item.kind}>
         {item.photo && <span className={css.picture}><Image src={item.photo} alt="" fill sizes="(max-width: 600px) 100px, 156px"/></span>}
         <div>
-          {(!sameKind || (!expanded && detail)) && <strong className={css.tradeoff}>{sameKind ? detail?.reason : label}</strong>}
+          {(!sameKind || (!expanded && reasonLabel)) && <strong className={css.tradeoff}>{sameKind ? reasonLabel : label}</strong>}
           <h3>{item.name}<Arrow diagonal/></h3>
           <p>{sameKind && item.fact ? item.fact : reason}
             {m && <span className={css.spec}>{[!sameKind && m.width && m.width+" სმ",m.horsepower && m.horsepower+" ცხ.ძ.",m.weight && m.weight+" კგ"].filter(Boolean).join(" · ")}</span>}
@@ -91,6 +98,9 @@ function Suggestions({items,all,heading,current,minimum,contact}:{
       <p>ამ პირობებით შესაფერისი მოდელი ვერ ვიპოვეთ.</p>
       {minimum!==null && current.budget && minimum>Number(current.budget) &&
         <p>სხვა პირობების გათვალისწინებით ყველაზე დაბალი ფასი {formatPrice(minimum)}-ია.</p>}
+      {(current.goal==="prepare" || current.goal==="rows") && <div className={css.alternatives}>{changes.map(({key,next,target,count})=>
+        <Link key={key} href={plotHref(next)}>{key==="budget" ? "ბიუჯეტი "+formatPrice(target)+"-მდე" :
+          (key==="depth" ? "სიღრმე" : "სიგანე")+" მინ. "+target+" სმ"} <strong>{count} მოდელი →</strong></Link>)}</div>}
       <nav className={css.links}>
         {contact.phone && <a href={contact.phone.href}>დარეკე · {contact.phone.label}</a>}
         {contact.email && <a href={contact.email.href+"?body="+encodeURIComponent("გამარჯობა, ტექნიკის შერჩევა მინდა. "+summary)}>მოგვწერე პირობებით</a>}
@@ -109,7 +119,9 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
   current:Step; ready:boolean; apply:(fields:Answers)=>void;examples:Example[];reset:()=>void;
   back?:()=>void;change:(next:Step)=>void;contact:ContactPresentation;
 }) {
-  const [busy,setBusy]=useState(false);
+  const [recording,setBusy]=useState(false);
+  const {thinking,interpret}=usePlotMeaning(plotLink(current));
+  const busy=recording || thinking;
   const [notice,setNotice]=useState("");
   const [reply,setReply]=useState("");
   const [writing,setWriting]=useState(false);
@@ -131,6 +143,8 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
   const all=error ? [] : offers(current,examples,current.budget,strip,true);
   const area=current.scope==="part" ? current.workArea : current.area;
   const refine=current.goal==="prepare" && current.area && !current.scope && !route;
+  const askSoil=current.goal==="prepare" && current.planting && !current.soil && !unclear && !route &&
+    !current.idleYears && !current.heavySoil && current.scope!=="part" && matches.length>0;
   const chips=selections(current);
   const reasons=route ? route[1] : measure==="spacing" ? "ყველაზე ვიწრო მანძილით გამოვთვლით, რა სიგანის ფრეზი ჩაეტევა." :
     measure==="margin" ? "ამ მანძილს ორივე მხარეს გამოვაკლებთ და დარჩენილ ზოლს ფრეზის სიგანეს შევადარებთ." :
@@ -138,11 +152,17 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
 
   function choose(patch:Step) {
     const next={...current,...patch};
+    if(patch.light && next.demand==="heavy") delete next.demand;
+    if(patch.demand==="heavy" && !patch.heavySoil && !patch.light) delete next.light;
+    if(patch.noTiller && (next.goal==="prepare" || next.goal==="rows")) next.goal="unsure";
+    else if(patch.goal==="prepare" || patch.goal==="rows") delete next.noTiller;
+    if(patch.spacing || patch.margin) delete next.width;
+    if(patch.width) {delete next.spacing;delete next.margin;}
     if (patch.area) delete next.uncertainArea;
     if (patch.uncertainArea) delete next.area;
     if (patch.goal && patch.goal!=="prepare") delete next.planting;
     if (patch.goal && patch.goal!==current.goal) {
-      for(const key of ["cut","scope","spacing","margin","width","span","depth","soil"] as const) if(!patch[key]) delete next[key];
+      for(const key of ["cut","scope","spacing","margin","width","span","depth"] as const) if(!patch[key]) delete next[key];
     }
     if (next.scope!=="part" || (patch.area && !patch.workArea)) delete next.workArea;
     if (patch.goal==="mow" && !patch.cover) next.cover="grass";
@@ -161,6 +181,7 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
   function remove(key:keyof Step) {
     const next={...current};
     delete next[key];
+    if(key==="heavySoil" && next.demand==="heavy") delete next.demand;
     if (key==="scope" || key==="goal") delete next.workArea;
     if (key==="spacing") delete next.margin;
     if (key==="cover") {
@@ -169,11 +190,15 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
     }
     if (key==="cut") delete next.scope;
     if (key==="goal") {
-      for(const k of ["planting","scope","spacing","margin","depth","width","span","soil","demand"] as const) delete next[k];
+      for(const k of ["planting","scope","spacing","margin","depth","width","span","soil","demand","light","heavySoil"] as const) delete next[k];
     }
     change(next);
   }
-  function answer(raw:string) {
+  function answer(raw:string,voice=false) {
+    setNotice("");
+    interpret(raw,voice,current,facts=>finish(raw,facts));
+  }
+  function finish(raw:string,facts:unknown) {
     const value=measure && rowDistance(raw,measure);
     if (measure && value) {
       const issue=checkCentimetres(Number(value),measure);
@@ -181,17 +206,25 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
       return choose({[measure]:value});
     }
     const {fields,guided,note}=understandPlot(raw);
-    const patch=followUp(current,topic??"goal",raw);
+    const local=followUp(current,topic??"goal",raw);
+    const uncertainSoil=askSoil && /^არ ვიცი[.!?]*$/.test(raw.trim());
+    const patch=uncertainSoil ? {soil:"unknown" as const} : local;
     if (!guided) return setNotice(note);
-    if (measure && !patch && !fields.budget && !fields.spacing && !fields.margin) {
+    if (measure && !patch && !fields.budget && !fields.spacing && !fields.margin && !facts) {
       return setNotice(checkCentimetres(Number(raw.trim().replace(",",".")),measure) ?? "მიუთითე მანძილი სანტიმეტრებში.");
     }
-    if (!patch && !Object.keys(fields).length) return setNotice("პირობა ვერ ამოვიცანით. შეგიძლია სხვა სიტყვებით აღწერო.");
+
     const step:Step={...patch};
     for(const key of ["budget","minBudget","spacing","margin","depth","span","width"] as const) if(fields[key]) step[key]=fields[key];
     if(fields.spacing || fields.margin) step.goal="rows";
     if(fields.soil) step.soil=fields.soil;
-    choose(step);
+    const parsed=applyMeaning(raw,step,facts,current);
+    if(!Object.keys(parsed).length) {
+      if(measure) return setNotice(checkCentimetres(Number(raw.trim().replace(",",".")),measure) ?? "მიუთითე მანძილი სანტიმეტრებში.");
+      return setNotice("პირობა ვერ ამოვიცანით. შეგიძლია სხვა სიტყვებით აღწერო.");
+    }
+    if(askSoil && parsed.goal==="unsure" && parsed.soil) delete parsed.goal;
+    choose(parsed);
   }
 
   return <div className={css.conversation}>
@@ -199,21 +232,26 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
       {chips.length>0 && <div className={css.tags} aria-label="შერჩევის პირობები">{chips.map(([key,label])=>
         <button key={key} type="button" onClick={()=>remove(key)} aria-label={"წაშლა — "+label} disabled={busy}>{label}<span aria-hidden="true">×</span></button>)}</div>}
       <div aria-live="polite">
-        <h2>{title}</h2>
+        <h2>{askSoil ? "მიწა უკვე მოხნულია?" : title}</h2>
         {unclear && <p>ჩანაწერში წერია „{unclear.heard}“. ფართობი გასავლელი მანძილის დასათვლელად გვჭირდება.</p>}
-        <p>{reasons}</p>
-        {current.goal==="prepare" && area && area.sqm>=10000 && <p className={css.example}>
+        <p>{askSoil ? (current.planting==="vineyard" ? "ვაზის დარგვამდე " : "დარგვამდე ")+"მიწის მომზადება დაგჭირდება. თუ მოსახნავია, ჯერ ხვნის ფასი გაარკვიე. ეს მოდელები გაფხვიერებისთვის შეადარე." : reasons}</p>
+        {current.goal==="prepare" && current.soil!=="worked" && area && area.sqm>=largeArea && <p className={css.example}>
           {current.scope ? "ყიდვამდე ტრაქტორის დაქირავების ფასიც შეადარე." : "თუ მთელ ნაკვეთს ამუშავებ, ტრაქტორის დაქირავების ფასიც შეადარე."}
         </p>}
         {example && <p className={css.example}>{example}</p>}
       </div>
+      {askSoil && <div className={css.answers}>
+        <button type="button" disabled={busy} onClick={()=>choose({soil:"worked"})}>უკვე მოხნულია</button>
+        <button type="button" disabled={busy} onClick={()=>choose({soil:"first"})}>მოსახნავია</button>
+        <button type="button" disabled={busy} onClick={()=>choose({soil:"unknown"})}>არ ვიცი</button>
+      </div>}
       {unclear ? <div className={css.answers}>
         {unclear.choices.map(area=><button type="button" disabled={busy} key={area.sqm} onClick={()=>choose({area})}>{area.label}</button>)}
       </div> : refine ? <div className={css.answers}>
         <button type="button" disabled={busy} onClick={()=>choose({scope:"part"})}>მხოლოდ ნაწილზე</button>
         <button type="button" disabled={busy} onClick={()=>choose({goal:"rows"})}>რიგებს შორის</button>
-      </div> : topic && <div className={css.answers}>
-        {options[topic].map(([value,label])=>current.noGrass && value==="mow" ? null :
+      </div> : topic && !askSoil && <div className={css.answers}>
+        {options[topic].map(([value,label])=>(current.noGrass && value==="mow") || (current.noTiller && value==="prepare") ? null :
           <button type="button" key={value} disabled={busy} onClick={()=>choose(value==="rows" ? {goal:"rows"} :
             topic==="cut" ? {goal:"mow",cut:value as Step["cut"]} : {[topic]:value})}>{label}</button>)}
       </div>}
@@ -224,7 +262,8 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
         <button type="submit" disabled={busy || !reply.trim()} aria-label="პასუხის დამატება"><Arrow/></button>
       </form>}
       <div className={css.voiceActions}>
-        {ready && <VoiceSearch plot plotLabel={unclear || topic || measure ? "ხმით პასუხი" : "ხმით დამატება"} onBusy={setBusy} onText={answer}/>}
+        {thinking && <span role="status">ვაზუსტებთ პირობებს…</span>}
+        {ready && !thinking && <VoiceSearch plot plotLabel={unclear || topic || measure ? "ხმით პასუხი" : "ხმით დამატება"} onBusy={setBusy} onText={text=>answer(text,true)}/>}
         {!measure && !busy && <button type="button" className={css.write} onClick={()=>setWriting(!writing)} aria-label={writing ? "გაუქმება" : "ტექსტით პასუხი"}>{writing ? "გაუქმება" : "ტექსტით"}</button>}
       </div>
       {(notice || error) && <p role="status">{notice || error}</p>}
@@ -238,6 +277,7 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
     <div className={css.outcome}>
       {route ? <Link href={route[2]} className={css.route}>{route[0]} <Arrow/></Link> :
         <Suggestions items={matches} all={all} current={current} contact={contact}
+          changes={!matches.length && !error ? soilRecommendation(current,examples,strip).changes : []}
           minimum={!matches.length && !error ? minimumPrice(current,examples,strip) : null}
           heading={rows && width ? "სამუშაო ზოლი "+width+" სმ" : rows ? "მოტობლოკები ზომის დაზუსტებამდე" :
             current.goal==="travel" ? "ნაკვეთის შემოსავლელად" :

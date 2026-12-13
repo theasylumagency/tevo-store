@@ -1,6 +1,6 @@
 import type { PlotStep } from "./plot-offers";
 import { plantingNames } from "./plot-context";
-import { initialPlot, validatePlot, type Answers } from "./soil";
+import { initialPlot, workInputs, validatePlot, type Answers } from "./soil";
 import { understandPlot } from "./plot-dictation";
 
 export const plotPath="/choose/plot";
@@ -19,7 +19,7 @@ export function plotLink(c:PlotStep) {
   const p=new URLSearchParams();
   for(const key of Object.keys(phrases) as Choice[]) if(c[key]) p.set(key,c[key]);
   for(const key of numeric) if(c[key] && decimal.test(c[key])) p.set(key,c[key]);
-  if(c.noGrass) p.set("noGrass","1");
+  for (const key of ["noGrass","noTiller","heavySoil","light"] as const) if(c[key]) p.set(key,"1");
   if(c.idleYears) p.set("idle",String(c.idleYears));
   for(const key of ["area","workArea"] as const) {
     const area=c[key];
@@ -44,7 +44,7 @@ export function readSelection(hash:string):PlotStep|null {
     const v=p.get(key);
     if(v && decimal.test(v)) c[key]=v;
   }
-  if(p.get("noGrass")==="1") c.noGrass=true;
+  for (const key of ["noGrass","noTiller","heavySoil","light"] as const) if(p.get(key)==="1") c[key]=true;
   if(/^[1-9]\d?$/.test(p.get("idle")??"")) c.idleYears=Number(p.get("idle"));
   for(const key of ["area","workArea"] as const) {
     const sqm=Number(p.get(key));
@@ -58,7 +58,7 @@ export function readSelection(hash:string):PlotStep|null {
 }
 
 export function measurements(c:PlotStep):Answers {
-  const data={...initialPlot,plot:c.goal==="rows" ? "rows" as const : "open" as const,soil:c.soil??"unknown"};
+  const data={...initialPlot,...workInputs(c),plot:c.goal==="rows" ? "rows" as const : "open" as const,soil:c.soil??"unknown"};
   for(const key of numeric) data[key]=c[key]??"";
   return data;
 }

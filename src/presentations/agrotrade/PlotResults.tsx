@@ -5,13 +5,8 @@ import { fromTetri, toTetri } from "@/lib/money";
 import { variantLabels } from "@/lib/catalog/variant-labels";
 import type { Product } from "@/lib/catalog/types";
 import { SharePlot } from "./SharePlot";
-import { adjustments, highlights, passes, plotHref, type Answers, type Limits, type ModelFacts } from "./soil";
+import { headings, workSummary, type recommend, passes, plotHref, type Answers, type Limits, type ModelFacts } from "./soil";
 import css from "./soil.module.css";
-
-const headings = {
-  price:"ყველაზე დაბალი ფასი", width:"ყველაზე ფართო კვალი",
-  passes:"ყველაზე ცოტა გავლა", weight:"ყველაზე მსუბუქი",
-};
 
 function difference(model: ModelFacts, base: ModelFacts, span: number | null) {
   const parts: string[] = [];
@@ -33,8 +28,8 @@ function difference(model: ModelFacts, base: ModelFacts, span: number | null) {
   return parts.join(" · ");
 }
 
-function Alternatives({models,answers}: {models: ModelFacts[];answers: Answers}) {
-  const changes = adjustments(models,answers);
+type Advice = NonNullable<ReturnType<typeof recommend>>;
+function Alternatives({changes,answers}: {changes:Advice["changes"];answers: Answers}) {
   return <div className={css.advice}>
     {changes.length ? <>
       <h3>რა შეიცვლება ერთი პირობის შეცვლით?</h3>
@@ -65,23 +60,23 @@ function FieldPasses({matches,span}: {matches:ModelFacts[];span:number}) {
 
 type Props = {
   products: Product[];
-  models: ModelFacts[];
-  matches: ModelFacts[];
+  advice: Advice;
   answers: Answers;
   values: Limits;
 };
 
-export function PlotResults({ products,models,matches,answers,values }: Props) {
+export function PlotResults({ products,advice,answers,values }: Props) {
+  const {picks,matches,changes}=advice;
   const {span,width,depth,budget} = values;
   const rows = answers.plot==="rows";
   const first = answers.soil==="first";
   const labels = variantLabels(products);
   const byId = new Map(products.map(p=>[p.id,p]));
   const hasSize = width!==null || span!==null || depth!==null;
-  const picks = hasSize || budget!==null ? highlights(matches,values,answers.plot) : [];
+
   const base = picks[0]?.model;
   const summary = [
-    rows ? "რიგებს შორის" : "ღია ნაკვეთი",
+    rows ? "რიგებს შორის" : "ღია ნაკვეთი", workSummary(answers),
     span && "ნაკვეთის სიგანე "+span+" მ",
     width && ("სიგანე " + (rows ? "მაქს. " : "მინ. ") + width + " სმ"),
     depth && "სიღრმე მინ. " + depth + " სმ",
@@ -101,7 +96,7 @@ export function PlotResults({ products,models,matches,answers,values }: Props) {
         <SharePlot key={href} href={href}/>
       </nav>
     </div>
-    {!matches.length ? <Alternatives models={models} answers={answers}/> : <>
+    {!matches.length ? <Alternatives changes={changes} answers={answers}/> : <>
       {(first || (rows && !width) || (!rows && !hasSize)) && <div className={css.advice}>
         {first && <p><strong>მიწას პირველად ამუშავებ?</strong> ხვნისთვის მოდელის ვარგისიანობა და შესაბამისი გუთნის ფასი ცალკე გადაამოწმე. <Link href="/info/contact">მაღაზიასთან დაზუსტება</Link></p>}
         {rows && !width && <p>ჯერ არ ვიცით, რამდენი ადგილია რიგებს შორის. <a href="#plot-guide">გამოთვალე სამუშაო ზოლი</a> და სიიდან უფრო ფართო მოდელებს გამოვრიცხავთ.</p>}

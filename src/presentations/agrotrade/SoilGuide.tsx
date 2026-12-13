@@ -12,7 +12,7 @@ import { PlotResults } from "./PlotResults";
 import type { DecisionTask, TaskScope } from "@/lib/decisions/tasks";
 import type { SearchParams } from "@/lib/catalog/filters";
 import { PlotForm } from "./PlotForm";
-import { guidePath as path, initialPlot, limits, plotFacts, readPlot, selectPlot, validatePlot } from "./soil";
+import { guidePath as path, initialPlot, limits, plotFacts, readPlot, recommend, validatePlot } from "./soil";
 import css from "./soil.module.css";
 
 export async function SoilGuide({ task, products, groups, searchParams, guide }: TaskScope & {
@@ -22,7 +22,8 @@ export async function SoilGuide({ task, products, groups, searchParams, guide }:
   const models = plotFacts(products);
   const [{visible},files,{contact}]=await Promise.all([getIndex(),getAvailableMedia(),getSettings()]);
   const examples=guide ? plotExamples(visible,new Set(files),new Map(models.map(m=>[m.id,m.width]))) : [];
-  const matches = answers && selectPlot(models,answers);
+  const advice = answers && recommend(models,answers);
+  const matches=advice?.matches;
   const byId = new Map(products.map(p=>[p.id,p]));
   const selected = matches?.map(m=>byId.get(m.id)!) ?? [];
   const unknown = models.filter(m=>m.width===null);
@@ -42,8 +43,8 @@ export async function SoilGuide({ task, products, groups, searchParams, guide }:
       <Link href="/help">არჩევანის საერთო წესები</Link>
     </details>
     <section id="task-products" data-testid="task-products" aria-labelledby="task-products-title" className={css.results}>
-      {answers && values && matches ? <>
-        <PlotResults {...{products, models, matches, answers, values}}/>
+      {answers && values && advice ? <>
+        <PlotResults {...{products, advice, answers, values}}/>
         {unknown.length>0 && <details className={css.excluded}>
           <summary>სამუშაო სიგანე დასაზუსტებელია ({unknown.length})</summary>
           <p>ამ მოდელების სიგანეს ვაზუსტებთ. შერჩეულ სიაში ჯერ არ შეგვიტანია.</p>

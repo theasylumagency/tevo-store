@@ -1,7 +1,7 @@
 import "server-only";
 import { getStorefrontPresentation } from "@/config/presentation";
 
-/** Runtime settings for search only. Never borrow another store's credentials. */
+/** Runtime settings for search and plot interpretation. Never borrow another store's credentials. */
 export function searchIntentConfig() {
   const agrotrade = getStorefrontPresentation() === "agrotrade";
   const key = (agrotrade ? process.env.AGROTRADE_OPENAI_API_KEY : process.env.RODO_OPENAI_API_KEY)?.trim();

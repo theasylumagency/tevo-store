@@ -131,7 +131,10 @@ test("workload and explicit horsepower affect comparison without silently oversp
     assert.equal(Number(c.minBudget??0),low);
     assert.equal(Number(c.budget),high);
     assert.ok(prices.length && prices.every(p=>p>=low && p<=high),raw);
-    assert.deepEqual(prices,[...prices].sort((a,b)=>a-b));
+    const eligible=offers(c,pool,undefined,null,true);
+    assert.equal(prices[0],eligible[0].model!.budget,raw);
+    assert.equal(new Set(offers(c,pool).map(x=>x.href)).size,prices.length);
+    assert.equal(Math.min(...prices),Math.min(...eligible.map(x=>x.model!.budget!)),raw);
   }
   assert.equal(minimumPrice(describePlot("300 ლარი").step,pool),400);
   assert.equal(offers(describePlot("300 ლარი").step,pool).length,0);

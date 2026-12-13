@@ -8,9 +8,10 @@ const browser = await chromium.launch({executablePath:process.env.CHROME_PATH ??
 try {
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
   page.setDefaultTimeout(12000);
-  const errors=[],audio=[],samples=[];
+  const errors=[],audio=[],samples=[],turns=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.on("request",r=>{
+    if (r.url().endsWith("/plot-intent")) turns.push(r.postDataJSON());
     if (r.url().endsWith("/transcribe")) audio.push(r);
     if (r.url().endsWith("/search-samples")) samples.push(r);
   });
@@ -175,6 +176,7 @@ try {
   await click("ტექსტით პასუხი");
   await panel.getByRole("textbox",{name:"პასუხი",exact:true}).fill("ბალახი იმიტომ უნდა გავთიბო, რომ კარტოფილი დავთესო");
   await click("პასუხის დამატება");
+  await panel.getByText("კარტოფილის დარგვა").waitFor();
   assert.deepEqual(await kinds(),["soil","brush"]);
   await click("უკან");
   await panel.getByText("სად გინდა ბალახის მოთიბვა?").waitFor();
@@ -226,6 +228,8 @@ try {
   assert.equal(await value("margin"),"10");
   assert.ok(audio.slice(3).every(r=>r.headers()["x-voice-purpose"]==="plot"));
   assert.equal(samples.length,sampleCount);
+  assert.ok(turns.some(t=>t.text==="მთელ ნაკვეთზე" && t.previous?.includes("area=50000")));
+  assert.ok(turns.some(t=>t.text==="მეტრი და ოცი" && t.previous?.includes("goal=rows")));
   assert.deepEqual(interpretations,[query,query]);
   assert.equal(page.url(),base+"/choose/plot");
   assert.ok(await guide.getByRole("form").isVisible());

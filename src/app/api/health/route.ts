@@ -12,7 +12,7 @@ export async function GET() {
     await db.execute(sql`select 1`);
     const speech = storeSpeech();
     const presentation = getStorefrontPresentation();
-    const search = presentation === "agrotrade" ? { searchIntent: { configured: !!searchIntentConfig() } } : {};
+    const search = presentation === "agrotrade" ? { searchIntent: { configured: !!searchIntentConfig() }, plotIntent: { configured: !!searchIntentConfig() } } : {};
     return Response.json({ ok: true, ...(speech && {speech}), ...search, version: process.env.BUILD_SHA ?? "dev", presentation, products: visible.length, catalog: catalog.generated_at },
                          { headers: { "cache-control": "no-store" } });
   } catch (e) {

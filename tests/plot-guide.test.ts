@@ -85,11 +85,12 @@ test("shortlist explains price, working width and weight without repeating a mod
   const result = selectPlot(facts,example)!;
   const picks = highlights(result,limits(example)!,"rows");
   assert.deepEqual(picks.map(p=>[p.model.id,p.reasons]),[
-    ["at-8773",["price"]],["at-8763",["width"]],["at-8777",["weight"]],
+    ["at-8763",["width"]],["at-8773",["price"]],["at-8777",["weight"]],
   ]);
+  assert.equal(picks[0].model.width,60);
   assert.equal(picks[2].model.weight,24);
-  assert.equal(picks[0].model.weight,28);
-  assert.equal(picks[0].model.budget,550);
+  assert.equal(picks[1].model.weight,28);
+  assert.equal(picks[1].model.budget,550);
   assert.equal(picks[2].model.budget,580);
   const one = highlights(result.slice(0,1),limits(example)!,"rows");
   assert.deepEqual(one.map(p=>p.reasons),[["price","width","weight"]]);

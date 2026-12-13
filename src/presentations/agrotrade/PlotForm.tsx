@@ -9,7 +9,7 @@ import type { ContactPresentation } from "@/lib/contact-presentation";
 import { type PlotStep, type Example } from "./plot-offers";
 import { PlotDialogue, PlotStarters } from "./PlotDialogue";
 import { Arrow } from "./Brand";
-import { type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
+import { workSummary, type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
 import css from "./soil.module.css";
 
 function RowDrawing({ rows, fraction }: { rows: boolean; fraction: number }) {
@@ -106,6 +106,7 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded, guid
       event.preventDefault();
       if (matches) router.push(plotHref(data));
     }}>
+      {workSummary(data) && <p className={css.summary}>{workSummary(data)}</p>}
       <fieldset><legend>სად იმუშავებ?</legend><div className={css.choices}>
         {([["rows","რიგებს შორის"],["open","ღია ნაკვეთზე"]] as const).map(([key,label])=>
           <label key={key}><input type="radio" name="plot" value={key} checked={data.plot===key}

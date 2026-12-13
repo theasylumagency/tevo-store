@@ -72,7 +72,7 @@ try {
   console.log("matches",predicted, "results top",await results.evaluate(e=>e.getBoundingClientRect().y));
   await compare.click();
   await page.waitForURL("**/compare?ids=*");
-  assert.equal(new URL(page.url()).searchParams.get("ids"),"at-8773,at-8763,at-8777");
+  assert.equal(new URL(page.url()).searchParams.get("ids"),"at-8763,at-8773,at-8777");
   const region=page.getByRole("region",{name:"პროდუქტების მახასიათებლების შედარება"});
   await region.waitFor();
   for (const width of [320,360,390,430]) {

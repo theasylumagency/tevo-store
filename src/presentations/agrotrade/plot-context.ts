@@ -8,8 +8,12 @@ export type PlotContext = {
   workArea?: Area;
   uncertainArea?: {heard:string; choices:Area[]};
   planting?: keyof typeof plantingNames;
+  soil?:"worked"|"first"|"unknown";
   idleYears?: number;
   demand?:"heavy"|"strong";
+  heavySoil?:boolean;
+  light?:boolean;
+  noTiller?:boolean;
   task?:"water"|"spray"|"power"|"tractor";
   noGrass?:boolean;
   goal?: "prepare" | "mow" | "rows" | "travel" | "unsure";
@@ -31,7 +35,7 @@ export const options = {
 } as const;
 
 const unsure = /არ ვიცი|ვერ (?:ვხვდები|გადავწყვიტე)|არ მინახავს/;
-const rejectsGrass=/(?:ბალახ[ა-ჰ]*|თიბვა|მოთიბვა|სათიბი|ცელი)\s+არ\s+(?:მაინტერეს|მინდა|მჭირდება|მაწუხ|ვაპირებ)|არ (?:მაინტერესებს|მინდა|მჭირდება|მაწუხებს)\s+(?:ბალახ|თიბვა|სათიბ|ცელი)/;
+const rejectsGrass=/(?:ბალახ[ა-ჰ]*(?:\s+(?:მო|გა)?თიბვა)?|თიბვა|მოთიბვა|სათიბი|ცელი)\s+არ\s+(?:მაინტერეს|მინდა|მჭირდება|მაწუხ|ვაპირებ)|არ (?:მაინტერესებს|მინდა|მჭირდება|მაწუხებს)\s+(?:ბალახ|თიბვა|სათიბ|ცელი)/;
 const equipment=/მოტო\s*(?:ბლოკ|ბოლკ)|კულტივატორ|ფრეზ[ია]|motoblok|мотоблок|გადავბარ|გადაბარ|ბოსტა[ნ]|ბოსტნ|დავამუშაო|დამუშავება|მოვბარ/;
 function otherTask(t:string):PlotContext["task"] {
   if (/შეწამვლ|შევწამლ|შესხურ|შემასხურ|შევასხურ/.test(t)) return "spray";
@@ -123,12 +127,18 @@ export function plotAnswer(topic: Topic, raw:string): Partial<PlotContext> | nul
   return null;
 }
 
+// Remove just the rejected object. A different clause may still request another job.
+const lightTool=/(?:მძიმე\s+(?:მოტო\s*ბლოკ[ა-ჰ]*|ტექნიკა|აპარატი)\s+არ\s+(?:მინდა|მჭირდება|მაწყობს)|არ\s+(?:მინდა|მჭირდება)\s+მძიმე(?:\s+მოტობლოკ[ა-ჰ]*)?|მსუბუქი\s+მოტობლოკ[ა-ჰ]*)/;
+const noTiller=/(?:მოტობლოკ[ა-ჰ]*\s+არ\s+(?:მინდა|მჭირდება|მაინტერესებს)|არ\s+(?:მინდა|მჭირდება|მაინტერესებს)\s+მოტობლოკ[ა-ჰ]*)/;
 export function readPlotContext(normalized:string) {
   const context:PlotContext={};
   const areas = new Map<number,NonNullable<PlotContext["area"]>>();
   // Consume area units before reading linear dimensions (including Georgian მ²).
   if (rejectsGrass.test(normalized)) context.noGrass=true;
-  const text=normalized.replace(rejectsGrass," ")
+  if (lightTool.test(normalized)) context.light=true;
+  const stripped=normalized.replace(lightTool," ");
+  if (noTiller.test(stripped)) context.noTiller=true;
+  const text=stripped.replace(noTiller," ").replace(rejectsGrass," ")
     .replace(/(?<![\d.,-])(\d)\s+(\d)\s*(?:ჰექტარ[ა-ჰ]*|ჰა(?:ზე|ს|მდე)?|ha)(?=$|[^ა-ჰa-z0-9])/gu,(_,a,b)=>{
       context.uncertainArea=possibleAreas(a,b);
       return " ფართობი ";
@@ -160,9 +170,10 @@ export function readPlotContext(normalized:string) {
   if (task && !/არ (მინდა|მჭირდება|მაინტერესებს)/.test(text)) context.task=task;
   // Uncertainty about equipment does not mean the farmer has no plans.
   if (goal?.goal!=="unsure") Object.assign(context,goal);
+  if (/თიხნარ|თიხიან|მძიმე (?:მიწ|ნიადაგ)|(?:მიწა|ნიადაგი) მძიმე|გამაგრებული მიწა|ყამირ/.test(text)) context.heavySoil=true;
   if (/ძლიერ|მძლავრ/.test(text)) context.demand="strong";
-  else if (/თიხნარ|თიხიან|მძიმე|გამაგრებული მიწა|ყამირ/.test(text)) context.demand="heavy";
-  if (context.demand && !context.task && !context.goal && !/ბალახ/.test(text)) context.goal="prepare";
+  else if (context.heavySoil || /მძიმე მოტობლოკ/.test(text)) context.demand="heavy";
+  if ((context.demand || context.light) && !context.task && !context.goal && !/ბალახ/.test(text)) context.goal="prepare";
   const plan=planting(text);
   if (context.goal==="prepare" && plan) context.planting=plan;
   if (/ბუჩქ|ამონაყარ|ჯაგნარ|ბალახ|სარეველ|თითქმის სუფთაა/.test(text)) {
@@ -189,9 +200,14 @@ export function question(topic:Topic) {
 
 export function explanation(c:PlotContext) {
   const topic=nextTopic(c);
+  if (c.goal==="prepare" && c.soil==="first" && c.planting) return "ჯერ ხვნის ღირებულება გაარკვიე. ამ მოდელებს შემდგომი გაფხვიერებისთვის გაჩვენებთ. ხვნისთვის გუთნის თავსებადობა ცალკე გადაამოწმე.";
+  if (c.goal==="prepare" && c.soil==="worked" && c.planting) return "მიწა უკვე მოხნულია. დარგვამდე გაფხვიერებისთვის ფრეზის სიგანე და მოდელების ფასი შევადარეთ.";
+  if (c.goal==="prepare" && c.light) return "მსუბუქი მოდელი გირჩევნია. პირველ რიგში ნაკლებწონიან ვარიანტებს გაჩვენებთ.";
+  if (c.goal==="prepare" && c.heavySoil && c.demand==="strong") return "თიხნარი ან მძიმე მიწისთვის სიმძლავრესაც ვადარებთ და წონასაც. გუთნის თავსებადობა ცალკე გადაამოწმე.";
   if (c.goal==="prepare" && c.demand==="strong") return "მეტი სიმძლავრე გჭირდება. პირველ რიგში ძრავის სიმძლავრეს ვადარებთ, თანაბარ პირობებში კი ფასს.";
-  if (c.goal==="prepare" && c.demand==="heavy") return "მძიმე მიწა ახსენე. ამიტომ უფრო მძიმე მოდელებს გაჩვენებთ. პირველ ხვნამდე გუთნის თავსებადობა გადაამოწმე.";
-  if (c.goal==="prepare" && (c.idleYears??0)>=2) return "მიწა დიდი ხანია არ დამუშავებულა. მინი მოდელები გამოვრიცხეთ. პირველ ხვნამდე გუთნის თავსებადობა გადაამოწმე.";
+  if (c.goal==="prepare" && c.demand==="heavy" && !c.heavySoil) return "მძიმე მოდელი გჭირდება. პირველ რიგში წონას ვადარებთ.";
+  if (c.goal==="prepare" && (c.demand==="heavy" || c.heavySoil)) return "მძიმე მიწა ახსენე. ამიტომ უფრო მძიმე მოდელებს გაჩვენებთ. პირველ ხვნამდე გუთნის თავსებადობა გადაამოწმე.";
+  if (c.goal==="prepare" && (c.idleYears??0)>=2 && c.soil!=="worked") return "მიწა დიდი ხანია არ დამუშავებულა. მინი მოდელები გამოვრიცხეთ. პირველ ხვნამდე გუთნის თავსებადობა გადაამოწმე.";
   if (c.goal==="prepare" && c.scope==="part" && !c.workArea) return "მიწის გასაფხვიერებლად სხვადასხვა სიგანის მოდელებს გაჩვენებთ. მონაკვეთის ფართობს თუ გვეტყვი, გასავლელ მანძილსაც დაგითვლით.";
   if (c.goal==="prepare" && (c.area || c.uncertainArea)) {
     const purpose=c.planting==="vineyard" ? "ვაზის დარგვამდე" : c.planting==="orchard" || c.planting==="potatoes" ? "დარგვამდე" :
