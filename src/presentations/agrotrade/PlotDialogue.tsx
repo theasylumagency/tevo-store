@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { VoiceSearch } from "@/components/VoiceSearch";
 import { Arrow } from "./Brand";
-import { coverageExample, nextTopic, options, plotAnswer, question, type PlotContext } from "./plot-context";
-import { rowDistance } from "./plot-dictation";
+import { coverageExample, nextTopic, options, grassAdvice, question, type PlotContext } from "./plot-context";
+import { followUp, rowDistance } from "./plot-dictation";
 import { type Answers, initialPlot, validatePlot } from "./soil";
 import css from "./soil.module.css";
 
 type Step = PlotContext & { spacing?:string; margin?:string };
 
-function advice({cover,goal,scope}:PlotContext) {
+function advice(current:PlotContext) {
+  const {cover,goal,scope}=current;
   if (cover==="unknown") return "ჯერ დაათვალიერე ნაკვეთი. ნახე, სად არის ბალახი, სად არის ბუჩქები და სად დარჩა მიწა სუფთა. ამის მიხედვით გავარკვევთ, საიდან ჯობს დაწყება.";
   if (cover==="brush") return "ჯერ გაარკვიე, რა ფართობზეა ბუჩქები და რამდენად ხშირია ამონაყარი. სასარგებლო იქნება ნაკვეთის საერთო ხედისა და ამონაყარის ფოტოც. მხოლოდ ფართობით ტექნიკას ვერ შევარჩევთ.";
   if (goal==="prepare") {
@@ -20,7 +21,7 @@ function advice({cover,goal,scope}:PlotContext) {
       "თუ მთელ ნაკვეთზე მუშაობას ბევრი დრო სჭირდება, გაიგე, რა დაგიჯდება ტრაქტორით მომსახურება. ტექნიკის ყიდვამდე შეადარე ხარჯები იმის მიხედვით, სეზონზე რამდენჯერ დაგჭირდება დამუშავება." :
       "გაზომე იმ ნაწილის სიგანე, სადაც მუშაობას აპირებ. ამით შევადარებთ, რამდენი გავლა დასჭირდება სხვადასხვა მოტობლოკს.");
   }
-  if (cover==="grass") return "თუ ახლა მხოლოდ ბალახის მოცილება გინდა, დავიწყოთ სათიბით. არჩევისას მნიშვნელობა აქვს, რა ფართობს გათიბავ და რამდენად ხშირია ბალახი.";
+  if (cover==="grass") return grassAdvice(current);
   return "თუ მიწა თითქმის სუფთაა, ჯერ გადაწყვიტე, მხოლოდ მისი მოვლა გინდა თუ რამის დათესვას ან დარგვას აპირებ. მანამდე ტექნიკის შეძენას არ ვიჩქარებდი.";
 }
 
@@ -36,11 +37,15 @@ export function PlotDialogue({context,ready,apply}:{
   const topic=nextTopic(current);
   const rows=current.goal==="rows";
   const measure=rows ? !current.spacing ? "spacing" : !current.margin ? "margin" : null : null;
-  const title=topic ? question(topic) : measure==="spacing" ? "რამდენი სანტიმეტრია რიგებს შორის ყველაზე ვიწრო ადგილას?" :
+  const title=topic ? question(topic,current) : measure==="spacing" ? "რამდენი სანტიმეტრია რიგებს შორის ყველაზე ვიწრო ადგილას?" :
     measure==="margin" ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" : rows ? "სამუშაო ზოლი" : "საიდან დავიწყოთ";
-  const selected=(["goal","scope","cover"] as const).map(k=>
-    k==="scope" && current.goal!=="prepare" ? null : options[k].find(([value])=>current[k]===value)?.[1]);
+  const selected=(["goal","scope","cover","density"] as const).map(k=>
+    (k==="goal" && current.goal==="unsure" && current.cover) ||
+    (k==="scope" && current.goal!=="prepare" && current.goal!=="mow") ||
+    (k==="density" && current.cover!=="grass") ? null : options[k].find(([value])=>current[k]===value)?.[1]);
   const example=coverageExample(current);
+  const undecided=current.cover==="grass" && current.goal==="unsure" && !topic;
+  const choices=topic ? options[topic].filter(([value])=>!(topic==="scope" && current.goal==="mow" && value==="rows")) : [];
   const width = rows && !measure ? validatePlot({...initialPlot,spacing:current.spacing!,margin:current.margin!}).values?.width : null;
   const partial=current.goal==="prepare" && current.scope==="part" && (current.cover==="clear" || current.cover==="grass");
   function go(steps:Step[]) {
@@ -51,8 +56,11 @@ export function PlotDialogue({context,ready,apply}:{
     go([...history,{...current,...patch}]);
   }
   function answer(raw:string) {
-    if (topic) {
-      const patch=plotAnswer(topic,raw);
+    if (topic || undecided) {
+      const patch=followUp(current,topic ?? "goal",raw);
+      if (undecided && patch?.goal!=="mow" && patch?.goal!=="prepare") {
+        return setNotice("შეგიძლია გვითხრა, თუ მოთიბვას, დათესვას ან დარგვას გადაწყვეტ.");
+      }
       if (patch) choose(patch);
       else setNotice("„"+raw+"“ — ზუსტად ვერ გავიგეთ. აირჩიე ერთ-ერთი პასუხი ან ისევ გვითხარი.");
     } else if (measure) {
@@ -65,18 +73,21 @@ export function PlotDialogue({context,ready,apply}:{
       choose({[measure]:value});
     }
   }
+  const microphone=ready && <div className={css.voiceActions}>
+    <VoiceSearch plot plotLabel="ხმით პასუხი" onBusy={setBusy} onText={answer}/>
+  </div>;
   return <section aria-label="ნაკვეთის დაზუსტება" className={css.dialogue}>
     <div aria-live="polite">
-      {current.goal && <p className={css.chosen}>{selected.filter(Boolean).join(" · ")}{current.spacing && " · "+current.spacing+" სმ"}</p>}
+      {current.goal && <p className={css.chosen}>{[current.area?.label,current.idleYears && current.idleYears+" წელია დაუმუშავებელია",...selected].filter(Boolean).join(" · ")}{current.spacing && " · "+current.spacing+" სმ"}</p>}
       <h2 ref={heading} tabIndex={-1}>{title}</h2>
-      {topic==="goal" && <p>{current.idleYears ? "ამ ხნის შემდეგ მნიშვნელოვანია, რა დაგხვდა ნაკვეთზე. " : ""}თუ ჯერ არ იცი, შეგიძლია უბრალოდ აღწერო, რა იზრდება იქ.</p>}
+      {topic==="goal" && current.cover && <p>მცენარეულობა გავითვალისწინეთ. თუ ჯერ არ გადაგიწყვეტია, აირჩიე „ჯერ არ ვიცი“.</p>}
+      {topic==="goal" && !current.cover && <p>{current.idleYears ? "ამ ხნის შემდეგ მნიშვნელოვანია, რა დაგხვდა ნაკვეთზე. " : ""}თუ ჯერ არ იცი, შეგიძლია უბრალოდ აღწერო, რა იზრდება იქ.</p>}
+      {topic==="density" && <p>თუ ყველგან ერთნაირი არ არის, აირჩიე „ადგილ-ადგილ ხშირია“.</p>}
       {example && <p className={css.formula}>{example}</p>}
     </div>
-    {(topic || measure) && ready && <div className={css.voiceActions}>
-      <VoiceSearch plot plotLabel="ხმით პასუხი" onBusy={setBusy} onText={answer}/>
-    </div>}
+    {(topic || measure) && microphone}
     {topic && <div className={css.answers}>
-      {options[topic].map(([value,label])=><button type="button" key={value} disabled={busy}
+      {choices.map(([value,label])=><button type="button" key={value} disabled={busy}
         onClick={()=>choose(value==="rows" ? {goal:"rows"} : {[topic]:value})}>{label}<Arrow/></button>)}
     </div>}
     {measure && <form className={css.voiceActions} onSubmit={e=>{e.preventDefault();answer(number);}}>
@@ -90,8 +101,13 @@ export function PlotDialogue({context,ready,apply}:{
       <p>ამ ზოლს ფრეზის სამუშაო სიგანეს შევადარებთ. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე.</p>
     </> : <>
       <p>{advice(current)}</p>
+      {undecided && microphone}
+      {undecided && <div className={css.answers}>
+        <button type="button" onClick={()=>choose({goal:"mow"})}>მხოლოდ მოთიბვა მინდა<Arrow/></button>
+        <button type="button" onClick={()=>choose({goal:"prepare"})}>დათესვას ან დარგვას ვაპირებ<Arrow/></button>
+      </div>}
       <nav className={css.links}>
-        {current.cover==="grass" && current.goal!=="prepare" && <Link href="/choose/grass">სათიბის შერჩევა</Link>}
+        {current.cover==="grass" && current.goal==="mow" && current.scope==="part" && <Link href="/choose/grass">სათიბის შერჩევა</Link>}
         <Link href="/info/contact">მაღაზიასთან დაკავშირება</Link>
         <Link href="/choose">სხვა სამუშაო</Link>
       </nav>

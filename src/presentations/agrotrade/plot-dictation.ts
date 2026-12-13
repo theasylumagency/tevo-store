@@ -1,5 +1,5 @@
 import type { Answers, Input } from "./soil";
-import { readPlotContext, nextTopic, question } from "./plot-context";
+import { readPlotContext, nextTopic, question, plotAnswer, type PlotContext, type Topic } from "./plot-context";
 
 // Scribe normally supplies digits. Handle common spoken equivalents for older
 // models and corrections, keeping every inferred value visible for review.
@@ -98,11 +98,24 @@ export function understandPlot(raw: string) {
     (!!context.area || !!context.idleYears || !!context.goal || !Object.keys(fields).length);
   const topic=nextTopic(context);
   const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
-    guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic) :
+    guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic,context) :
     fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
     labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
     "მომიყევი, რას აპირებ ნაკვეთზე.";
   return {fields,labels,note,context,guided};
+}
+
+// A spoken reply may contain more facts than the one we asked about.
+// Preserve the original plot area if a later reply describes just a section.
+export function followUp(current:PlotContext, topic:Topic, raw:string):PlotContext|null {
+  const direct=plotAnswer(topic,raw);
+  const {context}=readPlotContext(normalize(raw));
+  if (current.area) delete context.area;
+  if (current.idleYears) delete context.idleYears;
+  if (topic!=="goal" && current.goal && current.goal!=="unsure") delete context.goal;
+  if (current.scope && topic!=="scope") delete context.scope;
+  if (!direct && !Object.keys(context).some(k=>!(k in current))) return null;
+  return {...context,...direct};
 }
 
 /** Short answers refer to the current question, not to the entire plot description. */
