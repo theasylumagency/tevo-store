@@ -140,16 +140,19 @@ try {
     await page.waitForTimeout(430);
     await listening.click();
   };
-  await click("დახურვა");
-  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
-  await speak(description);
-  await guide.getByText("რისი გაკეთება გინდა პირველ რიგში?").waitFor();
-  await page.waitForFunction(()=> {
-    const mic=document.querySelector('#plot-guide[data-guided] [data-testid="plot-mic"]');
-    const rect=mic?.getBoundingClientRect();
-    return rect && rect.top>=0 && rect.bottom<=innerHeight;
-  });
-  await capture("firstVoice");
+  for (const [width,height] of [[1024,730],[320,568],[390,844]]) {
+    await click("დახურვა");
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+    await speak(description);
+    await guide.getByText("რისი გაკეთება გინდა პირველ რიგში?").waitFor();
+    await page.waitForFunction(()=> {
+      const panel=document.querySelector("#plot-guide[data-guided]");
+      const visible=el=>el && el.getBoundingClientRect().top>=0 && el.getBoundingClientRect().bottom<=innerHeight;
+      return panel && ["h2",'[data-testid="plot-mic"]','[role="status"] p'].every(key=>visible(panel.querySelector(key)));
+    });
+    await capture("firstVoice"+width);
+  }
   await speak("ჯერ არ ვიცი");
   await guide.getByText("ახლა რა მდგომარეობაშია ნაკვეთი?").waitFor();
   assert.equal(await draft.inputValue(),description);

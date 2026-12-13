@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { VoiceSearch } from "@/components/VoiceSearch";
 import type { understandPlot } from "./plot-dictation";
 import type { Answers } from "./soil";
@@ -13,18 +13,27 @@ export function PlotVoice({ ready, apply, draft, setDraft, preview }: {
   const [busy,setBusy] = useState(false);
   const [applied,setApplied] = useState(false);
   const summary=useRef<HTMLDivElement>(null);
+  const scrollAfterSpeech=useRef(false);
   function transcribed(text:string) {
+    scrollAfterSpeech.current=true;
     setDraft(text);
     setApplied(false);
-    // When the two panels stack, keep the facts and the follow-up mic in view.
-    // Editing the transcript should never steal focus or scroll the page.
-    requestAnimationFrame(()=>{
-      const node=summary.current;
-      if (node && node.getBoundingClientRect().bottom>window.innerHeight/2) {
-        node.scrollIntoView({block:"start",behavior:"instant"});
-      }
-    });
   }
+  useLayoutEffect(()=>{
+    if (!scrollAfterSpeech.current) return;
+    scrollAfterSpeech.current=false;
+    const node=summary.current;
+    const guide=node?.closest("#plot-guide");
+    const question=guide?.querySelector("h2");
+    if (!node || !guide || !question) return;
+    // On wide screens the question starts above the transcript summary.
+    // In one column keep the summary just above the question and its mic.
+    if (question.getBoundingClientRect().top < node.getBoundingClientRect().top) {
+      guide.scrollIntoView({block:"nearest",behavior:"instant"});
+    } else {
+      node.scrollIntoView({block:"start",behavior:"instant"});
+    }
+  },[draft]);
   return <section aria-label="ნაკვეთის აღწერა" className={css.voice}>
     <div className={css.voiceActions}>
       {ready && !preview.guided && <VoiceSearch plot onBusy={setBusy} onText={transcribed}/>}
