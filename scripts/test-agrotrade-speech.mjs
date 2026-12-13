@@ -83,6 +83,36 @@ try {
   await page.waitForURL(u=>u.searchParams.get("q")==="მოტობლოკი");
   assert.equal(audio.length,2);
   assert.equal(audio[1].headers()["x-voice-purpose"],undefined);
+
+  // A temporary search failure must not discard speech or submit a second recording.
+  const query="სარდაფში წყალი ჩამიდგა და მინდა გარეთ ამოვიღო.";
+  const interpretations=[];
+  await page.route("**/api/storefront/transcribe",route=>route.fulfill({json:{text:query}}));
+  await page.route("**/api/storefront/search-intent",async route=>{
+    interpretations.push(route.request().postData());
+    if (interpretations.length===1) return route.fulfill({json:{meaning:null,reason:"empty/unavailable"}});
+    await new Promise(resolve=>setTimeout(resolve,4300));
+    await route.fulfill({json:{meaning:"water"}});
+  });
+  await page.goto(base+"/",{waitUntil:"networkidle",timeout:40000});
+  await search.click();
+  await page.getByRole("button",{name:"დასრულება",exact:true}).first().waitFor();
+  await page.waitForTimeout(400);
+  await search.click();
+  const retry=page.getByRole("button",{name:"ხელახლა ცდა",exact:true});
+  await retry.waitFor();
+  assert.equal(new URL(page.url()).pathname,"/");
+  assert.equal(await page.getByTestId("header-search").filter({visible:true}).first().inputValue(),query);
+  for (const width of [320,390,1366,390]) {
+    await page.setViewportSize({width,height:850});
+    assert.ok(await retry.evaluate(el=>el.getBoundingClientRect().right<=innerWidth && document.documentElement.scrollWidth<=innerWidth));
+  }
+  assert.equal(audio.length,3);
+  await retry.click();
+  await page.waitForURL(url=>url.searchParams.get("q")===query && url.searchParams.get("meaning")==="water");
+  assert.equal(audio.length,3);
+  assert.deepEqual(interpretations,[query,query]);
+  await page.getByText("წყლის გადატუმბვა",{exact:true}).first().waitFor();
   await page.goto(base+"/info/privacy",{waitUntil:"domcontentloaded",timeout:35000});
   await page.getByText(/ElevenLabs/).first().waitFor();
   assert.deepEqual(errors,[]);

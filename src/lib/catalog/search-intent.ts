@@ -4,6 +4,8 @@ import type { CatalogSearchIndex } from "./search";
 export const SEARCH_VERSION = "ka-5";
 export const searchProductIdPattern = /^(?:at-\d{1,12}|p-[a-f0-9]{32})$/;
 export const MAX_QUERY = 240;
+// Leave network and catalog lookup time outside the model's time budget.
+export const AGROTRADE_INTENT_TIMEOUT_MS = 6000;
 export const intents = [...DECISION_TASKS.map(t => t.id), "thick", "thin", "plough", "compare"] as const;
 export const isIntent = (value: unknown): value is string => typeof value === "string" && intents.includes(value);
 export function intentLabel(id: string) {

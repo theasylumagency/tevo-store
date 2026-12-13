@@ -6,7 +6,8 @@ import { reportDecisionEvent } from "@/lib/analytics/client";
 import { isModelMiss, type ModelMiss } from "@/lib/analytics/search-sample";
 import { VoiceSearch } from "./VoiceSearch";
 import { beginSearch, recordResults, screenProducts, searchOutcome } from "@/lib/analytics/search-client";
-import { canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
+import { AGROTRADE_INTENT_TIMEOUT_MS, canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
+import type { StorefrontPresentation } from "@/config/presentation";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { searchCatalog, type CatalogSearchIndex, type SearchDocument } from "@/lib/catalog/search";
@@ -22,19 +23,19 @@ const searchHref = (query: string, exact = false) => `/search?${new URLSearchPar
 
 type SearchAppearance = "header" | "home" | "rodo-home";
 const searchStyles = (appearance: SearchAppearance) => appearance === "rodo-home" ? rodoHomeSearch : labHomeSearch;
-type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance; inputId?: string };
+type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance; inputId?: string; storefront?: StorefrontPresentation };
 const placeholder = (appearance: SearchAppearance) => appearance === "rodo-home" ? "მოდელი, კოდი, ნაწილი ან სამუშაო" : appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
 
-export function SearchBox({ index, appearance = "header", inputId }: SearchBoxProps) {
-  return <Suspense fallback={<SearchBoxFallback inputId={inputId} appearance={appearance} />}><SearchBoxWithLocation inputId={inputId} index={index} appearance={appearance} /></Suspense>;
+export function SearchBox(props: SearchBoxProps) {
+  return <Suspense fallback={<SearchBoxFallback inputId={props.inputId} appearance={props.appearance} />}><SearchBoxWithLocation {...props} /></Suspense>;
 }
 
-function SearchBoxWithLocation({ index, appearance = "header", inputId }: SearchBoxProps) {
+function SearchBoxWithLocation(props: SearchBoxProps) {
   const params = useSearchParams();
   const pathname = usePathname();
   const initialQuery = pathname === "/search" ? params.get("q") ?? "" : "";
   const initialExact = pathname === "/search" && params.get("exact") === "1";
-  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} index={index} inputId={inputId} initialQuery={initialQuery} initialExact={initialExact} appearance={appearance} />;
+  return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} {...props} initialQuery={initialQuery} initialExact={initialExact} />;
 }
 
 export function SearchBoxFallback({ appearance = "header", inputId }: Pick<SearchBoxProps, "appearance" | "inputId"> = {}) {
@@ -58,15 +59,17 @@ type Suggestion = {
   count?: number;
 };
 
-function SearchBoxControl({ index, initialQuery, initialExact, appearance, inputId }: SearchBoxProps & { initialQuery: string; initialExact: boolean; appearance: SearchAppearance }) {
+function SearchBoxControl({ index, initialQuery, initialExact, appearance = "header", inputId, storefront }: SearchBoxProps & { initialQuery: string; initialExact: boolean }) {
+  const agrotrade = storefront === "agrotrade";
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [retry, setRetry] = useState<"voice" | "text" | null>(null);
   const resolvingRequest = useRef<AbortController | null>(null);
-  const cancelIntent = () => { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); };
+  const cancelIntent = () => { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); setRetry(null); };
   const voiceState = useCallback((busy: boolean) => {
-    if (busy) { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); setOpen(false); }
+    if (busy) { resolvingRequest.current?.abort(); resolvingRequest.current = null; setResolving(false); setOpen(false); setRetry(null); }
     setVoiceBusy(busy);
   }, []);
   const [active, setActive] = useState(-1);
@@ -132,6 +135,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
   async function showResults(voice?: { phrase: string; started: number }) {
     const query = voice?.phrase ?? value.trim();
     if (!query || (!voice && voiceBusy) || resolvingRequest.current) return;
+    setRetry(null);
     const started = voice?.started ?? performance.now();
     const exact = !voice && initialExact && query === initialQuery.trim();
     const submitted = voice ? searchCatalog(index, query, { limit: 5 }) : result;
@@ -146,7 +150,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
       resolvingRequest.current = controller; setResolving(true);
       try {
         const response = await fetch("/api/storefront/search-intent", { method: "POST", body: query,
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]), credentials: "omit", referrerPolicy: "no-referrer" });
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(agrotrade ? AGROTRADE_INTENT_TIMEOUT_MS + 2000 : 4000)]), credentials: "omit", referrerPolicy: "no-referrer" });
         if (response.ok) {
           const reply = await response.json();
           if (isIntent(reply.meaning)) { meaning = reply.meaning; params.set("meaning", reply.meaning); modelMiss = undefined; }
@@ -160,6 +164,12 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
       } catch { /* Local results remain available. */ }
       if (controller.signal.aborted) return;
       resolvingRequest.current = null; setResolving(false);
+      // Keep the transcript available when interpretation fails.
+      if (agrotrade && modelMiss === "empty/unavailable") {
+        setOpen(false); setActive(-1);
+        setRetry(voice ? "voice" : "text");
+        return;
+      }
     }
     if (meaning === "compare" && context.length) params.set("scope", context.join(","));
     beginSearch(query, voice?.phrase ?? "", context, started, true, modelMiss);
@@ -216,6 +226,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
     <form
       action="/search" method="get" role="search" aria-label={text.search}
       className={"relative w-full" + (appearance !== "header" ? " " + searchStyles(appearance).form : "")} onSubmit={submit}
+      onKeyDown={event => { if (retry && event.key === "Escape") setRetry(null); }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { setOpen(false); setActive(-1); } }}
     >
       <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
@@ -226,7 +237,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
           aria-activedescendant={open && activeItem ? `${id}-option-${active}` : undefined}
           autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}
           readOnly={voiceBusy} placeholder={placeholder(appearance)} value={value}
-          onFocus={() => setOpen(true)} onKeyDown={keyDown}
+          onFocus={() => { setRetry(null); setOpen(true); }} onKeyDown={keyDown}
           onChange={(event) => { cancelIntent(); setValue(event.target.value); setActive(-1); setOpen(true); }}
           className={`${fieldClass} [&::-webkit-search-cancel-button]:appearance-none`}
           data-testid="header-search"
@@ -240,6 +251,19 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
         <button type="submit" disabled={voiceBusy || resolving} aria-busy={resolving} className="mr-1 flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent/90">{resolving ? "ვეძებთ…" : text.search}</button>
       </div>
 
+      {retry && !open && !voiceBusy && (
+        <div className="absolute inset-x-0 top-full z-50 mt-1 rounded-lg border border-line bg-surface p-3 text-sm text-ink shadow-lg">
+          <div className="flex items-start gap-2">
+            <p role="alert" className="flex-1">ძიება ვერ დასრულდა. ტექსტი ველში დარჩა. სცადე ხელახლა ან აირჩიე სამუშაო.</p>
+            <button type="button" aria-label="დახურვა" className="flex h-11 w-11 items-center justify-center" onClick={() => setRetry(null)}><CloseIcon size={18}/></button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button type="button" className="min-h-11 bg-accent px-3 font-semibold text-accent-ink"
+              onClick={() => void showResults(retry === "voice" ? {phrase: query, started: performance.now()} : undefined)}>ხელახლა ცდა</button>
+            <Link href="/choose" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">სამუშაოს არჩევა</Link>
+          </div>
+        </div>
+      )}
       {open && !voiceBusy && (
         <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[min(65dvh,580px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-[0_18px_60px_-18px_rgba(29,31,28,0.32)]" data-testid="search-suggestions">
           {!query && <div className="border-b border-line px-4 py-3"><p className="text-sm font-semibold">{text.startWithCategory}</p><p className="mt-1 text-sm text-ink-2">{text.searchHint}</p></div>}

@@ -1,5 +1,6 @@
 import { DECISION_TASKS } from "@/lib/decisions/tasks";
-import { canAskModel, isIntent, knownIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
+import { AGROTRADE_INTENT_TIMEOUT_MS, canAskModel, isIntent, knownIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
+import { getStorefrontPresentation } from "@/config/presentation";
 import { sameStore, withinLimit, readBounded } from "@/lib/catalog/search-request";
 import { searchIntentConfig } from "@/lib/catalog/search-provider";
 import { scrubPhrase, type ModelMiss } from "@/lib/analytics/search-sample";
@@ -22,8 +23,10 @@ export async function POST(req: Request) {
     const typeIds = new Set(visible.map(p => p.product_type)), brandIds = new Set(visible.map(p => p.brand).filter(Boolean));
     const types = catalog.product_types.filter(t => typeIds.has(t.id));
     const brands = catalog.brands.filter(b => brandIds.has(b.id));
+    const agrotrade = getStorefrontPresentation() === "agrotrade";
+    const timeout = AbortSignal.timeout(agrotrade ? AGROTRADE_INTENT_TIMEOUT_MS : 3000);
     const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST", signal: AbortSignal.timeout(3000), cache: "no-store", redirect: "error",
+      method: "POST", signal: agrotrade ? AbortSignal.any([req.signal, timeout]) : timeout, cache: "no-store", redirect: "error",
       headers: { Authorization: "Bearer " + config.key, "Content-Type": "application/json" },
       body: JSON.stringify({ model: config.model, store: false,
         instructions: [
