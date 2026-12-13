@@ -6,7 +6,7 @@
 .fieldNote h2 { color:var(--yellow); font-size:1.05rem; font-weight:670; }
 .fieldNote p { margin-top:.55rem; line-height:1.63; color:#eaf3ed; font-size:.95rem; }
 .drawing { width:min(100%,23rem); align-self:center; }
-.form { display:grid; align-content:center; gap:1.6rem; min-width:0; padding:clamp(1rem,3cqi,3.5rem); }
+.form { display:grid; align-content:center; gap:1.15rem; min-width:0; padding:clamp(1rem,3cqi,3.5rem); }
 .form fieldset { padding:0; min-width:0; }
 .form legend { font-weight:700; color:var(--pine); font-size:1.15rem; }
 .form p,.results > p,.checks p,.excluded p { color:var(--ink-2); line-height:1.65; font-size:.95rem; }
@@ -18,8 +18,8 @@
 .choices label:has(:checked) { color:var(--pine); background:var(--accent-soft); border-color:var(--green); font-weight:650; }
 .choices label:focus-within,.field span:focus-within { outline:2px solid var(--green); outline-offset:2px; }
 .choices input { accent-color:var(--green); width:1rem; height:1rem; }
-.measures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-.field { display:grid; gap:.45rem; font-size:.85rem; font-weight:610; align-content:end; }
+.measures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.field { min-width:0; display:grid; gap:.45rem; font-size:.85rem; font-weight:610; align-content:end; }
 .field span { min-width:0; font-weight:500; color:var(--ink-2); }
 .field input { font-size:1rem; width:100%; min-width:0; color:var(--ink); outline:none; }
 .field input::placeholder { color:#79817c; font-weight:400; }
@@ -43,15 +43,15 @@
   .form { gap:1.25rem; }
 }
 @container (max-width:34rem) {
-  .fieldNote { grid-template-columns:1fr; padding:1.15rem; gap:.7rem; }
-  .drawing { display:none; }
+  .fieldNote { grid-template-columns:minmax(0,1fr) 25%; padding:1.15rem; gap:.7rem; }
+  .fieldNote h1 { font-size:clamp(1.14rem,5.7cqi,1.45rem); }
   .fieldNote h2,.form legend { font-size:1rem; }
   .choices { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
   .choices label { padding:.55rem; font-size:.84rem; line-height:1.5; }
   .choices label:only-child,.choices label:last-child:nth-child(odd) { grid-column:1/-1; }
   .choices input { flex-shrink:0; }
-  .measures { grid-template-columns:1fr 1fr; }
-  .field:last-child { grid-column:1/-1; }
+  .measures { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .field:only-child { grid-column:1/-1; }
   .field span { padding-inline:.6rem; }
   .form p,.links a { font-size:.86rem; }
   .apply button:first-child { justify-content:center; width:100%; }
@@ -60,7 +60,56 @@
 }
 @container (max-width:21rem) {
   .choices { grid-template-columns:minmax(0,1fr); }
+  .fieldNote { grid-template-columns:minmax(0,1fr); }
+  .drawing { display:none; }
   .field { font-size:.8rem; }
   .field span { padding-inline:.45rem; }
   .form { padding:.85rem; }
+}
+
+.formula { display:block; color:var(--pine); background:var(--accent-soft); margin-top:.68rem; padding:.55rem .85rem; font-size:.92rem; line-height:1.6; font-variant-numeric:tabular-nums; }
+.switch,.advice a { text-decoration:underline; text-underline-offset:.22rem; color:var(--green); font-size:.92rem; font-weight:600; cursor:pointer; }
+.switch { min-height:44px; text-align:start; }
+.form fieldset:has(.switch) { margin-bottom:-.75rem; }
+.manual { width:100%; padding:.65rem; border:1px solid var(--green); background:white; }
+.intro,.picksHeading,.model,.alternatives a,.passes li { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.4rem 1rem; }
+.intro { align-items:center; }
+.intro .summary { font-size:.95rem; line-height:1.65; margin-top:.4rem; }
+.advice { padding:1rem 1.25rem; border-left:4px solid var(--yellow); background:#fffced; color:var(--ink); display:grid; gap:.55rem; line-height:1.65; }
+.advice h3,.picks h3 { font-weight:680; font-size:1.1rem; }
+.alternatives { display:flex; flex-wrap:wrap; gap:.6rem; }
+.alternatives a { align-items:center; gap:.55rem 1.15rem; padding:.7rem .95rem; border:1px solid var(--green); text-decoration:none; background:white; }
+.alternatives a:hover { background:var(--accent-soft); }
+.picks { border:1px solid var(--pine); background:white; }
+.picksHeading { color:white; background:var(--pine); padding:.95rem 1.35rem; line-height:1.5; }
+.picksHeading p { font-size:.88rem; color:#eef6e9; }
+.options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); }
+.options li { display:flex; flex-direction:column; gap:.65rem; border-left:1px solid var(--line); min-width:0; padding:clamp(1rem,1.8cqi,1.7rem); }
+.options li:first-child { border-left:0; }
+.strip { height:7px; margin-block:.12rem; background:var(--accent-soft); border-inline:1px solid var(--green); }
+.strip span { display:block; height:100%; margin:auto; background:var(--green); }
+.basis { font-size:.9rem; font-weight:650; color:var(--green); }
+.model { align-content:start; }
+.model a { font-weight:680; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; line-height:1.5; overflow-wrap:anywhere; }
+.model a:hover { text-decoration-color:var(--green); }
+.model strong { color:var(--pine); font-size:1.28rem; font-weight:720; line-height:1.3; }
+.facts,.delta { font-size:.9rem; line-height:1.6; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+.facts { display:flex; flex-wrap:wrap; gap:.25rem .9rem; }
+.facts strong { color:var(--pine); }
+.delta { border-top:1px solid var(--line); padding-top:.5rem; color:var(--pine); font-weight:600; }
+.passes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:1px; background:var(--line); border:1px solid var(--line); }
+.passes li { background:var(--bg); font-size:.91rem; padding:.7rem; }
+.matchList { scroll-margin-top:1rem; }
+.results .caveat { font-size:.87rem; max-width:90ch; }
+@container (max-width:54rem) {
+  .options { grid-template-columns:minmax(0,1fr); }
+  .options li { gap:.32rem; border-left:none; border-top:1px solid var(--line); }
+  .picksHeading { padding:.85rem 1rem; }
+  .delta { border:0; padding-top:0; }
+  .model a { font-size:.96rem; }
+  .model strong { font-size:1.1rem; }
+  .switch,.advice a,.formula,.intro .summary { font-size:.86rem; }
+  .fieldNote p { line-height:1.5; }
+  .intro .links { column-gap:.85rem; }
+  .advice { padding:.8rem .9rem; font-size:.87rem; }
 }

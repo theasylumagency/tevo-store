@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Arrow } from "./Brand";
-import { type ModelFacts, type Answers, type Measure, type Soil, type Plot, initialPlot, selectPlot, soilTip } from "./soil";
+import { type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
 import css from "./soil.module.css";
 
-function RowDrawing({ rows }: { rows: boolean }) {
-  // Plan view of the two edges, the working strip and its dimension line.
-  const edge = rows ? 95 : 32;
-  return <svg aria-hidden="true" className={css.drawing} viewBox="0 0 320 145" fill="none">
+function RowDrawing({ rows, fraction }: { rows: boolean; fraction: number }) {
+  const edge = 160 - 111*fraction;
+  return <svg aria-hidden="true" className={css.drawing} viewBox="0 0 320 144" fill="none">
     {Array.from({length:15},(_,i)=><path key={i} d={`M${20+i*20} 7v131`} stroke="#ecf7ed" strokeOpacity=".19" strokeDasharray="2 4"/>)}
-    <rect x={edge} y="7" width={320-edge*2} height="130" fill="#b2dc9c" fillOpacity=".14"/>
+    <rect x={edge} y="7" width={320-edge*2} height="130" fill="#b2dc9c" fillOpacity=".16"/>
     {rows && [49,271].map(x=><g key={x}>
       <path d={`M${x} 0v145`} stroke="#b4dfb9" opacity=".6"/>
       {[22,72,122].map(y=><g key={y} transform={`translate(${x} ${y})`} stroke="#b4dfb9" fill="#104e39">
@@ -19,64 +18,83 @@ function RowDrawing({ rows }: { rows: boolean }) {
         <circle r="3" fill="#b4dfb9"/>
       </g>)}
     </g>)}
-    <path d={`M${edge} 7v130M${320-edge} 7v130M${edge} 72H${320-edge}m-8-6 8 6-8 6M${edge+8} 66l-8 6 8 6`} stroke="#ffdf28" strokeWidth="2"/>
+    {!rows && [0,1,2,3,4].map(i=><path key={i} d={`M${60+i*50} 15v114`} stroke="#b4dfb9" strokeDasharray="5 5"/>)}
+    <path d={`M${edge} 7v130M${320-edge} 7v130M${edge} 72H${320-edge}`} stroke="#ffdf28" strokeWidth="2"/>
+    {fraction>0.1 && <path d={`M${edge+8} 66l-8 6 8 6M${312-edge} 66l8 6-8 6`} stroke="#ffdf28" strokeWidth="2"/>}
   </svg>;
 }
 
 export function PlotForm({ initial, models }: { initial: Answers; models: ModelFacts[] }) {
   const [data,setData] = useState(initial);
+  const [direct,setDirect] = useState(!!initial.width);
   const router = useRouter();
+  const {values,error} = validatePlot(data);
   const matches = selectPlot(models,data);
   const rows = data.plot === "rows";
-  const input = (key: Measure, label: string, unit: string, placeholder: string) =>
+  const spacing = Number(data.spacing.replace(",","."));
+  const ratio = !rows ? 1.15 : spacing && values?.width ? values.width / spacing : 0.64;
+  const input = (key: Input, label: string, unit: string, placeholder: string) =>
     <label className={css.field}>{label}
-      <span><input name={key} inputMode="decimal" value={data[key]} maxLength={11} placeholder={"მაგ. " + placeholder}
+      <span><input name={key} inputMode="decimal" value={data[key]} maxLength={12} placeholder={"მაგ. " + placeholder}
         onChange={e=>setData({...data,[key]:e.target.value})} aria-label={label + " (" + unit + ")"}/>{unit}</span>
     </label>;
   return <div className={css.picker} id="plot-guide">
     <div className={css.fieldNote}>
       <h1>როგორ შევარჩიოთ მოტობლოკი?</h1>
-      <RowDrawing rows={rows}/>
-      <div><h2>{rows ? "გაზომე თავისუფალი ზოლი" : "რა სიგანის ზოლს დაამუშავებ?"}</h2>
-        <p>{rows
-          ? "მაგალითად, თუ რიგებს შორის 90 სმ გაქვს და ორივე მხარეს 10-10 სმ ტოვებ, მაქსიმუმ 70 სმ მიუთითე."
-          : "თუ ერთი გავლით მინიმუმ 100 სმ სიგანის ზოლის დამუშავება გინდა, სიგანეში 100 ჩაწერე."}</p>
-        <p>სამუშაო სიგანე ფრეზის კვალს აღნიშნავს. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე.</p>
+      <RowDrawing rows={rows} fraction={ratio}/>
+      <div><h2>{rows ? "გაზომე ყველაზე ვიწრო ადგილი" : "რამდენი გავლა დაგჭირდება?"}</h2>
+        <p>{rows ? "რიგებს შორის მანძილს ორივე მხარეს დასატოვებელ ადგილს გამოვაკლებთ."
+          : "მიუთითე ნაკვეთის სიგანე მეტრებში, სამუშაო მიმართულების განივად. მოდელებს გავლების რაოდენობითაც შეადარებ."}</p>
+        <p>{rows ? "ვადარებთ ფრეზის სამუშაო სიგანეს. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე."
+          : "ნაკვეთზე ფართო სამუშაო კვალის მქონე მოდელებს სიიდან გამოვრიცხავთ."}</p>
       </div>
     </div>
-    <form action="/choose/soil#task-products" method="get" className={css.form} onSubmit={event=>{
+    <form action={guidePath+"#task-products"} method="get" className={css.form} onSubmit={event=>{
       event.preventDefault();
-      if (matches) {
-        const params = new URLSearchParams();
-        for (const [key,value] of Object.entries(data)) if (value.trim()) params.set(key,value.trim());
-        router.push("/choose/soil?" + params.toString() + "#task-products");
-      }
+      if (matches) router.push(plotHref(data));
     }}>
       <fieldset><legend>სად იმუშავებ?</legend><div className={css.choices}>
         {([["rows","რიგებს შორის"],["open","ღია ნაკვეთზე"]] as const).map(([key,label])=>
           <label key={key}><input type="radio" name="plot" value={key} checked={data.plot===key}
-            onChange={e=>setData({...data,plot:e.target.value as Plot,width:""})}/>{label}</label>)}
+            onChange={e=>{setDirect(false);setData({...data,plot:e.target.value as Plot,width:"",spacing:"",margin:"",span:""});}}/>{label}</label>)}
       </div></fieldset>
+      <fieldset>
+        <legend>{rows ? "რა სიგანის ზოლი დაგრჩება?" : "რა ზომისაა ნაკვეთი?"}</legend>
+        <div className={css.measures}>
+          {rows && !direct ? <>
+            {input("spacing","რიგებს შორის მანძილი","სმ","90")}
+            {input("margin","თითო მხარეს ვტოვებ","სმ","10")}
+          </> : <>
+            {!rows && input("span","ნაკვეთის სიგანე","მ","18")}
+            {input("width",rows ? "სამუშაო სიგანე მაქსიმუმ" : "სამუშაო სიგანე მინიმუმ","სმ",rows ? "70" : "100")}
+          </>}
+        </div>
+        {rows && !direct && <output className={css.formula} aria-live="polite">{values?.width ?
+          <>{data.spacing} − 2 × {data.margin} = <strong>{values.width} სმ</strong> სამუშაო ზოლი</>
+          : "მაგალითად, 90 − 2 × 10 = 70 სმ სამუშაო ზოლი."}</output>}
+        {rows && <button type="button" className={css.switch} onClick={()=>{
+          setDirect(!direct);setData({...data,width:"",spacing:"",margin:""});
+        }}>{direct ? "რიგებს შორის მანძილით გამოთვლა" : "სამუშაო სიგანე უკვე ვიცი"}</button>}
+      </fieldset>
       <fieldset><legend>როგორია მიწა?</legend><div className={css.choices}>
         {([["worked","დამუშავებული"],["first","პირველად ვამუშავებ"],["unknown","არ ვიცი"]] as const).map(([key,label])=>
           <label key={key}><input type="radio" name="soil" value={key} checked={data.soil===key}
             onChange={e=>setData({...data,soil:e.target.value as Soil})}/>{label}</label>)}
       </div><p aria-live="polite">{soilTip[data.soil]}</p></fieldset>
       <fieldset>
-        <legend>რა პირობები გაქვს?</legend>
-        <p>შეავსე მხოლოდ ის ველები, რომელთა პასუხიც იცი.</p>
+        <legend>სიღრმე და ბიუჯეტი</legend>
         <div className={css.measures}>
-          {input("width",rows ? "სიგანე მაქსიმუმ" : "სიგანე მინიმუმ","სმ",rows ? "70" : "100")}
           {input("depth","სიღრმე მინიმუმ","სმ","20")}
           {input("budget","ფასი მაქსიმუმ","₾","1500")}
         </div>
+        <p>შეავსე მხოლოდ ის ველები, რომელთა პასუხიც იცი.</p>
       </fieldset>
+      {error && <p role="alert">{error}</p>}
       <div className={css.apply}>
         <button disabled={!matches} type="submit"><span aria-live="polite">{matches?.length ? "მაჩვენე " + matches.length + " მოდელი" : "შედეგების ნახვა"}</span><Arrow/></button>
-        <button type="button" onClick={()=>{ setData(initialPlot); if (window.location.search) router.replace("/choose/soil#plot-guide"); }}>გასუფთავება</button>
+        <button type="button" onClick={()=>{ setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
       </div>
-      {!matches && <p role="alert">ჩაწერე დადებითი რიცხვი, მაქსიმუმ ორი ციფრით მძიმის შემდეგ.</p>}
-      {matches?.length===0 && <p role="status">ამ პირობებით მოდელი ვერ მოიძებნა. ნახე, რომელი პირობის შეცვლა შეგიძლია.</p>}
+      {matches?.length===0 && <p role="status">ამ პირობებით მოდელი ვერ მოიძებნა. შედეგებში ნახავ, რა შეგიძლია შეცვალო.</p>}
     </form>
   </div>;
 }
