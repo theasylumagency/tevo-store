@@ -145,14 +145,14 @@ try {
   await guide.evaluate(e=>e.scrollIntoView({block:"start"}));
   await layout("vineyard");
   await speak("მთელ ნაკვეთზე");
-  await panel.getByText("მთელი ნაკვეთი",{exact:true}).waitFor();
+  await panel.getByRole("button",{name:"წაშლა — მთელი ნაკვეთი",exact:true}).waitFor();
   assert.deepEqual(await models(),before);
   await click("უკან");
   await click("მხოლოდ ნაწილზე");
   assert.doesNotMatch(await comparison.innerText(),/35,7 კმ|83,3 კმ/);
   await speak("ერთი ჰექტარი");
   await panel.getByText("ვამუშავებ 1 ჰა").waitFor();
-  assert.ok(await panel.getByText("5 ჰა",{exact:true}).isVisible());
+  assert.ok(await panel.getByRole("button",{name:"წაშლა — 5 ჰა",exact:true}).isVisible());
   assert.match(await comparison.innerText(),/7,1 კმ/);
   await click("თავიდან");
   await click("ტექსტით აღწერა");
