@@ -1,5 +1,6 @@
 import { formatSpec } from "@/lib/catalog/product-presentation";
 import { mainImage } from "@/lib/catalog/product-media";
+import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/catalog/types";
 import type { PlotContext } from "./plot-context";
 
@@ -45,6 +46,42 @@ export function plotExamples(products:Product[], media:Set<string>, widths:Map<s
 }
 const cost=(x:Example)=>x.price.promo??x.price.base??Infinity;
 
+// Compare two different trade-offs instead of showing three near-identical
+// variants. A hectare is a display preference, not a machine capacity limit.
+function compareSoil(c:PlotContext, matches:Example[]) {
+  const measured=matches.filter(x=>x.width && Number.isFinite(cost(x)));
+  if (!measured.length) return matches.slice(0,1);
+  const byWidth=measured.sort((a,b)=>b.width!-a.width! || cost(a)-cost(b));
+  const wide=byWidth[0];
+  const less=byWidth.filter(x=>cost(x)<cost(wide));
+  if (!less.length) return [wide];
+  const area=c.scope==="part" ? c.workArea : c.area;
+  const broad=area ? area.sqm>=10000 : c.uncertainArea?.choices.every(a=>a.sqm>=10000) ?? c.scope==="whole";
+  if (broad) return [wide,less[0]];
+  const cheapest=less.reduce((best,x)=>cost(x)<cost(best) ? x : best);
+  return [cheapest,wide];
+}
+
+export function soilComparison(c:PlotContext,items:Example[]) {
+  if (c.goal!=="prepare") return;
+  const models=items.filter(i=>i.kind==="soil" && i.width);
+  if (!models.length) return;
+  const area=c.scope==="part" ? c.workArea : c.area;
+  const wide=models.reduce((best,x)=>x.width!>best.width! ? x : best);
+  const details=new Map<string,{reason:string; distance?:string}>();
+  for (const model of models) {
+    const saving=cost(wide)-cost(model);
+    const reason=models.length===1 ? "მიწის გასაფხვიერებლად" : model===wide ? "ნაკლები გავლა" :
+      saving>0 && Number.isFinite(saving) ? formatPrice(saving)+"-ით იაფი" : "ვიწრო სამუშაო ზოლი";
+    // One theoretical coverage at the upper end of the published working span.
+    const metres=area ? area.sqm*100/model.width! : undefined;
+    const distance=metres && metres>=1000 ? String(Math.round(metres/100)/10).replace(".",",")+" კმ" :
+      metres ? Math.round(metres)+" მ" : undefined;
+    details.set(model.href,{reason,distance});
+  }
+  return {details,area};
+}
+
 export function paths(c:PlotContext):Kind[] {
   if (c.goal==="travel") return ["ride"];
   if (c.goal==="rows") return ["soil"];
@@ -66,11 +103,10 @@ export function offers(c:PlotContext, examples:Example[], budget?:string, strip?
     const matches=examples.filter(item=>item.kind===kind &&
       (!budget || cost(item)<=Number(budget)) &&
       (!strip || (item.width!==undefined && item.width<=strip)));
-    // Whole plots favor fewer passes. For a partial job keep the price order.
-    if (kind==="soil" && c.scope==="whole") {
-      matches.sort((a,b)=>(b.width??0)-(a.width??0) || cost(a)-cost(b));
-    }
     const distinct=matches.filter((item,i)=>!item.family || matches.findIndex(x=>x.family===item.family)===i);
+    if (kind==="soil" && c.goal!=="rows" && !strip) {
+      return compareSoil(c,distinct).slice(0,kinds.length===1 ? 2 : 1);
+    }
     return distinct.slice(0,kinds.length===1 ? 3 : 1);
   });
 }

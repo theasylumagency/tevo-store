@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { Catalog } from "../src/lib/catalog/types";
 import { followUp, understandPlot } from "../src/presentations/agrotrade/plot-dictation";
 import { nextTopic, type PlotContext } from "../src/presentations/agrotrade/plot-context";
-import { offers, paths, plotExamples } from "../src/presentations/agrotrade/plot-offers";
+import { offers, paths, plotExamples, soilComparison } from "../src/presentations/agrotrade/plot-offers";
 import { plotFacts } from "../src/presentations/agrotrade/soil";
 
 const {products}:Catalog=JSON.parse(readFileSync("data/catalog.json","utf8"));
@@ -37,6 +37,44 @@ test("whole plots prioritize a wider pass within budget and switch to field mowi
   assert.ok((whole[0].price.promo??whole[0].price.base)!<=1200);
   assert.deepEqual(paths(reply(prep,"მთელ ნაკვეთზე")),["soil","field"]);
   assert.deepEqual(paths(understandPlot("ბალახი მთელ ნაკვეთზეა").context),["field"]);
+});
+
+test("a known vineyard area gives a stable price and width comparison before confirming the whole plot",()=>{
+  const plan=understandPlot("5 ჰექტარი მიწა მაქვს. ვენახის დარგვას ვაპირებ").context;
+  const first=offers(plan,pool);
+  const all=reply(plan,"მთელ ნაკვეთზე");
+  assert.equal(all.scope,"whole");
+  assert.equal(plan.scope,undefined);
+  assert.deepEqual(first,offers(all,pool));
+  assert.deepEqual(first.map(x=>x.width),[140,60]);
+  const details=soilComparison(plan,first)!.details;
+  assert.equal(details.get(first[0].href)?.distance,"35,7 კმ");
+  assert.equal(details.get(first[1].href)?.distance,"83,3 კმ");
+  assert.equal(details.get(first[1].href)?.reason,"175 ₾-ით იაფი");
+  const part=reply(plan,"მხოლოდ ნაწილზე");
+  assert.equal(soilComparison(part,offers(part,pool))?.area,undefined);
+  const one=reply(part,"1 ჰა");
+  assert.equal(one.area?.sqm,50000);
+  assert.equal(one.workArea?.sqm,10000);
+  assert.equal(soilComparison(one,offers(one,pool))?.area?.sqm,10000);
+  const both=understandPlot("5 ჰექტარი მიწა მაქვს, აქედან 1 ჰექტარზე ვენახის გაშენება მინდა").context;
+  assert.equal(both.area?.sqm,50000);
+  assert.equal(both.workArea?.sqm,10000);
+  assert.equal(both.scope,"part");
+  assert.equal(reply(plan,"რიგებს შორის").goal,"rows");
+});
+
+test("keep budget caps, smaller properties and unclear areas distinct from a confirmed hectare",()=>{
+  const plan=understandPlot("5 ჰექტარზე ვენახი უნდა გავაშენო").context;
+  const limited=offers(plan,pool,"800");
+  assert.deepEqual(limited,offers({...plan,scope:"whole"},pool,"800"));
+  assert.ok(limited.length && limited.every(x=>(x.price.promo??x.price.base)!<=800));
+  assert.equal(offers(plan,pool,"399").length,0);
+  const small=understandPlot("150 მ² მაქვს, მიწის დამუშავება მინდა").context;
+  assert.equal(offers(small,pool)[0].width,30);
+  const unsure=understandPlot("1 5 ჰა ვენახის დარგვას ვაპირებ").context;
+  const details=soilComparison(unsure,offers(unsure,pool))!.details;
+  assert.ok([...details.values()].every(it=>it.distance===undefined));
 });
 
 test("farm recommendations exclude children's vehicles, duplicate colors, unsupported mowers and unavailable products",()=>{

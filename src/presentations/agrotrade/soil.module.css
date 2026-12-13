@@ -194,6 +194,9 @@
 .recommendations { min-width:0; }
 .recommendations h2 { color:var(--pine); font-size:clamp(1.3rem,2.1cqi,2rem); margin-bottom:.8rem; }
 .recommendations > p a { color:var(--green); text-decoration:underline; }
+.estimate { margin-top:.8rem; color:var(--ink-2); font-size:.85rem; line-height:1.55; }
+.tradeoff { align-self:flex-start; font-weight:660; background:#e7f6dd; color:var(--pine); padding:.28rem .55rem; margin-bottom:.5rem; font-size:.82rem; border-radius:4px; }
+.distance { display:block; color:var(--pine); font-weight:640; margin-top:.15rem; font-variant-numeric:tabular-nums; }
 .suggestions { display:grid; gap:.75rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .product { display:grid; height:100%; grid-template-rows:auto 1fr; min-width:0; padding:clamp(.9rem,1.45cqi,1.4rem); border:1px solid var(--line); background:white; text-decoration:none; overflow-wrap:anywhere; }
 .product:is(:hover,:focus-visible) { border-color:var(--green); box-shadow:0 5px 20px #073c2c0c; }
@@ -237,6 +240,8 @@
   .picture { flex:0 0 32%; height:7rem; margin:0; }
   .product svg { width:15px; }
   .product p { font-size:.83rem; margin:.25rem 0 .45rem; }
+  .tradeoff { font-size:.76rem; margin-bottom:.3rem; }
+  .estimate { font-size:.8rem; }
   .product div > span:first-of-type { font-size:.78rem; }
   .calculator summary { font-size:.9rem; }
 }

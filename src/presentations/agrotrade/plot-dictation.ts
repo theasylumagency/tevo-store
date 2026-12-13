@@ -95,10 +95,11 @@ export function understandPlot(raw: string) {
   ].filter(Boolean);
   const guided = !!raw.trim() && !conflict && !ambiguous.size &&
     !fields.span && !fields.spacing && !fields.width && !fields.margin && !fields.depth &&
-    (!!context.area || !!context.idleYears || !!context.goal || !!context.cover || !Object.keys(fields).length);
+    (!!context.area || !!context.uncertainArea || !!context.idleYears || !!context.goal || !!context.cover || !Object.keys(fields).length);
   const topic=nextTopic(context);
   const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
     guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic) :
+    guided && context.area && context.goal==="prepare" ? "ფართობი გავითვალისწინეთ. შეადარე სამუშაო სიგანე და გასავლელი მანძილი." :
     fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
     labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
     "მომიყევი, რას აპირებ ნაკვეთზე.";
@@ -108,9 +109,20 @@ export function understandPlot(raw: string) {
 // A spoken reply may contain more facts than the one we asked about.
 // Preserve the original plot area if a later reply describes just a section.
 export function followUp(current:PlotContext, topic:Topic, raw:string):PlotContext|null {
-  const {context}=readPlotContext(normalize(raw));
-  const direct=plotAnswer(topic,raw);
-  if (current.area && /ნაწილ|მონაკვეთ/.test(raw)) delete context.area;
+  const normalized=normalize(raw);
+  const {context}=readPlotContext(normalized);
+  if (current.uncertainArea && /^\d+(?:\.\d+)?[.!?]?$/.test(normalized)) {
+    const hectares=Number(normalized.replace(/[.!?]$/,""));
+    if (hectares>0) context.area={sqm:Math.round(hectares*10000),label:hectares+" ჰა"};
+  }
+  const direct=plotAnswer(topic,raw) ?? (current.goal==="prepare" ? plotAnswer("scope",raw) : null);
+  const part=current.scope==="part" || /ნაწილ|მონაკვეთ|მხოლოდ|აქედან/.test(raw);
+  if (current.area && part && context.area && !context.workArea && !/შევცდი|სულ მაქვს|სინამდვილეში/.test(raw)) {
+    if (context.area.sqm>current.area.sqm) return null;
+    context.scope="part";
+    context.workArea=context.area;
+    delete context.area;
+  }
   // A new objective can replace the question in progress, e.g. sowing after mowing.
   const patch={...direct,...context};
   if (patch.goal==="unsure" && current.goal==="mow" && patch.cover==="grass") delete patch.goal;

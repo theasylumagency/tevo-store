@@ -83,7 +83,8 @@ test("area and earlier answers inform only the relevant follow-ups",()=>{
     assert.deepEqual(x.fields,{});
   }
   const land=understandPlot("9 ჰა მაქვს. მინდა ბოსტნის გაშენება.").context;
-  assert.equal(nextTopic(land),"scope");
+  assert.equal(nextTopic(land),null);
+  assert.equal(nextTopic(understandPlot("მინდა ბოსტნის გაშენება").context),"scope");
   const whole={...land,...plotAnswer("scope","მთლიანად მინდა")};
   assert.equal(nextTopic(whole),null);
   assert.match(coverageExample(whole)!,/90 კმ/);
@@ -100,6 +101,25 @@ test("area and earlier answers inform only the relevant follow-ups",()=>{
   assert.equal(plotAnswer("cover","ბუჩქები არ არის"),null);
   assert.equal(nextTopic(understandPlot("მთელ ნაკვეთზე სიმინდი მინდა დავთესო, 9 ჰა მაქვს").context),null);
   assert.equal(understandPlot("9 ჰა მიწა მაქვს, რიგებს შორის 120 სმ, თითო მხარეს 10 სმ").guided,false);
+});
+
+test("planting survives dictation without turning uncertain hectares into a fact",()=>{
+  const c=understandPlot("1 5 ჰექტარი მაქვს მიწა, ვენახის დარგვას ვაპირებ. რა უნდა ვიყიდო?").context;
+  assert.equal(c.planting,"vineyard");
+  assert.equal(c.area,undefined);
+  assert.equal(c.scope,undefined);
+  assert.deepEqual(c.uncertainArea?.choices.map(a=>a.sqm),[50000,15000,150000]);
+  assert.equal(followUp(c,"goal","ხუთი")?.area?.sqm,50000);
+  assert.equal(followUp(c,"goal","1,5 ჰექტარი")?.area?.sqm,15000);
+  for (const text of ["ვაზი უნდა დავრგო","ვენახი მინდა გავაშენო","ვაზის დარგვას ვაპირებ"]) {
+    const plan=understandPlot("ხუთი ჰექტარი მაქვს. "+text).context;
+    assert.equal(plan.planting,"vineyard");
+    assert.equal(plan.area?.sqm,50000);
+    assert.equal(nextTopic(plan),null);
+  }
+  assert.equal(understandPlot("ვენახში რიგებს შორის უნდა დავამუშავო").context.planting,undefined);
+  assert.equal(understandPlot("ვენახის გაშენება არ მინდა").context.planting,undefined);
+  assert.equal(understandPlot("მაქვს 15 ჰა და მინდა ვენახის გაშენება").context.area?.sqm,150000);
 });
 
 test("only a measurement prompt accepts short spoken distances",()=>{
