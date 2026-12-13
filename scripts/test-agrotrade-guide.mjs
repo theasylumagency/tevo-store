@@ -56,8 +56,8 @@ try {
   await results.getByRole("article").first().locator("img").evaluate(img=>img.decode());
   await capture("shortlist");
   const target=page.url();
-  await results.getByText(/30 ₾-ით მეტი · 4 კგ-ით მსუბუქი/).waitFor();
-  await results.getByText(/250 ₾-ით მეტი · 18 სმ-ით ფართო/).waitFor();
+  await results.getByText(/220 ₾-ით იაფი · 18 სმ-ით ვიწრო · 14 კგ-ით მსუბუქი/).waitFor();
+  await results.getByText(/250 ₾-ით იაფი · 18 სმ-ით ვიწრო · 10 კგ-ით მსუბუქი/).waitFor();
   await results.getByText(/მიწას პირველად ამუშავებ/).waitFor();
   for (const width of [320,390,768,1024,1366,390]) {
     await page.setViewportSize({width,height:900});

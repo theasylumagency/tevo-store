@@ -12,7 +12,7 @@ function difference(model: ModelFacts, base: ModelFacts, span: number | null) {
   const parts: string[] = [];
   if (model.budget!==null && base.budget!==null) {
     const diff = fromTetri(toTetri(model.budget)-toTetri(base.budget));
-    parts.push(diff ? formatPrice(diff)+"-ით მეტი" : "იგივე ფასი");
+    parts.push(diff ? formatPrice(Math.abs(diff))+(diff>0 ? "-ით მეტი" : "-ით იაფი") : "იგივე ფასი");
   }
   if (span!==null) {
     const saved = passes(span,base.width!) - passes(span,model.width!);
