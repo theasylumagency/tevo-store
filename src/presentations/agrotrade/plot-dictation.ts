@@ -1,4 +1,5 @@
 import type { Answers, Input } from "./soil";
+import { readPlotContext, nextTopic, question } from "./plot-context";
 
 // Scribe normally supplies digits. Handle common spoken equivalents for older
 // models and corrections, keeping every inferred value visible for review.
@@ -28,7 +29,6 @@ function normalize(raw: string) {
     .replace(/(?:(\d+)\s+)?ათას(?:ი)?(?![ა-ჰ])/g,(_,n)=>String(Number(n??1)*1000))
     .replace(/(\d+000)\s+([1-9]00)(?!\d)/g,(_,a,b)=>String(+a + +b))
     .replace(/(\d+00)\s+([1-9]\d?)(?!\d)/g,(_,a,b)=>String(+a + +b))
-    .replace(/(\d+)\s*(?:კვადრატულ[ი]?|კვ\.?|m²|მ²|მ2)\s*(?:მეტრ[ა-ჰ]*|მ)?/g," ფართობი ")
     // A single measurement may use both units. Do not add a separate depth or margin.
     .replace(/(?<![\d.,-])(\d{1,6})\s*(?:მეტრი|მ)\s+(?:და\s+)?(\d{1,2})\s*(?:სანტიმეტრ[ა-ჰ]*|სმ[ა-ჰ]*)(?![ა-ჰ])(?!\s*(?:სიღრმ|ღრმად|თითო|ორივე მხარ|ვტოვებ|დავტოვებ))/g,
       (_,m,cm)=>String(Number(m)*100+Number(cm))+" სმ")
@@ -44,14 +44,14 @@ const cues: [Input,RegExp][] = [
 ];
 
 export function understandPlot(raw: string) {
-  const text = normalize(raw);
+  const {text,context}=readPlotContext(normalize(raw));
   const fields: Partial<Answers> = {};
   const ambiguous = new Set<Input>();
   const rows = /რიგებს შორის|რიგს შორის|რიგთაშორის|რიგების დაშორება|რიგიდან რიგამდე/.test(text);
   const open = /ღია ნაკვეთ|ღია მინდორ|გაშლილ ნაკვეთ|რიგები არ/.test(text);
   const first = /პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
   const worked = /უკვე დამუშავებულ|მიწა დამუშავებულ|დამუშავებული (?:მიწა|ნიადაგი)|გაფხვიერება/.test(text);
-  if (first!==worked && !/არ დამიმუშავებია|არ არის დამუშავებული/.test(text)) fields.soil = first ? "first" : "worked";
+  if (first!==worked && !context.idleYears && !/(?:არ|ვერ|აღარ) დამიმუშავებია|არ არის დამუშავებული/.test(text)) fields.soil = first ? "first" : "worked";
   if (open!==rows) fields.plot = open ? "open" : "rows";
 
   function set(key:Input, value:number) {
@@ -82,6 +82,8 @@ export function understandPlot(raw: string) {
     for (const k of ["spacing","margin","span","width"] as const) delete fields[k];
   }
   const labels = [
+    context.area?.label,
+    context.idleYears && context.idleYears+" წელია მიწა არ დამუშავებულა",
     fields.plot && (fields.plot==="rows" ? "რიგებს შორის" : "ღია ნაკვეთი"),
     fields.spacing && "მანძილი "+fields.spacing+" სმ",
     fields.margin && "თითო მხარეს "+fields.margin+" სმ",
@@ -91,12 +93,27 @@ export function understandPlot(raw: string) {
     fields.budget && "ბიუჯეტი "+fields.budget+" ₾",
     fields.soil && (fields.soil==="first" ? "პირველი დამუშავება" : "დამუშავებული მიწა"),
   ].filter(Boolean);
+  const guided = !!raw.trim() && !conflict && !ambiguous.size &&
+    !fields.span && !fields.spacing && !fields.width && !fields.margin && !fields.depth &&
+    (!!context.area || !!context.idleYears || !!context.goal || !Object.keys(fields).length);
+  const topic=nextTopic(context);
   const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
-    text.includes("ფართობი") && !fields.span && !fields.spacing ? "ფართობი სიგანეს არ გვიჩვენებს. რიგებს შორის იმუშავებ თუ ღია ნაკვეთზე?" :
+    guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic) :
     fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
     labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
-    "ზომები ან ფასი ვერ ამოვიცანი. მიუთითე ერთეულებიც, მაგალითად „სიღრმე 20 სმ“.";
-  return {fields,labels,note};
+    "მომიყევი, რას აპირებ ნაკვეთზე.";
+  return {fields,labels,note,context,guided};
+}
+
+/** Short answers refer to the current question, not to the entire plot description. */
+export function rowDistance(raw:string, key:"spacing"|"margin") {
+  const cue=key==="spacing" ? "რიგებს შორის " : "თითო მხარეს ";
+  const text=normalize(raw).replace(/[.!?]+$/,"").trim();
+  if (/^\d{1,8}(?:\.\d{1,2})?$/.test(text)) return key==="margin" || +text>0 ? String(Number(text)) : undefined;
+  const metric=text.match(/^(?:(\d+)\s+)?მეტრი(?:ა)?\s+და\s+(\d{1,2})(?:\s*სმ|\s+სანტიმეტრ[ა-ჰ]*)?$/);
+  if (metric) return String(Number(metric[1]??1)*100+Number(metric[2]));
+  if (!/^\d+(?:\.\d+)?\s*(?:მეტრ[ა-ჰ]*|მ|სმ[ა-ჰ]*|სანტიმეტრ[ა-ჰ]*|cm)$/.test(text)) return;
+  return understandPlot(cue+text).fields[key];
 }
 
 export function mergePlot(current: Answers, fields: Partial<Answers>): Answers {

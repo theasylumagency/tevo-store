@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergePlot, understandPlot } from "../src/presentations/agrotrade/plot-dictation";
+import { mergePlot, rowDistance, understandPlot } from "../src/presentations/agrotrade/plot-dictation";
+import { coverageExample, nextTopic, plotAnswer } from "../src/presentations/agrotrade/plot-context";
 import { initialPlot, limits, plotHref } from "../src/presentations/agrotrade/soil";
 
 test("spoken number words, unit conversions and a margin yield a strict working width",()=>{
@@ -52,4 +53,62 @@ test("unclear or conflicting instructions do not silently loosen limits",()=>{
   assert.equal(understandPlot("რიგებს შორის 90 სმ").fields.margin,undefined);
   assert.equal(understandPlot("მიწას პირველად ვამუშავებ").fields.soil,"first");
   assert.ok(!understandPlot("არ არის დამუშავებული მიწა").fields.soil);
+});
+
+test("a novice describing nine hectares gets a question about the job, not a request for units",()=>{
+  for (const text of [
+    "დაახლოებით 9 ჰექტარი მიწა მაქვს. 2 წელია არ დამიმუშავებია. არ ვიცი რა მჭირდება. რას მეტყვით?",
+    "დაახლოებით ცხრა ჰექტარი მიწა მაქვს, ორი წელია არ დამიმუშავებია.",
+    "დაახლოებით 9 ჰა. 2 წელია მიწა დაუმუშავებელია.",
+  ]) {
+    const x=understandPlot(text);
+    assert.deepEqual(x.fields,{});
+    assert.deepEqual(x.labels,["დაახლოებით 9 ჰა","2 წელია მიწა არ დამუშავებულა"]);
+    assert.equal(x.context.area?.sqm,90000);
+    assert.equal(x.guided,true);
+    assert.equal(nextTopic(x.context),"goal");
+    assert.match(x.note,/რისი გაკეთება/);
+    assert.doesNotMatch(x.note,/სმ|ფასი|სიღრმე|ერთეულ/);
+    assert.equal(coverageExample(x.context),undefined);
+    assert.equal(plotHref(mergePlot(initialPlot,x.fields)),plotHref(initialPlot));
+  }
+  assert.equal(understandPlot("2 წელია მიწას ვამუშავებ").context.idleYears,undefined);
+  assert.equal(understandPlot("არ ვიცი რა მჭირდება.").guided,true);
+});
+
+test("area and earlier answers inform only the relevant follow-ups",()=>{
+  for (const [text,sqm] of [["9,5 ჰექტარი",95000],["90 000 მ²",90000],["1500 კვ. მ",1500],["300 კვადრატული მეტრი",300]] as const) {
+    const x=understandPlot("მიწის სიგანე არ ვიცი, მაქვს "+text);
+    assert.equal(x.context.area?.sqm,sqm);
+    assert.deepEqual(x.fields,{});
+  }
+  const land=understandPlot("9 ჰა მაქვს. მინდა ბოსტნის გაშენება.").context;
+  assert.equal(nextTopic(land),"scope");
+  const whole={...land,...plotAnswer("scope","მთლიანად მინდა")};
+  assert.equal(nextTopic(whole),"cover");
+  assert.match(coverageExample(whole)!,/90 კმ/);
+  assert.equal(coverageExample({...whole,...plotAnswer("scope","მხოლოდ ნახევარზე")}),undefined);
+  assert.equal(nextTopic({...whole,...plotAnswer("cover","ბუჩქებია")}),null);
+  assert.deepEqual(plotAnswer("goal","ჯერ არ ვიცი"),{goal:"unsure"});
+  assert.deepEqual(plotAnswer("goal","ბალახი უნდა გავთიბო"),{goal:"mow"});
+  assert.deepEqual(plotAnswer("goal","რიგებს შორის"),{goal:"rows"});
+  assert.equal(plotAnswer("goal","მოთიბვა არ მინდა"),null);
+  assert.equal(plotAnswer("goal","ხვალ მოვალ"),null);
+  assert.deepEqual(plotAnswer("goal","მთელ ნაკვეთზე მინდა დავთესო"),{goal:"prepare",scope:"whole"});
+  assert.deepEqual(plotAnswer("goal","აქ ბალახია და ბუჩქებია"),{goal:"unsure",cover:"brush"});
+  assert.equal(understandPlot("2 წელია, რაც მიწა არ დამუშავებულა").context.idleYears,2);
+  assert.equal(plotAnswer("cover","ბუჩქები არ არის"),null);
+  assert.equal(nextTopic(understandPlot("მთელ ნაკვეთზე სიმინდი მინდა დავთესო, 9 ჰა მაქვს").context),"cover");
+  assert.equal(understandPlot("9 ჰა მიწა მაქვს, რიგებს შორის 120 სმ, თითო მხარეს 10 სმ").guided,false);
+});
+
+test("only a measurement prompt accepts short spoken distances",()=>{
+  for (const raw of ["მეტრი და ოცი","ერთი მეტრი და ოცი სანტიმეტრი","1,2 მეტრი","ას ოცი","120 სმ"]) {
+    assert.equal(rowDistance(raw,"spacing"),"120",raw);
+  }
+  assert.equal(rowDistance("ათი სანტიმეტრი","margin"),"10");
+  assert.equal(rowDistance("ნული","margin"),"0");
+  assert.equal(rowDistance("90 სანტიმეტრია.","spacing"),"90");
+  for (const raw of ["0","9 ჰექტარი","ორი წელია","12 ლარი","90 ან 100","-15"]) assert.equal(rowDistance(raw,"spacing"),undefined);
+  assert.deepEqual(understandPlot("9").fields,{});
 });

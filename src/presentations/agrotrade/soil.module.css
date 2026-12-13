@@ -143,3 +143,28 @@
   .voice p,.voiceActions .write { font-size:.85rem; }
   .voice small { font-size:.76rem; }
 }
+
+/* Keep the unfiltered catalog out of the conversation until the visitor returns to measurements. */
+.guide:has(> .picker[data-guided]) > :is(.links,.checks,.results) { display:none; }
+.picker[data-guided] .fieldNote { justify-content:flex-start; gap:1rem; }
+.picker[data-guided] h1 { grid-column:1/-1; }
+.voiceActions:empty { display:none; }
+.dialogue { display:grid; align-content:center; gap:1rem; min-width:0; padding:clamp(1rem,3cqi,3rem); overflow-wrap:anywhere; }
+.dialogue h2 { color:var(--pine); font-size:clamp(1.16rem,1.95cqi,1.6rem); font-weight:700; line-height:1.45; scroll-margin-top:6rem; }
+.dialogue h2:focus { outline:none; }
+.dialogue p { font-size:.96rem; color:var(--ink-2); line-height:1.65; }
+.dialogue h2 + p { margin-top:.6rem; }
+.dialogue .chosen { color:var(--green); font-size:.86rem; font-weight:650; margin-bottom:.5rem; }
+.dialogue .write { color:var(--green); }
+.dialogue .field { max-width:12rem; }
+.dialogue p[role="status"] { color:#8b3216; }
+.answers { display:grid; gap:.55rem; }
+.answers button { display:flex; align-items:center; justify-content:space-between; gap:.5rem; text-align:left; cursor:pointer; border:1px solid var(--line); border-radius:4px; min-height:48px; font-size:.97rem; font-weight:620; line-height:1.45; padding:.75rem 1rem; color:var(--pine); }
+.answers button svg { flex:none; color:var(--green); }
+.answers button:is(:hover,:focus-visible) { background:var(--accent-soft); border-color:var(--green); }
+.answers button:disabled { cursor:default; opacity:.65; }
+@container (max-width:34rem) {
+  .dialogue { gap:.8rem; }
+  .dialogue p,.answers button { font-size:.9rem; }
+  .answers button { padding:.68rem; }
+}
