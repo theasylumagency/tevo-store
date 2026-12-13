@@ -118,7 +118,9 @@ try {
   await field("span").fill("18");
   await submit.click();
   await results.getByText(/სიგანე მინ. 100/).waitFor();
-  await results.getByText(/დაახლოებით 13 გავლა/).waitFor();
+  const passEstimates=results.getByText("დაახლოებით 13 გავლა",{exact:true});
+  await passEstimates.first().waitFor();
+  assert.equal(await passEstimates.count(),2,"both 140 cm recommendations cover an 18 m field in 13 passes");
   await results.getByText(/როგორ ითვლება გავლების/).click();
   await results.getByText("15 გავლა",{exact:true}).waitFor();
   assert.ok(!new URL(page.url()).searchParams.has("margin"));
