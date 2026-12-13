@@ -182,6 +182,10 @@
 .tags button:hover { background:#35644f; }
 .answers button { font-size:.93rem; line-height:1.35; min-height:46px; padding:.72rem .9rem; border-radius:4px; background:white; color:var(--pine); font-weight:640; text-align:left; }
 .answers button:hover { background:#e5f9c9; }
+.refineArea { display:flex; flex-wrap:wrap; column-gap:1rem; border-top:1px solid #4d7460; padding-top:.75rem; margin-top:.25rem; }
+.refineArea span { flex-basis:100%; font-size:.84rem; color:#c9e4d8; }
+.refineArea button { background:transparent; color:white; text-decoration:underline; text-underline-offset:4px; font-size:.86rem; cursor:pointer; min-height:44px; }
+.refineArea button:hover { color:var(--yellow); }
 .dialogue button:disabled { opacity:.6; cursor:default; }
 .reply { display:grid; grid-template-columns:minmax(0,1fr) auto; }
 .reply input { min-width:0; background:white; color:var(--ink); border-radius:4px; padding:.75rem; font-size:1rem; }

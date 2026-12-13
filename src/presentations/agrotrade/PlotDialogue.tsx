@@ -234,7 +234,7 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
       <div aria-live="polite">
         <h2>{askSoil ? "მიწა უკვე მოხნულია?" : title}</h2>
         {unclear && <p>ჩანაწერში წერია „{unclear.heard}“. ფართობი გასავლელი მანძილის დასათვლელად გვჭირდება.</p>}
-        <p>{askSoil ? (current.planting==="vineyard" ? "ვაზის დარგვამდე " : "დარგვამდე ")+"მიწის მომზადება დაგჭირდება. თუ მოსახნავია, ჯერ ხვნის ფასი გაარკვიე. ეს მოდელები გაფხვიერებისთვის შეადარე." : reasons}</p>
+        <p>{askSoil ? (current.planting==="vineyard" ? "ვაზის დარგვამდე " : current.planting==="corn" ? "დათესვამდე " : "დარგვამდე ")+"მიწის გაფხვიერებისთვის ამ მოდელებს გთავაზობთ. პირველი ხვნა შეიძლება ცალკე დაგჭირდეს." : reasons}</p>
         {current.goal==="prepare" && current.soil!=="worked" && area && area.sqm>=largeArea && <p className={css.example}>
           {current.scope ? "ყიდვამდე ტრაქტორის დაქირავების ფასიც შეადარე." : "თუ მთელ ნაკვეთს ამუშავებ, ტრაქტორის დაქირავების ფასიც შეადარე."}
         </p>}
@@ -247,7 +247,8 @@ export function PlotDialogue({current,ready,apply,examples,reset,back,change,con
       </div>}
       {unclear ? <div className={css.answers}>
         {unclear.choices.map(area=><button type="button" disabled={busy} key={area.sqm} onClick={()=>choose({area})}>{area.label}</button>)}
-      </div> : refine ? <div className={css.answers}>
+      </div> : refine ? <div className={askSoil ? css.refineArea : css.answers}>
+        {askSoil && <span>თუ მთელ ნაკვეთს არ ამუშავებ</span>}
         <button type="button" disabled={busy} onClick={()=>choose({scope:"part"})}>მხოლოდ ნაწილზე</button>
         <button type="button" disabled={busy} onClick={()=>choose({goal:"rows"})}>რიგებს შორის</button>
       </div> : topic && !askSoil && <div className={css.answers}>

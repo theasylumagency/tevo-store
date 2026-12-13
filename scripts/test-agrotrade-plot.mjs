@@ -48,7 +48,8 @@ try{
   console.log("Shared URL, back, forward, reload and all 8 models match the 60 cm calculator");
   await click("თავიდან");
   await start("ბოსტანი მაქვს, 5 სოტკა, 300 ლარი");
-  await output.getByText(/400 ₾/).waitFor();
+  await output.getByText(/ყველაზე დაბალი ფასი 400 ₾/).waitFor();
+  await output.getByRole("link",{name:/ბიუჯეტი 400/}).waitFor();
   assert.doesNotMatch(await panel.innerText(),/ტრაქტორ/);
   assert.equal(await output.locator('a[href^="tel:"]').count(),1);
   await sample("empty");
