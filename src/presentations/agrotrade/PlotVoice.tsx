@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VoiceSearch } from "@/components/VoiceSearch";
 import type { understandPlot } from "./plot-dictation";
 import type { Answers } from "./soil";
@@ -12,9 +12,22 @@ export function PlotVoice({ ready, apply, draft, setDraft, preview }: {
 }) {
   const [busy,setBusy] = useState(false);
   const [applied,setApplied] = useState(false);
+  const summary=useRef<HTMLDivElement>(null);
+  function transcribed(text:string) {
+    setDraft(text);
+    setApplied(false);
+    // When the two panels stack, keep the facts and the follow-up mic in view.
+    // Editing the transcript should never steal focus or scroll the page.
+    requestAnimationFrame(()=>{
+      const node=summary.current;
+      if (node && node.getBoundingClientRect().bottom>window.innerHeight/2) {
+        node.scrollIntoView({block:"start",behavior:"instant"});
+      }
+    });
+  }
   return <section aria-label="ნაკვეთის აღწერა" className={css.voice}>
     <div className={css.voiceActions}>
-      {ready && !preview.guided && <VoiceSearch plot onBusy={setBusy} onText={text=>{setDraft(text);setApplied(false);}}/>}
+      {ready && !preview.guided && <VoiceSearch plot onBusy={setBusy} onText={transcribed}/>}
       {!busy && draft===null && <button type="button" className={css.write}
         onClick={()=>{setDraft("");setApplied(false);}}>ტექსტით აღწერა</button>}
     </div>
@@ -26,7 +39,7 @@ export function PlotVoice({ ready, apply, draft, setDraft, preview }: {
         <textarea aria-label="ნაკვეთის აღწერა" value={draft} maxLength={1600} rows={4}
           disabled={busy} onChange={e=>setDraft(e.target.value)}/>
       </label>
-      <div role="status">
+      <div role="status" ref={preview.guided ? summary : null}>
         {!!preview.labels.length && <p className={css.understood}>{preview.labels.join(" · ")}</p>}
         {draft.trim() && !preview.guided && <p>{preview.note}</p>}
       </div>

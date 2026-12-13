@@ -140,6 +140,16 @@ try {
     await page.waitForTimeout(430);
     await listening.click();
   };
+  await click("დახურვა");
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+  await speak(description);
+  await guide.getByText("რისი გაკეთება გინდა პირველ რიგში?").waitFor();
+  await page.waitForFunction(()=> {
+    const mic=document.querySelector('#plot-guide[data-guided] [data-testid="plot-mic"]');
+    const rect=mic?.getBoundingClientRect();
+    return rect && rect.top>=0 && rect.bottom<=innerHeight;
+  });
+  await capture("firstVoice");
   await speak("ჯერ არ ვიცი");
   await guide.getByText("ახლა რა მდგომარეობაშია ნაკვეთი?").waitFor();
   assert.equal(await draft.inputValue(),description);
