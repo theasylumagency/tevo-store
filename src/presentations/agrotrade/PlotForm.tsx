@@ -153,6 +153,6 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded, guid
       </div>
     </details>
     {guide && !selection && !expanded && <PlotStarters choose={show}/>}
-    {selection && <DecisionFeedback key={plotLink(selection)} area="task" question="ეს შერჩევა დაგეხმარა?"/>}
+    {selection && <DecisionFeedback key={"feedback-"+plotLink(selection)} area="task" question="ეს შერჩევა დაგეხმარა?"/>}
   </div>;
 }
