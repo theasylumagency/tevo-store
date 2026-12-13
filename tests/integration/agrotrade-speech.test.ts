@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { POST } from "../../src/app/api/storefront/transcribe/route";
+import { agrotradeSpeech } from "../../src/lib/catalog/store-speech";
+
+test("AgroTrade sends Georgian recordings only to Scribe and returns text only", async t=>{
+  const env = {...process.env};
+  const origin = "https://store.example";
+  Object.assign(process.env,{PUBLIC_BASE_URL:origin,STOREFRONT_PRESENTATION:"agrotrade",RODO_OPENAI_API_KEY:"unrelated"});
+  delete process.env.ELEVENLABS_API_KEY;
+  delete process.env.ELEVENLABS_STT_MODEL;
+  t.after(()=>{process.env=env;});
+  const send = (plot=false,bytes=128,type="audio/webm;codecs=opus",source=origin)=>POST(new Request(origin+"/api/storefront/transcribe",{
+    method:"POST",headers:{origin:source,"content-type":type,...(plot?{"x-voice-purpose":"plot"}:{})},body:new Uint8Array(bytes),
+  }));
+  const calls: {url:string;key:string|null;body:FormData}[]=[];
+  let status=200;
+  let text="მოტობლოკი ".repeat(40).trim();
+  t.mock.method(globalThis,"fetch",async(url:string,init:RequestInit)=>{
+    calls.push({url,key:new Headers(init.headers).get("xi-api-key"),body:init.body as FormData});
+    return Response.json({text,words:[{text:"private"}],secret:"private"},{status});
+  });
+  assert.equal((await send()).status,503);
+  assert.equal(agrotradeSpeech()?.configured,false);
+  process.env.ELEVENLABS_API_KEY="test-only-speech";
+  assert.doesNotMatch(JSON.stringify(agrotradeSpeech()),/test-only-speech/);
+  assert.equal((await send(true,40,"audio/webm","https://other.example")).status,403);
+  assert.equal((await send(true,42,"text/plain")).status,415);
+  assert.equal((await send(true,0)).status,413);
+  assert.equal((await send(true,961*1024)).status,413);
+  assert.equal((await send(false,513*1024)).status,413);
+  assert.equal(calls.length,0);
+  const result=await send(true,600*1024);
+  assert.deepEqual(await result.json(),{text});
+  assert.equal(result.headers.get("Cache-Control"),"no-store");
+  const first=calls[0];
+  assert.equal(first.url,"https://api.elevenlabs.io/v1/speech-to-text");
+  assert.equal(first.key,"test-only-speech");
+  assert.equal(first.body.get("model_id"),"scribe_v3");
+  assert.equal(first.body.get("language_code"),"kat");
+  assert.equal(first.body.get("numbers_format"),"digits");
+  assert.equal(first.body.get("tag_audio_events"),"false");
+  assert.equal((first.body.get("file") as File).name,"plot.webm");
+  assert.equal((first.body.get("file") as File).size,600*1024);
+  const search=await send(false,200,"audio/mp4");
+  assert.deepEqual(await search.json(),{text:text.slice(0,240)});
+  assert.equal((calls[1].body.get("file") as File).name,"search.mp4");
+  process.env.ELEVENLABS_STT_MODEL="scribe_v2";
+  text=" ";
+  assert.equal((await send(true,30,"audio/ogg")).status,422);
+  assert.equal(calls[2].body.has("numbers_format"),false);
+  assert.equal(calls[2].body.get("model_id"),"scribe_v2");
+  status=401;
+  assert.equal((await send()).status,502);
+  status=429;
+  assert.equal((await send()).status,429);
+  assert.ok(calls.every(c=>c.url===first.url));
+  process.env.ELEVENLABS_STT_MODEL="invalid";
+  assert.equal((await send()).status,503);
+  process.env.STOREFRONT_PRESENTATION="rodo";
+  assert.equal(agrotradeSpeech(),null);
+  assert.equal((await send(true)).status,400);
+  assert.equal(calls.length,5);
+});

@@ -49,6 +49,8 @@ services:
     image: curlimages/curl:8.11.1
     restart: unless-stopped
     env_file: .env.production
+    environment:
+      ELEVENLABS_API_KEY: "" # only the storefront app transcribes audio
     depends_on: [app]
     entrypoint: ["/bin/sh", "-c"]
     command:

@@ -7,7 +7,7 @@ export function openVoiceMeter(): AudioContext | undefined {
   } catch { /* Recording can still finish manually or at its time limit. */ }
 }
 
-export function watchVoicePause(context: AudioContext, stream: MediaStream, onPause: () => void) {
+export function watchVoicePause(context: AudioContext, stream: MediaStream, onPause: () => void, pauseMs = 2000) {
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
   analyser.fftSize = 2048;
@@ -28,7 +28,7 @@ export function watchVoicePause(context: AudioContext, stream: MediaStream, onPa
       if (lastSpeech || now - activeSince >= 100) lastSpeech = now;
     } else {
       activeSince = 0;
-      if (lastSpeech && now - lastSpeech >= 2000) onPause();
+      if (lastSpeech && now - lastSpeech >= pauseMs) onPause();
     }
   }, 50);
   return {

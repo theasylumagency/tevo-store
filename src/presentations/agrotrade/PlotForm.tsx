@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PlotVoice } from "./PlotVoice";
+import { mergePlot } from "./plot-dictation";
 import { Arrow } from "./Brand";
 import { type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
 import css from "./soil.module.css";
@@ -24,10 +26,12 @@ function RowDrawing({ rows, fraction }: { rows: boolean; fraction: number }) {
   </svg>;
 }
 
-export function PlotForm({ initial, models }: { initial: Answers; models: ModelFacts[] }) {
+export function PlotForm({ initial, models, voiceReady }: { initial: Answers; models: ModelFacts[]; voiceReady: boolean }) {
   const [data,setData] = useState(initial);
   const [direct,setDirect] = useState(!!initial.width);
   const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [reset,setReset] = useState(0);
   const {values,error} = validatePlot(data);
   const matches = selectPlot(models,data);
   const rows = data.plot === "rows";
@@ -42,14 +46,22 @@ export function PlotForm({ initial, models }: { initial: Answers; models: ModelF
     <div className={css.fieldNote}>
       <h1>როგორ შევარჩიოთ მოტობლოკი?</h1>
       <RowDrawing rows={rows} fraction={ratio}/>
+      <PlotVoice key={reset} ready={voiceReady} apply={fields=>{
+        const next = mergePlot(data,fields);
+        setData(next);setDirect(next.plot==="rows" && !!next.width);
+        requestAnimationFrame(()=>{
+          form.current?.focus({preventScroll:true});
+          form.current?.scrollIntoView({block:"nearest",behavior:"instant"});
+        });
+      }}/>
       <div><h2>{rows ? "გაზომე ყველაზე ვიწრო ადგილი" : "რამდენი გავლა დაგჭირდება?"}</h2>
         <p>{rows ? "რიგებს შორის მანძილს ორივე მხარეს დასატოვებელ ადგილს გამოვაკლებთ."
           : "მიუთითე ნაკვეთის სიგანე მეტრებში, სამუშაო მიმართულების განივად. მოდელებს გავლების რაოდენობითაც შეადარებ."}</p>
         <p>{rows ? "ვადარებთ ფრეზის სამუშაო სიგანეს. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე."
-          : "ნაკვეთზე ფართო სამუშაო კვალის მქონე მოდელებს სიიდან გამოვრიცხავთ."}</p>
+          : "სია მოიცავს მხოლოდ იმ მოდელებს, რომელთა სამუშაო სიგანეც ნაკვეთის სიგანეს არ აღემატება."}</p>
       </div>
     </div>
-    <form action={guidePath+"#task-products"} method="get" className={css.form} onSubmit={event=>{
+    <form ref={form} tabIndex={-1} aria-label="შერჩევის პირობები" action={guidePath+"#task-products"} method="get" className={css.form} onSubmit={event=>{
       event.preventDefault();
       if (matches) router.push(plotHref(data));
     }}>
@@ -92,7 +104,7 @@ export function PlotForm({ initial, models }: { initial: Answers; models: ModelF
       {error && <p role="alert">{error}</p>}
       <div className={css.apply}>
         <button disabled={!matches} type="submit"><span aria-live="polite">{matches?.length ? "მაჩვენე " + matches.length + " მოდელი" : "შედეგების ნახვა"}</span><Arrow/></button>
-        <button type="button" onClick={()=>{ setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
+        <button type="button" onClick={()=>{ setReset(n=>n+1);setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
       </div>
       {matches?.length===0 && <p role="status">ამ პირობებით მოდელი ვერ მოიძებნა. შედეგებში ნახავ, რა შეგიძლია შეცვალო.</p>}
     </form>

@@ -1,3 +1,4 @@
+import { agrotradeSpeech } from "@/lib/catalog/store-speech";
 import Link from "next/link";
 import { Listing } from "@/components/Listing";
 import { ProductGrid } from "@/components/ProductGrid";
@@ -20,7 +21,7 @@ export async function SoilGuide({ task, products, groups, searchParams }: TaskSc
   const values = answers && limits(answers);
   const initial = answers && values ? answers : initialPlot;
   return <div className={css.guide}>
-    <PlotForm key={JSON.stringify(initial)} models={models} initial={initial}/>
+    <PlotForm voiceReady={!!agrotradeSpeech()?.configured} key={JSON.stringify(initial)} models={models} initial={initial}/>
     <nav className={css.links} aria-label="არჩევანის გზები">
       <Link href={path + "#task-products"}>ყველა მოტობლოკი ({products.length})</Link>
       <Link href="/choose">სხვა სამუშაო</Link>

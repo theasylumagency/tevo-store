@@ -1,0 +1,107 @@
+import type { Answers, Input } from "./soil";
+
+// Scribe normally supplies digits. Handle common spoken equivalents for older
+// models and corrections, keeping every inferred value visible for review.
+const numerals = new Map<string,number>();
+const ones = ["ნული","ერთი","ორი","სამი","ოთხი","ხუთი","ექვსი","შვიდი","რვა","ცხრა","ათი",
+  "თერთმეტი","თორმეტი","ცამეტი","თოთხმეტი","თხუთმეტი","თექვსმეტი","ჩვიდმეტი","თვრამეტი","ცხრამეტი"];
+const scores = ["","ოცი","ორმოცი","სამოცი","ოთხმოცი"];
+const hundreds = ["","ასი","ორასი","სამასი","ოთხასი","ხუთასი","ექვსასი","შვიდასი","რვაასი","ცხრაასი"];
+for (let n=0;n<100;n++) {
+  const prefix = scores[Math.floor(n/20)];
+  const word = !prefix ? ones[n] : n%20 ? prefix.slice(0,-1)+"და"+ones[n%20] : prefix;
+  numerals.set(word,n);
+}
+hundreds.slice(1).forEach((word,i)=>{
+  numerals.set(word,(i+1)*100);
+  numerals.set(word.slice(0,-1),(i+1)*100);
+});
+
+function normalize(raw: string) {
+  return raw.slice(0,1600).toLowerCase()
+    .replace(/(\d)[,.](\d{3})(?=\s*(?:ლარ|₾))/g,"$1$2")
+    .replace(/(\d),(\d)/g,"$1.$2")
+    .replace(/(\d)[\s\u00a0](\d{3})(?=\s*(?:ლარ|₾))/g,"$1$2")
+    .replace(/(\d+)\s*[-–]\s*\1(?=\s*(?:სმ|სანტიმეტრ))/g,"$1")
+    .replace(/ათ[- ]ათი?/g,"10")
+    .replace(/[ა-ჰ]+/g,w=>String(numerals.get(w)??w))
+    .replace(/(?:(\d+)\s+)?ათას(?:ი)?(?![ა-ჰ])/g,(_,n)=>String(Number(n??1)*1000))
+    .replace(/(\d+000)\s+([1-9]00)(?!\d)/g,(_,a,b)=>String(+a + +b))
+    .replace(/(\d+00)\s+([1-9]\d?)(?!\d)/g,(_,a,b)=>String(+a + +b))
+    .replace(/(\d+)\s*(?:კვადრატულ[ი]?|კვ\.?|m²|მ²|მ2)\s*(?:მეტრ[ა-ჰ]*|მ)?/g," ფართობი ")
+    .replace(/\s+/g," ").trim();
+}
+
+const cues: [Input,RegExp][] = [
+  ["margin",/თითო(?:ეულ)? მხარ|ორივე მხარ|თითო(?:ეულ)? გვერდ|აქეთ.?იქით|თითო მხრ|თითო$|ვტოვებ|დავტოვებ/],
+  ["depth",/სიღრმ|ღრმად/],
+  ["spacing",/რიგ(?:ებ)?ს? შორის|რიგთაშორის|რიგებს? შუა|რიგების დაშორება|რიგიდან რიგამდე/],
+  ["width",/სამუშაო სიგან|სამუშაო ზოლ|ფრეზის სიგან|ერთ(?:ი)? გავლ|კვალის სიგან/],
+  ["span",/ნაკვეთის სიგან|ნაკვეთი სიგან|ნაკვეთზე სიგან|მიწის სიგან|ნაკვეთი მაქვს სიგან/],
+];
+
+export function understandPlot(raw: string) {
+  const text = normalize(raw);
+  const fields: Partial<Answers> = {};
+  const ambiguous = new Set<Input>();
+  const rows = /რიგებს შორის|რიგს შორის|რიგთაშორის|რიგების დაშორება|რიგიდან რიგამდე/.test(text);
+  const open = /ღია ნაკვეთ|ღია მინდორ|გაშლილ ნაკვეთ|რიგები არ/.test(text);
+  const first = /პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
+  const worked = /უკვე დამუშავებულ|მიწა დამუშავებულ|დამუშავებული (?:მიწა|ნიადაგი)|გაფხვიერება/.test(text);
+  if (first!==worked && !/არ დამიმუშავებია|არ არის დამუშავებული/.test(text)) fields.soil = first ? "first" : "worked";
+  if (open!==rows) fields.plot = open ? "open" : "rows";
+
+  function set(key:Input, value:number) {
+    const parsed = String(Number(value.toFixed(2)));
+    if (ambiguous.has(key) || (fields[key]!==undefined && fields[key]!==parsed)) {
+      ambiguous.add(key);
+      delete fields[key];
+    } else if (value>=0 && (key==="margin" || value>0) && value<=99999999) fields[key]=parsed;
+  }
+
+  for(const item of text.matchAll(/(?<![\d.,-])(\d+(?:\.\d{1,2})?)\s*(ლარ[ა-ჰ]*|₾|სანტიმეტრ[ა-ჰ]*|სმ[ა-ჰ]*|მეტრ[ა-ჰ]*|მ(?![ა-ჰ²2])|cm|gel)/gu)){
+    const [,number,unit] = item;
+    const before = text.slice(0,item.index).split(/[\d,;.!?]/).pop()!.trim().slice(-47);
+    const after = text.slice(item.index!+item[0].length).split(/[\d,;.!?]/)[0].trim().slice(0,32);
+    if (/(?:არ მინდა|არ არის|არა|დან|ან|-)$/.test(before) || /^(-?დან|არა(?:\s|$)|არ არის)/.test(after)) continue;
+    if (/ლარ|₾|gel/.test(unit)) { set("budget",Number(number)); continue; }
+    const cm = Number(number) * (unit.startsWith("მ") ? 100 : 1);
+    const cue = cues.find(([,re])=>re.test(before)) ?? cues.find(([,re])=>re.test(after));
+    if (cue) set(cue[0],cue[0]==="span" ? cm/100 : cm);
+    else if (((open || /ნაკვეთი|მიწა/.test(before)) && /სიგან/.test(before+after)) || /სიგანის (?:ნაკვეთი|მიწა)/.test(after)) set("span",cm/100);
+  }
+  if (fields.spacing || fields.margin) fields.plot="rows";
+  if (fields.span) fields.plot="open";
+  const conflict = (open && rows) || (!!fields.span && (!!fields.spacing || !!fields.margin || rows)) ||
+    (!!fields.width && (!!fields.spacing || !!fields.margin)) || (open && !!(fields.spacing || fields.margin));
+  if (conflict) {
+    delete fields.plot;
+    for (const k of ["spacing","margin","span","width"] as const) delete fields[k];
+  }
+  const labels = [
+    fields.plot && (fields.plot==="rows" ? "რიგებს შორის" : "ღია ნაკვეთი"),
+    fields.spacing && "მანძილი "+fields.spacing+" სმ",
+    fields.margin && "თითო მხარეს "+fields.margin+" სმ",
+    fields.span && "ნაკვეთი "+fields.span+" მ სიგანის",
+    fields.width && "სამუშაო სიგანე "+fields.width+" სმ",
+    fields.depth && "სიღრმე "+fields.depth+" სმ",
+    fields.budget && "ბიუჯეტი "+fields.budget+" ₾",
+    fields.soil && (fields.soil==="first" ? "პირველი დამუშავება" : "დამუშავებული მიწა"),
+  ].filter(Boolean);
+  const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
+    text.includes("ფართობი") && !fields.span && !fields.spacing ? "ფართობი სიგანეს არ გვიჩვენებს. რიგებს შორის იმუშავებ თუ ღია ნაკვეთზე?" :
+    fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
+    labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
+    "ზომები ან ფასი ვერ ამოვიცანი. მიუთითე ერთეულებიც, მაგალითად „სიღრმე 20 სმ“.";
+  return {fields,labels,note};
+}
+
+export function mergePlot(current: Answers, fields: Partial<Answers>): Answers {
+  const next = {...current};
+  if (fields.plot && fields.plot!==next.plot) {
+    next.spacing = next.margin = next.width = next.span = "";
+  }
+  if (fields.width) next.spacing = next.margin = "";
+  if (fields.spacing || fields.margin) next.width = "";
+  return {...next,...fields};
+}

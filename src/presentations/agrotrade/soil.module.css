@@ -113,3 +113,33 @@
   .intro .links { column-gap:.85rem; }
   .advice { padding:.8rem .9rem; font-size:.87rem; }
 }
+
+.voice { grid-column:1/-1; display:grid; gap:.7rem; min-width:0; }
+.voiceActions { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; }
+.voiceActions > button { min-height:46px; font-weight:650; cursor:pointer; }
+.voiceActions > button:is([data-testid="plot-mic"],.accept) { background:var(--yellow); color:#062d21; border-radius:4px; display:inline-flex; align-items:center; gap:.65rem; padding:.7rem 1.05rem; }
+.voiceActions > button[aria-pressed="true"] { background:white; color:var(--pine); }
+.voiceActions > button[aria-pressed="true"] svg { color:#b02d14; }
+.voiceActions .write { color:white; text-decoration:underline; text-underline-offset:4px; font-size:.9rem; }
+.voiceActions > button:disabled { opacity:.64; cursor:default; }
+.voiceActions > span:has([role="status"]:empty):not(:has(button)) { display:none; }
+.voiceActions > span { display:block; width:100%; font-size:.92rem; line-height:1.6; }
+.voice p { margin:0; font-size:.94rem; line-height:1.6; }
+.voice small { display:block; color:#c6dfd4; line-height:1.55; font-size:.79rem; }
+.review { display:grid; gap:.65rem; min-width:0; }
+.review label { display:grid; min-width:0; gap:.4rem; font-weight:620; }
+.review textarea { width:100%; min-width:0; padding:.7rem; color:var(--ink); font-size:1rem; font-weight:400; background:white; border-radius:4px; line-height:1.5; resize:vertical; }
+.review .understood { font-size:.97rem; font-weight:640; color:var(--yellow); margin-bottom:.45rem; }
+.voice :is(button,textarea):focus-visible { outline:2px solid white; outline-offset:3px; }
+.form:focus { outline:none; }
+@container (max-width:56rem) {
+  .voice { padding-block:.35rem; }
+  .fieldNote > div:last-child p { font-size:.82rem; }
+  .fieldNote > div:last-child h2 { font-size:.93rem; }
+}
+@container (max-width:34rem) {
+  .voiceActions { column-gap:.8rem; }
+  .voiceActions > button:is([data-testid="plot-mic"],.accept) { padding:.62rem .78rem; font-size:.92rem; }
+  .voice p,.voiceActions .write { font-size:.85rem; }
+  .voice small { font-size:.76rem; }
+}
