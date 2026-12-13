@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlotVoice } from "./PlotVoice";
-import { mergePlot, understandPlot } from "./plot-dictation";
-import { offers, type Example } from "./plot-offers";
-import { PlotDialogue, Suggestions } from "./PlotDialogue";
+import { plotLink, plotPath, readSelection } from "./plot-state";
+import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
+import type { ContactPresentation } from "@/lib/contact-presentation";
+import { type PlotStep, type Example } from "./plot-offers";
+import { PlotDialogue, PlotStarters } from "./PlotDialogue";
 import { Arrow } from "./Brand";
 import { type ModelFacts, type Answers, type Input, type Soil, type Plot, guidePath, initialPlot, plotHref, selectPlot, soilTip, validatePlot } from "./soil";
 import css from "./soil.module.css";
@@ -28,19 +30,45 @@ function RowDrawing({ rows, fraction }: { rows: boolean; fraction: number }) {
   </svg>;
 }
 
-export function PlotForm({ initial, models, voiceReady, examples, expanded }: {
-  initial: Answers; models: ModelFacts[]; voiceReady: boolean; examples:Example[]; expanded:boolean;
+export function PlotForm({ initial, models, voiceReady, examples, expanded, guide, contact }: {
+  initial: Answers; models: ModelFacts[]; voiceReady: boolean; examples:Example[]; expanded:boolean; guide:boolean; contact:ContactPresentation;
 }) {
   const [data,setData] = useState(initial);
   const [direct,setDirect] = useState(!!initial.width);
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const manual = useRef<HTMLDetailsElement>(null);
-  const [draft,setDraft]=useState<string|null>(null);
-  const preview=understandPlot(draft??"");
-  function apply(fields:Partial<Answers>) {
-    const next = mergePlot(data,fields);
-    setDraft(null);
+  const [selection,setSelection]=useState<PlotStep|null>(null);
+  const [back,setBack]=useState(false);
+  const [generation,setGeneration]=useState(0);
+  useEffect(()=>{
+    if (!guide) return;
+    function restore() {
+      if (location.pathname!==plotPath) return;
+      setSelection(readSelection(location.hash));
+      setBack(window.history.state?.plotStep===true);
+      setGeneration(n=>n+1);
+    }
+    restore();
+    window.addEventListener("popstate",restore);
+    window.addEventListener("hashchange",restore);
+    return ()=>{ window.removeEventListener("popstate",restore);window.removeEventListener("hashchange",restore); };
+  },[guide]);
+  function show(step:PlotStep|null) {
+    const href=step ? plotLink(step) : plotPath;
+    if (location.pathname+location.hash!==href) {
+      window.history.pushState({plotStep:true},"",href);
+      setBack(true);
+    }
+    setSelection(step);
+    if (!step) setGeneration(n=>n+1);
+    requestAnimationFrame(()=>{
+      const el=document.getElementById("plot-guide");
+      if(el) el.scrollIntoView({block:"start",behavior:"instant"});
+    });
+  }
+  function apply(next:Answers) {
+    if (selection) show(null);
     if (manual.current) manual.current.open=true;
     setData(next);setDirect(next.plot==="rows" && !!next.width);
     requestAnimationFrame(()=>{
@@ -58,11 +86,11 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded }: {
       <span><input name={key} inputMode="decimal" value={data[key]} maxLength={12} placeholder={"მაგ. " + placeholder}
         onChange={e=>setData({...data,[key]:e.target.value})} aria-label={label + " (" + unit + ")"}/>{unit}</span>
     </label>;
-  return <div className={css.workspace} id="plot-guide" data-guided={preview.guided || undefined}>
-    <PlotVoice ready={voiceReady} {...{draft,setDraft,preview,apply}}/>
-    {preview.guided && <PlotDialogue key={draft} ready={voiceReady} context={preview.context} examples={examples}
-      budget={preview.fields.budget} reset={()=>setDraft(null)} apply={fields=>apply({...preview.fields,...fields})}/>}
-    <details ref={manual} open={expanded} className={css.calculator} hidden={preview.guided}>
+  return <div className={css.workspace} id="plot-guide" data-guided={selection ? true : undefined}>
+    {guide && <PlotVoice key={generation} ready={voiceReady} active={!!selection} submit={show}/>}
+    {selection && <PlotDialogue key={plotLink(selection)} current={selection} ready={voiceReady} examples={examples} contact={contact}
+      reset={()=>show(null)} apply={apply} change={show} back={back?()=>window.history.back():undefined}/>}
+    <details ref={manual} open={expanded || !guide} className={css.calculator} hidden={!!selection}>
       <summary>მოტობლოკის შერჩევა ზომებით</summary>
       <div className={css.picker}>
     <div className={css.fieldNote}>
@@ -110,6 +138,7 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded }: {
         <legend>სიღრმე და ბიუჯეტი</legend>
         <div className={css.measures}>
           {input("depth","სიღრმე მინიმუმ","სმ","20")}
+          {input("minBudget","ფასი მინიმუმ","₾","600")}
           {input("budget","ფასი მაქსიმუმ","₾","1500")}
         </div>
         <p>შეავსე მხოლოდ ის ველები, რომელთა პასუხიც იცი.</p>
@@ -117,14 +146,13 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded }: {
       {error && <p role="alert">{error}</p>}
       <div className={css.apply}>
         <button disabled={!matches} type="submit"><span aria-live="polite">{matches?.length ? "მაჩვენე " + matches.length + " მოდელი" : "შედეგების ნახვა"}</span><Arrow/></button>
-        <button type="button" onClick={()=>{ setDraft(null);setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
+        <button type="button" onClick={()=>{ setDirect(false);setData(initialPlot); if (window.location.search) router.replace(guidePath+"#plot-guide"); }}>გასუფთავება</button>
       </div>
       {matches?.length===0 && <p role="status">ამ პირობებით მოდელი ვერ მოიძებნა. შედეგებში ნახავ, რა შეგიძლია შეცვალო.</p>}
     </form>
       </div>
     </details>
-    {draft===null && !expanded && <div className={css.starters}>
-      <Suggestions items={offers({},examples)} heading="რა შეიძლება გამოგადგეს"/>
-    </div>}
+    {guide && !selection && !expanded && <PlotStarters choose={show}/>}
+    {selection && <DecisionFeedback key={plotLink(selection)} area="task" question="ეს შერჩევა დაგეხმარა?"/>}
   </div>;
 }

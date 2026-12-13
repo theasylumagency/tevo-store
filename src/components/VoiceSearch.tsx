@@ -160,7 +160,7 @@ export function VoiceSearch({ onText, onBusy, plot=false, plotLabel="ხმი�
       </svg>{plot && stage==="idle" ? plotLabel : labels[stage]}
     </button>
     <span className={plot ? undefined : stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
-      <span role="status">{stage === "listening" ? (plot ? "გისმენ… ჩაწერა დასრულდება პაუზის შემდეგ ან 45 წამში." : "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება.") : notice}</span>
+      <span role="status">{stage === "listening" ? (plot ? "გისმენთ… ჩაწერა დასრულდება პაუზის შემდეგ ან 45 წამში." : "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება.") : notice}</span>
       {(stage === "listening" || (plot && stage !== "idle")) && <button type="button" onClick={cancel} className="min-h-11 px-2 font-semibold underline">გაუქმება</button>}
     </span>
   </>;

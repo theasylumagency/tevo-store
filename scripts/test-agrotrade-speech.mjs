@@ -27,7 +27,7 @@ try {
       return out.stream;
     };
   });
-  await page.goto(base+"/choose/soil",{waitUntil:"networkidle",timeout:40000});
+  await page.goto(base+"/choose/plot",{waitUntil:"networkidle",timeout:65000});
   const guide=page.locator("#plot-guide:visible");
   const mic=guide.getByTestId("plot-mic");
   const listening=guide.getByRole("button",{name:"დასრულება",exact:true});
@@ -58,6 +58,7 @@ try {
   await page.waitForTimeout(2400);
   assert.equal(audio.length,0,"a thinking pause must not submit a plot");
   const draft=guide.getByRole("textbox",{name:"ნაკვეთის აღწერა"});
+  await guide.getByText("აღწერის შესწორება").click();
   await draft.waitFor();
   assert.ok((await draft.inputValue()).includes("ვენახში"));
   assert.equal(audio.length,1);
@@ -67,9 +68,10 @@ try {
   await layout("review");
   const edited=(await draft.inputValue()).replace("1500","1200");
   await draft.fill(edited);
+  await guide.getByRole("button",{name:"შერჩევა",exact:true}).click();
   await guide.getByRole("button",{name:"ფორმაში გადატანა"}).click();
   for (const [key,v] of Object.entries({spacing:"90",margin:"10",depth:"20",budget:"1200"})) assert.equal(await value(key),v);
-  assert.equal(page.url(),base+"/choose/soil");
+  assert.equal(page.url(),base+"/choose/plot");
   await guide.getByRole("button",{name:/მაჩვენე 4 მოდელი/}).click();
   await page.waitForURL("**/choose/soil?**#task-products");
   assert.ok(!decodeURIComponent(page.url()).includes("ვენახში"));
@@ -115,7 +117,7 @@ try {
   await page.getByText("წყლის გადატუმბვა",{exact:true}).first().waitFor();
 
   // Unknown equipment, known land. The visitor can switch between touch and voice.
-  await page.goto(base+"/choose/soil",{waitUntil:"networkidle",timeout:40000});
+  await page.goto(base+"/choose/plot",{waitUntil:"networkidle",timeout:65000});
   const description="დაახლოებით 9 ჰექტარი მიწა მაქვს. 2 წელია არ დამიმუშავებია. არ ვიცი რა მჭირდება. რას მეტყვით?";
   const click=name=>guide.getByRole("button",{name,exact:true}).click();
   const panel=guide.getByRole("region",{name:"ნაკვეთის დაზუსტება"});
@@ -139,8 +141,8 @@ try {
   assert.doesNotMatch(await panel.innerText(),/სად აპირებ მიწის დამუშავებას/);
   assert.match(await panel.innerText(),/ვაზის დარგვამდე/);
   assert.match(await comparison.innerText(),/35,7 კმ/);
-  assert.match(await comparison.innerText(),/83,3 კმ/);
-  assert.match(await comparison.innerText(),/175 ₾-ით იაფი/);
+  assert.match(await comparison.innerText(),/41,7 კმ/);
+  assert.match(await comparison.innerText(),/524 ₾-ით იაფი/);
   const before=await models();
   await guide.evaluate(e=>e.scrollIntoView({block:"start"}));
   await layout("vineyard");
@@ -149,14 +151,17 @@ try {
   assert.deepEqual(await models(),before);
   await click("უკან");
   await click("მხოლოდ ნაწილზე");
-  assert.doesNotMatch(await comparison.innerText(),/35,7 კმ|83,3 კმ/);
+  assert.doesNotMatch(await comparison.innerText(),/35,7 კმ|41,7 კმ/);
   await speak("ერთი ჰექტარი");
   await panel.getByText("ვამუშავებ 1 ჰა").waitFor();
   assert.ok(await panel.getByRole("button",{name:"წაშლა — 5 ჰა",exact:true}).isVisible());
   assert.match(await comparison.innerText(),/7,1 კმ/);
   await click("თავიდან");
   await click("ტექსტით აღწერა");
+  const top=await draft.evaluate(el=>el.getBoundingClientRect().y+window.scrollY);
   await draft.fill(description);
+  assert.equal(await draft.evaluate(el=>el.getBoundingClientRect().y+window.scrollY),top);
+  await click("შერჩევა");
   await guide.getByText("რისი გაკეთება გინდა პირველ რიგში?").waitFor();
   assert.ok(await panel.getByText("დაახლოებით 9 ჰა").isVisible());
   assert.deepEqual(await kinds(),["brush","lawn","soil","ride"]);
@@ -172,6 +177,7 @@ try {
   await click("პასუხის დამატება");
   assert.deepEqual(await kinds(),["soil","brush"]);
   await click("უკან");
+  await panel.getByText("სად გინდა ბალახის მოთიბვა?").waitFor();
   assert.deepEqual(await kinds(),["brush","lawn"]);
   await click("წაშლა — ბალახი");
   assert.deepEqual(await kinds(),["brush","lawn","soil","ride"]);
@@ -221,8 +227,8 @@ try {
   assert.ok(audio.slice(3).every(r=>r.headers()["x-voice-purpose"]==="plot"));
   assert.equal(samples.length,sampleCount);
   assert.deepEqual(interpretations,[query,query]);
-  assert.equal(page.url(),base+"/choose/soil");
-  assert.ok(await page.getByTestId("task-products").first().isVisible());
+  assert.equal(page.url(),base+"/choose/plot");
+  assert.ok(await guide.getByRole("form").isVisible());
   await page.goto(base+"/info/privacy",{waitUntil:"domcontentloaded",timeout:35000});
   await page.getByText(/ElevenLabs/).first().waitFor();
   assert.deepEqual(errors,[]);

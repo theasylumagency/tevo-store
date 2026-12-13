@@ -28,7 +28,7 @@ try {
     console.log("layout",width,height);
   }
   await page.setViewportSize({width:390,height:844});
-  await form.getByText("მოტობლოკის შერჩევა ზომებით",{exact:true}).click();
+  await page.getByRole("heading",{level:1,name:"მიწის დამუშავება",exact:true}).waitFor();
   await form.getByRole("button",{name:"სამუშაო სიგანე უკვე ვიცი"}).click();
   await field("width").fill("-30");
   assert.ok(await submit.isDisabled());

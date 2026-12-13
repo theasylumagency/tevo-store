@@ -14,24 +14,36 @@ import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
 import ui from "@/components/storefront/foundation.module.css";
 import css from "@/components/decisions/decisions.module.css";
 
-export function generateStaticParams() { return DECISION_TASKS.map(task => ({ task: task.id })); }
+const isAgro=()=>getStorefrontPresentation()==="agrotrade";
+const guideTitle="რა გჭირდება ნაკვეთზე?";
+export function generateStaticParams() { return [...DECISION_TASKS.map(task=>({task:task.id})),...(isAgro()?[{task:"plot"}]:[])]; }
 export async function generateMetadata({ params }: PageProps<"/choose/[task]">): Promise<Metadata> {
-  const task = getDecisionTask((await params).task);
+  const slug=(await params).task;
+  const guide=isAgro() && slug==="plot";
+  const task = getDecisionTask(guide?"soil":slug);
+  if(guide) return {title:guideTitle,description:"აღწერე შენი ნაკვეთი ხმით ან ტექსტით და შეადარე ტექნიკა სამუშაოს, ზომებისა და ფასის მიხედვით.",alternates:{canonical:"/choose/plot"}};
+  if(isAgro() && slug==="soil") return {title:task?.title,description:task?.intro,alternates:{canonical:"/choose/soil"}};
   return task ? { title: task.title + " — ტექნიკის არჩევა", description: task.intro, alternates: { canonical: "/choose/" + task.id } } : {};
 }
 async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">) {
-  const task = getDecisionTask((await params).task);
+  const slug=(await params).task;
+  const guide=isAgro() && slug==="plot";
+  const task = getDecisionTask(guide?"soil":slug);
   if (!task) notFound();
   const { catalog } = await getIndex();
   const { products, groups } = taskScope(task, catalog);
   const path = "/choose/" + task.id;
   const plotGuide=getStorefrontPresentation() === "agrotrade" && task.id === "soil" && products.length > 0;
   return <>
-    <Breadcrumbs items={[{ href: "/", label: "მთავარი" }, { href: "/choose", label: "არჩევა სამუშაოს მიხედვით" }, { label: plotGuide ? "შერჩევა ნაკვეთის მიხედვით" : task.title }]} />
+    <Breadcrumbs items={[{ href: "/", label: "მთავარი" }, { href: "/choose", label: "არჩევა სამუშაოს მიხედვით" }, { label: guide ? guideTitle : task.title }]} />
     <div className={css.page}>
       <DecisionSignals key={task.id} events={[task.event]} />
       {plotGuide
-        ? <Suspense fallback={<ListingSkeleton/>}><SoilGuide {...{ task, products, groups, searchParams }}/></Suspense>
+        ? <>
+          {!guide && <header className={css.heading}><h1 className={ui.pageTitle}>{task.title}</h1><p className={ui.lead}>{task.intro}</p>
+            <Link className={ui.quietAction} href="/choose/plot">შერჩევა ნაკვეთის მიხედვით</Link></header>}
+          <Suspense fallback={<ListingSkeleton/>}><SoilGuide {...{task, products, groups, searchParams, guide}}/></Suspense>
+        </>
         : <>
       <header className={css.heading}>
         <h1 className={ui.pageTitle}>{task.title}</h1><p className={ui.lead}>{task.intro}</p>
@@ -63,7 +75,7 @@ async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">
         </> : <div className={ui.state}><p className={ui.stateTitle}>ამ ჯგუფის პროდუქტები ჯერ არ ჩანს</p><p className={ui.stateCopy}>ეს არ ნიშნავს, რომ სამუშაოს შესრულება შეუძლებელია. სხვა არჩევანისთვის გამოიყენე კატალოგი ან დაუკავშირდი მაღაზიას.</p><StoreCatalogLink className={ui.secondaryAction}>სრული კატალოგი</StoreCatalogLink></div>}
       </section>
       </>}
-      <DecisionFeedback key={task.id} area="task" />
+      {!plotGuide && <DecisionFeedback key={task.id} area="task" />}
     </div>
   </>;
 }

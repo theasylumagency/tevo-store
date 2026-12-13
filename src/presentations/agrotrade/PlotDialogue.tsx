@@ -2,22 +2,33 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Price } from "@/components/Price";
 import { VoiceSearch } from "@/components/VoiceSearch";
+import type { ContactPresentation } from "@/lib/contact-presentation";
+import { formatPrice } from "@/lib/format";
 import { Arrow } from "./Brand";
-import { coverageExample, nextTopic, options, explanation, plantingNames, question, type PlotContext } from "./plot-context";
+import { SharePlot } from "./SharePlot";
+import { coverageExample, nextTopic, options, explanation, plantingNames, question } from "./plot-context";
 import { followUp, rowDistance, understandPlot } from "./plot-dictation";
-import { directions, offers, soilComparison, type Example } from "./plot-offers";
-import { type Answers, initialPlot, validatePlot } from "./soil";
+import { directions, offers, minimumPrice, soilComparison, type Example, type PlotStep as Step } from "./plot-offers";
+import { type Answers, checkCentimetres, validatePlot } from "./soil";
+import { measureError, measurements, plotLink } from "./plot-state";
 import css from "./soil.module.css";
 
-type Step = PlotContext & { spacing?:string; margin?:string; budget?:string };
+const other={
+  water:["წყლის გადატუმბვა","წყლის ტუმბოს შესარჩევად შეადარე სიმაღლე, მანძილი და საჭირო ნაკადი.","/choose/water"],
+  spray:["მცენარეების შესხურება","შესაწამლად შეადარე ავზის მოცულობა და სავსე აპარატის წონა.","/choose/spray"],
+  power:["ელექტროენერგია","გენერატორის შესარჩევად გაითვალისწინე ერთდროულად ჩართული მოწყობილობების სიმძლავრე.","/choose/power"],
+  tractor:["ტრაქტორი","ტრაქტორის მომსახურების ფასი კატალოგში არ გვაქვს. თუ მოტობლოკსაც განიხილავ, მიწის დამუშავების გვერდზე მოდელებს შეადარებ.","/choose/soil"],
+} as const;
 
 function selections(c:Step) {
   const items:[keyof Step,string][]=[];
   if (c.area) items.push(["area",c.area.label]);
   if (c.idleYears) items.push(["idleYears",c.idleYears+" წელი დაუმუშავებელი"]);
+  if (c.demand) items.push(["demand",c.demand==="heavy"?"მძიმე მიწა":"მეტი სიმძლავრე"]);
+  if (c.noGrass) items.push(["noGrass","თიბვის გარეშე"]);
   if (c.cover==="grass" || c.goal==="mow") items.push(["cover","ბალახი"]);
   else if (c.cover==="brush") items.push(["cover","ბუჩქები"]);
   if (c.goal==="prepare") items.push(["goal",c.planting ? plantingNames[c.planting] : "მიწის დამუშავება"]);
@@ -25,87 +36,127 @@ function selections(c:Step) {
   if (c.goal==="rows") items.push(["goal","რიგებს შორის"]);
   if (c.scope) items.push(["scope",c.scope==="whole" ? "მთელი ნაკვეთი" : c.workArea ? "ვამუშავებ "+c.workArea.label : "ნაკვეთის ნაწილი"]);
   if (c.cut) items.push(["cut",options.cut.find(([key])=>key===c.cut)![1]]);
-  if (c.spacing) items.push(["spacing",c.spacing+" სმ"]);
+  if (c.spacing) items.push(["spacing","რიგები "+c.spacing+" სმ"]);
+  if (c.margin) items.push(["margin","თითო მხარეს "+c.margin+" სმ"]);
+  if (c.span) items.push(["span","ნაკვეთი "+c.span+" მ"]);
+  if (c.width) items.push(["width","ფრეზი "+c.width+" სმ"]);
+  if (c.depth) items.push(["depth","სიღრმე "+c.depth+" სმ"]);
+  if (c.minBudget) items.push(["minBudget",c.minBudget+" ₾-დან"]);
   if (c.budget) items.push(["budget",c.budget+" ₾-მდე"]);
   return items;
 }
 
-export function Suggestions({items,heading,comparison}:{items:Example[];heading:string;comparison?:ReturnType<typeof soilComparison>}) {
-  const sameKind=items.length>1 && items.every(item=>item.kind===items[0].kind);
+const starterChoices=[
+  ["მიწის დამუშავება","მოტობლოკები",{goal:"prepare"}],
+  ["თიბვა","ცელები და სათიბები",{goal:"mow",cover:"grass"}],
+  ["წყლის გადატუმბვა","წყლის ტუმბოები",{task:"water"}],
+  ["შეწამვლა","შემასხურებლები",{task:"spray"}],
+] as const;
+export function PlotStarters({choose}:{choose:(step:Step)=>void}) {
+  return <div className={css.starters}>
+    <h2>ან აირჩიე საქმე</h2>
+    <div className={css.suggestions}>{starterChoices.map(([title,caption,step])=>
+      <button type="button" key={title} onClick={()=>choose({...step})}><b>{title} <Arrow/></b><span>{caption}</span></button>
+    )}</div>
+  </div>;
+}
+
+function Suggestions({items,all,heading,current,minimum,contact}:{
+  items:Example[];all:Example[];heading:string;current:Step;minimum:number|null;contact:ContactPresentation;
+}) {
+  const [expanded,setExpanded]=useState(false);
+  const comparison=soilComparison(current,items);
+  const summary=selections(current).map(([,label])=>label).join(", ");
+  const shown=expanded ? all : items;
+  const sameKind=shown.every(item=>item.kind===shown[0]?.kind);
   return <section id="plot-suggestions" className={css.recommendations} aria-label="შემოთავაზებული ტექნიკა">
     <h2 aria-live="polite">{heading}</h2>
-    {items.length>0 ? <ul className={css.suggestions}>{items.map(item=>{
+    {shown.length>0 ? <ul className={css.suggestions}>{shown.map(item=>{
       const [label,reason]=directions[item.kind];
       const detail=comparison?.details.get(item.href);
+      const m=item.model;
       return <li key={item.href}><Link prefetch={false} href={item.href} className={css.product} data-kind={item.kind}>
         {item.photo && <span className={css.picture}><Image src={item.photo} alt="" fill sizes="(max-width: 600px) 100px, 156px"/></span>}
         <div>
-          {detail && <strong className={css.tradeoff}>{detail.reason}</strong>}
-          <h3>{sameKind || detail ? item.name : label}<Arrow diagonal/></h3>
-          <p>{(sameKind || detail) && item.fact ? item.fact : reason}
+          {(!sameKind || (!expanded && detail)) && <strong className={css.tradeoff}>{sameKind ? detail?.reason : label}</strong>}
+          <h3>{item.name}<Arrow diagonal/></h3>
+          <p>{sameKind && item.fact ? item.fact : reason}
+            {m && <span className={css.spec}>{[!sameKind && m.width && m.width+" სმ",m.horsepower && m.horsepower+" ცხ.ძ.",m.weight && m.weight+" კგ"].filter(Boolean).join(" · ")}</span>}
             {detail?.distance && <b className={css.distance}>გასავლელი გზა ≈ {detail.distance}</b>}
           </p>
-          {!sameKind && !detail && item.width && <span>სამუშაო სიგანე {item.width} სმ-მდე</span>}
-          {!sameKind && !detail && <span>{item.name}</span>}
           <Price price={item.price}/>
         </div>
       </Link></li>;
-    })}</ul> : <p>ამ პირობებით შესაფერისი მოდელი ვერ შევარჩიეთ. <Link href="/info/contact">მაღაზიასთან დაკავშირება</Link></p>}
+    })}</ul> : <div className={css.noMatch}>
+      <p>ამ პირობებით შესაფერისი მოდელი ვერ ვიპოვეთ.</p>
+      {minimum!==null && current.budget && minimum>Number(current.budget) &&
+        <p>სხვა პირობების გათვალისწინებით ყველაზე დაბალი ფასი {formatPrice(minimum)}-ია.</p>}
+      <nav className={css.links}>
+        {contact.phone && <a href={contact.phone.href}>დარეკე · {contact.phone.label}</a>}
+        {contact.email && <a href={contact.email.href+"?body="+encodeURIComponent("გამარჯობა, ტექნიკის შერჩევა მინდა. "+summary)}>მოგვწერე პირობებით</a>}
+        <Link href="/info/contact">კონტაქტი</Link>
+      </nav>
+    </div>}
     {comparison?.area && <p className={css.estimate}>მანძილი მაქსიმალური სამუშაო სიგანით დავთვალეთ. მობრუნებები და ზოლების გადაფარვა გზას გაზრდის.</p>}
+    {all.length>items.length && <button type="button" className={css.more} aria-expanded={expanded} onClick={()=>{
+      setExpanded(!expanded);
+      if(expanded) document.getElementById("plot-suggestions")?.scrollIntoView({block:"start"});
+    }}>{expanded?"მოკლე სია":"ყველა შესაბამისი მოდელი ("+all.length+")"}</button>}
   </section>;
 }
 
-export function PlotDialogue({context,ready,apply,examples,budget,reset}:{
-  context:PlotContext; ready:boolean; apply:(fields:Partial<Answers>)=>void;
-  examples:Example[]; budget?:string; reset:()=>void;
+export function PlotDialogue({current,ready,apply,examples,reset,back,change,contact}:{
+  current:Step; ready:boolean; apply:(fields:Answers)=>void;examples:Example[];reset:()=>void;
+  back?:()=>void;change:(next:Step)=>void;contact:ContactPresentation;
 }) {
-  const [history,setHistory]=useState<Step[]>([{...context,budget}]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [reply,setReply]=useState("");
   const [writing,setWriting]=useState(false);
-  const heading=useRef<HTMLHeadingElement>(null);
-  const current=history[history.length-1];
   const topic=nextTopic(current);
   const rows=current.goal==="rows";
-  const measure=rows ? !current.spacing ? "spacing" : !current.margin ? "margin" : null : null;
+  const measure=rows && !current.width ? !current.spacing ? "spacing" : !current.margin ? "margin" : null : null;
   const unclear=current.goal==="prepare" && current.uncertainArea;
-  const title=unclear ? "რომელი ფართობი იგულისხმე?" : topic ? question(topic) : measure==="spacing" ? "რამდენი სანტიმეტრია რიგებს შორის?" :
-    measure==="margin" ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" : rows ? "სამუშაო ზოლი" :
-    current.goal==="travel" ? "ნაკვეთის შემოვლა" : current.goal==="prepare" ? "რატომ მოტობლოკი?" :
+  const route=current.task && other[current.task];
+  const title=route ? route[0] : unclear ? "რომელი ფართობი იგულისხმე?" : topic ? question(topic) :
+    measure==="spacing" ? "რამდენი სანტიმეტრია რიგებს შორის?" : measure==="margin" ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
+    rows ? "სამუშაო ზოლი" : current.goal==="travel" ? "ნაკვეთის შემოვლა" : current.goal==="prepare" ? "რატომ მოტობლოკი?" :
     current.cover==="brush" ? "ნაკვეთის გაწმენდა" : "ბალახის მოთიბვა";
   const example=current.goal==="mow" ? coverageExample(current) : undefined;
-  const width=rows && !measure ? validatePlot({...initialPlot,spacing:current.spacing!,margin:current.margin!}).values?.width : null;
-  const matches=offers(current,examples,current.budget,width);
-  const comparison=soilComparison(current,matches);
-  const refine=current.goal==="prepare" && current.area && !current.scope;
+  const data=measurements(current);
+  const error=measureError(current);
+  const width=rows && !measure ? validatePlot(data).values?.width : null;
+  const strip=measure==="margin" ? Number(current.spacing) : width;
+  const matches=error ? [] : offers(current,examples,current.budget,strip);
+  const all=error ? [] : offers(current,examples,current.budget,strip,true);
+  const area=current.scope==="part" ? current.workArea : current.area;
+  const refine=current.goal==="prepare" && current.area && !current.scope && !route;
   const chips=selections(current);
-  const reasons=measure==="spacing" ? "ყველაზე ვიწრო მანძილით გამოვთვლით, რა სიგანის ფრეზი ჩაეტევა." :
-    measure==="margin" ? "ორივე მხარეს დატოვებულ ადგილს რიგებს შორის მანძილს გამოვაკლებთ." :
-    rows ? "ვადარებთ ფრეზის სამუშაო სიგანეს. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე." : explanation(current);
+  const reasons=route ? route[1] : measure==="spacing" ? "ყველაზე ვიწრო მანძილით გამოვთვლით, რა სიგანის ფრეზი ჩაეტევა." :
+    measure==="margin" ? "ამ მანძილს ორივე მხარეს გამოვაკლებთ და დარჩენილ ზოლს ფრეზის სიგანეს შევადარებთ." :
+    rows ? "პირველად გაჩვენებთ ყველაზე ფართო ფრეზს, რომელიც ზოლში ეტევა. მოტობლოკის სრული სიგანე ცალკე გადაამოწმე." : explanation(current);
 
-  function go(steps:Step[]) {
-    setHistory(steps); setReply(""); setWriting(false); setNotice("");
-    requestAnimationFrame(()=>{
-      heading.current?.focus({preventScroll:true});
-      const panel=heading.current?.closest("section");
-      if (panel && panel.getBoundingClientRect().top<0) panel.scrollIntoView({block:"start",behavior:"instant"});
-    });
-  }
   function choose(patch:Step) {
     const next={...current,...patch};
     if (patch.area) delete next.uncertainArea;
     if (patch.uncertainArea) delete next.area;
     if (patch.goal && patch.goal!=="prepare") delete next.planting;
     if (patch.goal && patch.goal!==current.goal) {
-      if (!patch.cut) delete next.cut;
-      if (!patch.scope) delete next.scope;
-      if (!patch.spacing) { delete next.spacing; delete next.margin; }
+      for(const key of ["cut","scope","spacing","margin","width","span","depth","soil"] as const) if(!patch[key]) delete next[key];
     }
     if (next.scope!=="part" || (patch.area && !patch.workArea)) delete next.workArea;
     if (patch.goal==="mow" && !patch.cover) next.cover="grass";
     if (patch.goal==="travel") {delete next.cover;delete next.density;}
-    go([...history,next]);
+    if(patch.goal || patch.cover) delete next.task;
+    if(patch.noGrass) {
+      delete next.cover;delete next.cut;delete next.density;
+      if(next.goal==="mow") {delete next.goal;delete next.scope;}
+    } else if(patch.cover==="grass" || patch.goal==="mow") delete next.noGrass;
+    if(patch.task) return change({area:next.area,task:patch.task,budget:next.budget,minBudget:next.minBudget});
+    const invalid=measureError(next);
+    if(invalid) return setNotice(invalid);
+    if(plotLink(next)===plotLink(current)) return setNotice("ეს პირობა უკვე გავითვალისწინეთ.");
+    change(next);
   }
   function remove(key:keyof Step) {
     const next={...current};
@@ -117,31 +168,30 @@ export function PlotDialogue({context,ready,apply,examples,budget,reset}:{
       if (next.goal==="mow") {delete next.goal;delete next.scope;delete next.cut;}
     }
     if (key==="cut") delete next.scope;
-    if (key==="goal") {delete next.planting;delete next.scope;delete next.spacing;delete next.margin;}
-    go([...history,next]);
+    if (key==="goal") {
+      for(const k of ["planting","scope","spacing","margin","depth","width","span","soil","demand"] as const) delete next[k];
+    }
+    change(next);
   }
   function answer(raw:string) {
     const value=measure && rowDistance(raw,measure);
     if (measure && value) {
-      if (measure==="margin") {
-        const {error}=validatePlot({...initialPlot,spacing:current.spacing!,margin:value});
-        if (error) return setNotice(error);
-      }
-      choose({[measure]:value});
-      return;
+      const issue=checkCentimetres(Number(value),measure);
+      if(issue) return setNotice(issue);
+      return choose({[measure]:value});
     }
-    const {fields}=understandPlot(raw);
+    const {fields,guided,note}=understandPlot(raw);
     const patch=followUp(current,topic??"goal",raw);
-    if (fields.spacing && fields.margin) {
-      const {error}=validatePlot({...initialPlot,spacing:fields.spacing,margin:fields.margin});
-      if (error) return setNotice(error);
+    if (!guided) return setNotice(note);
+    if (measure && !patch && !fields.budget && !fields.spacing && !fields.margin) {
+      return setNotice(checkCentimetres(Number(raw.trim().replace(",",".")),measure) ?? "მიუთითე მანძილი სანტიმეტრებში.");
     }
-    if (!patch && !fields.budget && !fields.spacing && !fields.margin) {
-      setNotice(measure ? "მითხარი მანძილი ან აირჩიე სხვა საქმე." : "„"+raw+"“ — არჩევანი უცვლელია. შეგიძლია საქმე სხვა სიტყვებით აღწერო.");
-      return;
-    }
-    const {budget,spacing,margin}=fields;
-    choose({...patch,...(budget && {budget}),...(spacing && {goal:"rows" as const,spacing}),...(margin && {margin})});
+    if (!patch && !Object.keys(fields).length) return setNotice("პირობა ვერ ამოვიცანით. შეგიძლია სხვა სიტყვებით აღწერო.");
+    const step:Step={...patch};
+    for(const key of ["budget","minBudget","spacing","margin","depth","span","width"] as const) if(fields[key]) step[key]=fields[key];
+    if(fields.spacing || fields.margin) step.goal="rows";
+    if(fields.soil) step.soil=fields.soil;
+    choose(step);
   }
 
   return <div className={css.conversation}>
@@ -149,10 +199,10 @@ export function PlotDialogue({context,ready,apply,examples,budget,reset}:{
       {chips.length>0 && <div className={css.tags} aria-label="შერჩევის პირობები">{chips.map(([key,label])=>
         <button key={key} type="button" onClick={()=>remove(key)} aria-label={"წაშლა — "+label} disabled={busy}>{label}<span aria-hidden="true">×</span></button>)}</div>}
       <div aria-live="polite">
-        <h2 ref={heading} tabIndex={-1}>{title}</h2>
-        {unclear && <p>ჩანაწერში წერია „{unclear.heard}“. ფართობი გასავლელი მანძილის დასათვლელად მჭირდება.</p>}
-        {(!unclear || current.goal==="prepare") && <p>{reasons}</p>}
-        {comparison?.area && comparison.area.sqm>=10000 && <p className={css.example}>
+        <h2>{title}</h2>
+        {unclear && <p>ჩანაწერში წერია „{unclear.heard}“. ფართობი გასავლელი მანძილის დასათვლელად გვჭირდება.</p>}
+        <p>{reasons}</p>
+        {current.goal==="prepare" && area && area.sqm>=10000 && <p className={css.example}>
           {current.scope ? "ყიდვამდე ტრაქტორის დაქირავების ფასიც შეადარე." : "თუ მთელ ნაკვეთს ამუშავებ, ტრაქტორის დაქირავების ფასიც შეადარე."}
         </p>}
         {example && <p className={css.example}>{example}</p>}
@@ -163,35 +213,39 @@ export function PlotDialogue({context,ready,apply,examples,budget,reset}:{
         <button type="button" disabled={busy} onClick={()=>choose({scope:"part"})}>მხოლოდ ნაწილზე</button>
         <button type="button" disabled={busy} onClick={()=>choose({goal:"rows"})}>რიგებს შორის</button>
       </div> : topic && <div className={css.answers}>
-        {options[topic].map(([value,label])=><button type="button" key={value} disabled={busy}
-          onClick={()=>choose(value==="rows" ? {goal:"rows"} : topic==="cut" ? {goal:"mow",cut:value as Step["cut"]} :
-            {[topic]:value})}>{label}</button>)}
+        {options[topic].map(([value,label])=>current.noGrass && value==="mow" ? null :
+          <button type="button" key={value} disabled={busy} onClick={()=>choose(value==="rows" ? {goal:"rows"} :
+            topic==="cut" ? {goal:"mow",cut:value as Step["cut"]} : {[topic]:value})}>{label}</button>)}
       </div>}
-      {width && <div>
-        <p>{current.spacing} − 2 × {current.margin} = <strong>{width} სმ</strong></p>
-        <button type="button" className={css.write} onClick={()=>apply({plot:"rows",spacing:current.spacing,margin:current.margin,budget:current.budget??""})}>ფორმაში გადატანა</button>
-      </div>}
+      {width && current.spacing && <p>{current.spacing} − 2 × {current.margin} = <strong>{width} სმ</strong></p>}
       {(writing || measure) && <form className={css.reply} onSubmit={e=>{e.preventDefault();answer(reply);}}>
-        <input aria-label={measure ? title : "პასუხი"} inputMode={measure ? "decimal" : "text"} placeholder={measure ? "სმ" : "დამიწერე, რა გინდა შეცვალო…"}
-          disabled={busy} autoFocus={writing} value={reply} onChange={e=>setReply(e.target.value)} maxLength={measure ? 12 : 600} required/>
+        <input aria-label={measure ? title : "პასუხი"} inputMode={measure ? "decimal" : "text"} placeholder={measure ? "სმ" : "რა გინდა შეცვალო?"}
+          disabled={busy} autoFocus={writing} value={reply} onChange={e=>{setReply(e.target.value);setNotice("");}} maxLength={measure ? 64 : 600} required/>
         <button type="submit" disabled={busy || !reply.trim()} aria-label="პასუხის დამატება"><Arrow/></button>
       </form>}
       <div className={css.voiceActions}>
         {ready && <VoiceSearch plot plotLabel={unclear || topic || measure ? "ხმით პასუხი" : "ხმით დამატება"} onBusy={setBusy} onText={answer}/>}
         {!measure && !busy && <button type="button" className={css.write} onClick={()=>setWriting(!writing)} aria-label={writing ? "გაუქმება" : "ტექსტით პასუხი"}>{writing ? "გაუქმება" : "ტექსტით"}</button>}
       </div>
-      {notice && <p role="status">{notice}</p>}
+      {(notice || error) && <p role="status">{notice || error}</p>}
       <div className={css.tools}>
-        {matches.length>0 && <a href="#plot-suggestions">{matches.length} ვარიანტი ↓</a>}
-        {history.length>1 && <button type="button" disabled={busy} onClick={()=>go(history.slice(0,-1))}>უკან</button>}
-        {(current.goal==="prepare" || (rows && measure)) && <button type="button" disabled={busy} onClick={()=>apply({plot:rows?"rows":"open",budget:current.budget??"",...(current.spacing && {spacing:current.spacing})})}>ზომების მითითება</button>}
+        {matches.length>0 && <button className={css.jump} type="button" onClick={()=>document.getElementById("plot-suggestions")?.scrollIntoView()}>{matches.length} ვარიანტი ↓</button>}
+        {back && <button type="button" disabled={busy} onClick={back}>უკან</button>}
+        {(current.goal==="prepare" || rows) && <button type="button" disabled={busy} onClick={()=>apply(data)}>{width ? "ფორმაში გადატანა" : "ზომების მითითება"}</button>}
         <button type="button" disabled={busy} onClick={reset}>თავიდან</button>
       </div>
     </section>
-    <Suggestions items={matches} comparison={comparison} heading={rows && width ? "სამუშაო ზოლი "+width+" სმ" : current.goal==="travel" ? "ნაკვეთის შემოსავლელად" :
-      current.goal==="prepare" && current.cover==="grass" ? "თიბვა და მიწის მომზადება" :
-      comparison?.area ? "ერთი დამუშავება · "+comparison.area.label :
-      comparison ? "მიწის გასაფხვიერებლად" :
-      !rows && current.cover==="grass" && current.goal!=="prepare" ? "ბალახის მოსათიბად" : "რა შეიძლება გამოგადგეს"}/>
+    <div className={css.outcome}>
+      {route ? <Link href={route[2]} className={css.route}>{route[0]} <Arrow/></Link> :
+        <Suggestions items={matches} all={all} current={current} contact={contact}
+          minimum={!matches.length && !error ? minimumPrice(current,examples,strip) : null}
+          heading={rows && width ? "სამუშაო ზოლი "+width+" სმ" : rows ? "მოტობლოკები ზომის დაზუსტებამდე" :
+            current.goal==="travel" ? "ნაკვეთის შემოსავლელად" :
+            current.goal==="prepare" && current.cover==="grass" ? "თიბვა და მიწის მომზადება" :
+            current.goal==="prepare" && area ? "ერთი დამუშავება · "+area.label :
+            current.goal==="prepare" ? "მიწის გასაფხვიერებლად" :
+            current.cover==="grass" ? "ბალახის მოსათიბად" : "რა შეიძლება გამოგადგეს"}/>}
+      <SharePlot href={plotLink(current)}/>
+    </div>
   </div>;
 }

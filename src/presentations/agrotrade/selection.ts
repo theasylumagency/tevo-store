@@ -34,7 +34,7 @@ export function machineMenu(products: Product[], sourceKind: string) {
 }
 
 const guides = {
-  soil: { type: "MOTOBLOCK", title: "რა გჭირდება ნაკვეთზე?", href: "/choose/soil",
+  soil: { type: "MOTOBLOCK", title: "რა გჭირდება ნაკვეთზე?", href: "/choose/plot",
     copy: "მოგვიყევი შენი საქმე ხმით ან ტექსტით. გაჩვენებთ ტექნიკას და აგიხსნით, რისთვის გამოგადგება." },
   spray: { type: "SPRAYER", title: "რა მოცულობის შემასხურებელი გჭირდება?", href: "/choose/spray",
     copy: "შეადარე ავზის მოცულობა, სავსე აპარატის წონა და მცენარეების სიმაღლე." },

@@ -1,3 +1,6 @@
+import { getSettings } from "@/lib/settings";
+import { contactPresentation } from "@/lib/contact-presentation";
+import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
 import { getIndex } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { plotExamples } from "./plot-offers";
@@ -12,13 +15,13 @@ import { PlotForm } from "./PlotForm";
 import { guidePath as path, initialPlot, limits, plotFacts, readPlot, selectPlot, validatePlot } from "./soil";
 import css from "./soil.module.css";
 
-export async function SoilGuide({ task, products, groups, searchParams }: TaskScope & {
-  task: DecisionTask; searchParams: Promise<SearchParams>;
+export async function SoilGuide({ task, products, groups, searchParams, guide }: TaskScope & {
+  guide:boolean; task: DecisionTask; searchParams: Promise<SearchParams>;
 }) {
-  const answers = readPlot(await searchParams);
+  const answers = guide ? null : readPlot(await searchParams);
   const models = plotFacts(products);
-  const [{visible},files]=await Promise.all([getIndex(),getAvailableMedia()]);
-  const examples=plotExamples(visible,new Set(files),new Map(models.map(m=>[m.id,m.width])));
+  const [{visible},files,{contact}]=await Promise.all([getIndex(),getAvailableMedia(),getSettings()]);
+  const examples=guide ? plotExamples(visible,new Set(files),new Map(models.map(m=>[m.id,m.width]))) : [];
   const matches = answers && selectPlot(models,answers);
   const byId = new Map(products.map(p=>[p.id,p]));
   const selected = matches?.map(m=>byId.get(m.id)!) ?? [];
@@ -26,14 +29,13 @@ export async function SoilGuide({ task, products, groups, searchParams }: TaskSc
   const values = answers && limits(answers);
   const initial = answers && values ? answers : initialPlot;
   return <div className={css.guide}>
-    <PlotForm examples={examples} expanded={!!answers} voiceReady={!!storeSpeech()?.configured} key={JSON.stringify(initial)} models={models} initial={initial}/>
+    <PlotForm guide={guide} contact={contactPresentation(contact)} examples={examples} expanded={!!answers} voiceReady={!!storeSpeech()?.configured} key={JSON.stringify(initial)} models={models} initial={initial}/>
     <nav className={css.links} aria-label="არჩევანის გზები">
-      {answers ? <Link href={path + "#task-products"}>ყველა მოტობლოკი ({products.length})</Link>
-        : <a href="#task-products">ყველა მოტობლოკი ({products.length})</a>}
+      <Link href={path + "#task-products"}>ყველა მოტობლოკი ({products.length})</Link>
       <Link href="/choose">სხვა სამუშაო</Link>
       <Link href="/info/contact">მაღაზიასთან დაკავშირება</Link>
     </nav>
-    <details className={css.checks}>
+    {!guide && <><details className={css.checks}>
       <summary>რა გადავამოწმო ყიდვამდე?</summary>
       {task.questions.map(q=><p key={q.title}><strong>{q.title}</strong> {q.detail}</p>)}
       <p>{task.caution}</p>
@@ -58,5 +60,6 @@ export async function SoilGuide({ task, products, groups, searchParams }: TaskSc
         <a href="#plot-guide">შერჩევაზე დაბრუნება</a>
       </nav>
     </section>
+    {matches && <DecisionFeedback area="task" question="ეს შერჩევა დაგეხმარა?"/>}</>}
   </div>;
 }

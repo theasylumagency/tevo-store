@@ -1,4 +1,5 @@
 import "server-only";
+import { getStorefrontPresentation } from "@/config/presentation";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { connection } from "next/server";
@@ -32,7 +33,12 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
   // tagged catalog remains cached, and identity/metadata can still prerender.
   await connection();
   const snapshot = await cachedSaleSnapshot();
-  return resolveSales(snapshot, Date.now());
+  const catalog=resolveSales(snapshot, Date.now());
+  if (getStorefrontPresentation()!=="agrotrade") return catalog;
+  // Keep the legacy feed intact and correct this transliterated feature in the storefront.
+  const typo="damcavi dugiT";
+  return {...catalog,products:catalog.products.map(p=>p.model==="177N" && p.features?.some(f=>f.includes(typo)) ?
+    {...p,features:p.features.map(f=>f.replace(typo,"დამცავი რკალით"))} : p)};
 });
 
 export interface CatalogIndex {

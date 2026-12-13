@@ -100,7 +100,7 @@ test("area and earlier answers inform only the relevant follow-ups",()=>{
   assert.equal(understandPlot("2 წელია, რაც მიწა არ დამუშავებულა").context.idleYears,2);
   assert.equal(plotAnswer("cover","ბუჩქები არ არის"),null);
   assert.equal(nextTopic(understandPlot("მთელ ნაკვეთზე სიმინდი მინდა დავთესო, 9 ჰა მაქვს").context),null);
-  assert.equal(understandPlot("9 ჰა მიწა მაქვს, რიგებს შორის 120 სმ, თითო მხარეს 10 სმ").guided,false);
+  assert.equal(understandPlot("9 ჰა მიწა მაქვს, რიგებს შორის 120 სმ, თითო მხარეს 10 სმ").guided,true);
 });
 
 test("planting survives dictation without turning uncertain hectares into a fact",()=>{

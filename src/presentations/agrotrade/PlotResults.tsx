@@ -85,6 +85,7 @@ export function PlotResults({ products,models,matches,answers,values }: Props) {
     span && "ნაკვეთის სიგანე "+span+" მ",
     width && ("სიგანე " + (rows ? "მაქს. " : "მინ. ") + width + " სმ"),
     depth && "სიღრმე მინ. " + depth + " სმ",
+    values.minBudget && "ფასი მინ. " + formatPrice(values.minBudget),
     budget && "ფასი მაქს. " + formatPrice(budget),
   ].filter(Boolean).join(" · ");
   const href = plotHref(answers);

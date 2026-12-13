@@ -20,9 +20,9 @@ hundreds.slice(1).forEach((word,i)=>{
 
 function normalize(raw: string) {
   return raw.slice(0,1600).toLowerCase()
-    .replace(/(\d)[,.](\d{3})(?=\s*(?:ლარ|₾))/g,"$1$2")
+    .replace(/(\d)[,.](\d{3})(?=\s*(?:ლარ|₾|[-–—]|$))/g,"$1$2")
     .replace(/(\d),(\d)/g,"$1.$2")
-    .replace(/(\d)[\s\u00a0](\d{3})(?=\s*(?:ლარ|₾))/g,"$1$2")
+    .replace(/(\d)[\s\u00a0](\d{3})(?=\s*(?:ლარ|₾|[-–—]|$))/g,"$1$2")
     .replace(/(\d+)\s*[-–]\s*\1(?=\s*(?:სმ|სანტიმეტრ))/g,"$1")
     .replace(/ათ[- ]ათი?/g,"10")
     .replace(/[ა-ჰ]+/g,w=>String(numerals.get(w)??w))
@@ -44,9 +44,19 @@ const cues: [Input,RegExp][] = [
 ];
 
 export function understandPlot(raw: string) {
-  const {text,context}=readPlotContext(normalize(raw));
+  const {text:source,context}=readPlotContext(normalize(raw));
   const fields: Partial<Answers> = {};
   const ambiguous = new Set<Input>();
+  const text=source.replace(/(?<![\d.,-])(\d{1,8}(?:\.\d{1,2})?)\s*(?:ლარ(?:ი|ის)?|₾|gel)?\s*(?:-?დან\s*|[-–—]\s*)(\d{1,8}(?:\.\d{1,2})?)\s*(?:ლარ(?:ი|ის)?|₾|gel)?(?:-?მდე)?(?!\d)(?!\s*(?:სმ|სანტიმეტრ|მეტრ|ჰექტარ|ჰა|სოტკ|წელ|მ²|cm))/gu,
+    (phrase,low,high)=>{
+      if (!/ბიუჯეტ|ფასი|ლარ|₾|gel/.test(source) && (+low<100 || +high<100)) return phrase;
+      set("minBudget",+low);set("budget",+high);
+      return " ";
+    });
+  if (/^(?:ბიუჯეტი\s*)?\d{3,7}(?:-?მდე)?$/.test(text.trim()) || /ბიუჯეტ[ა-ჰ]*\s+\d{3,7}/.test(text)) {
+    const cap=text.match(/(?:ბიუჯეტ[ა-ჰ]*\s+|^)(\d{3,7})/);
+    if (cap) set("budget",Number(cap[1]));
+  }
   const rows = /რიგებს შორის|რიგს შორის|რიგთაშორის|რიგების დაშორება|რიგიდან რიგამდე/.test(text);
   const open = /ღია ნაკვეთ|ღია მინდორ|გაშლილ ნაკვეთ|რიგები არ/.test(text);
   const first = /პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
@@ -67,7 +77,7 @@ export function understandPlot(raw: string) {
     const before = text.slice(0,item.index).split(/[\d,;.!?]/).pop()!.trim().slice(-47);
     const after = text.slice(item.index!+item[0].length).split(/[\d,;.!?]/)[0].trim().slice(0,32);
     if (/(?:არ მინდა|არ არის|არა|დან|ან|-)$/.test(before) || /^(-?დან|არა(?:\s|$)|არ არის)/.test(after)) continue;
-    if (/ლარ|₾|gel/.test(unit)) { set("budget",Number(number)); continue; }
+    if (/ლარ|₾|gel/.test(unit)) { set(/დან$/.test(unit) || /^-?დან/.test(after)?"minBudget":"budget",Number(number)); continue; }
     const cm = Number(number) * (unit.startsWith("მ") ? 100 : 1);
     const cue = cues.find(([,re])=>re.test(before)) ?? cues.find(([,re])=>re.test(after));
     if (cue) set(cue[0],cue[0]==="span" ? cm/100 : cm);
@@ -75,6 +85,8 @@ export function understandPlot(raw: string) {
   }
   if (fields.spacing || fields.margin) fields.plot="rows";
   if (fields.span) fields.plot="open";
+  if (fields.plot==="rows" && !context.task) context.goal="rows";
+  if (!context.goal && !context.task && !context.cover && (fields.minBudget || fields.budget || fields.depth || fields.width || fields.span || fields.soil)) context.goal="prepare";
   const conflict = (open && rows) || (!!fields.span && (!!fields.spacing || !!fields.margin || rows)) ||
     (!!fields.width && (!!fields.spacing || !!fields.margin)) || (open && !!(fields.spacing || fields.margin));
   if (conflict) {
@@ -93,9 +105,7 @@ export function understandPlot(raw: string) {
     fields.budget && "ბიუჯეტი "+fields.budget+" ₾",
     fields.soil && (fields.soil==="first" ? "პირველი დამუშავება" : "დამუშავებული მიწა"),
   ].filter(Boolean);
-  const guided = !!raw.trim() && !conflict && !ambiguous.size &&
-    !fields.span && !fields.spacing && !fields.width && !fields.margin && !fields.depth &&
-    (!!context.area || !!context.uncertainArea || !!context.idleYears || !!context.goal || !!context.cover || !Object.keys(fields).length);
+  const guided = !!raw.trim() && !conflict && !ambiguous.size;
   const topic=nextTopic(context);
   const note = conflict || ambiguous.size ? "ზოგი მონაცემი ორაზროვანია. გადაამოწმე ზომები და თანხა." :
     guided && topic ? (context.area ? "ფართობი გავითვალისწინეთ. " : "")+question(topic) :
