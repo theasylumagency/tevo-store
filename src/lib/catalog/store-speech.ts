@@ -2,8 +2,9 @@ import "server-only";
 import { getStorefrontPresentation } from "@/config/presentation";
 
 /** The storefront chooses its speech service. Never switch providers on a failed request. */
-export function agrotradeSpeech() {
-  if (getStorefrontPresentation() !== "agrotrade") return null;
+export function storeSpeech() {
+  const presentation = getStorefrontPresentation();
+  if (presentation !== "rodo" && presentation !== "agrotrade") return null;
   const model = process.env.ELEVENLABS_STT_MODEL?.trim() || "scribe_v3";
   return {
     provider:"elevenlabs",

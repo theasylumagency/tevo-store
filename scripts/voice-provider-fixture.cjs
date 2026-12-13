@@ -8,7 +8,7 @@ globalThis.fetch = async (resource, options) => {
       form.get("model_id")!=="scribe_v3" || form.get("language_code")!=="kat" || form.get("numbers_format")!=="digits" || !form.get("file")?.size)
       return new Response(null,{status:400});
     const plot = form.get("file").name.startsWith("plot.");
-    return Response.json({text:plot ? "ვენახში რიგებს შორის 90 სანტიმეტრია, თითო მხარეს 10 სანტიმეტრს ვტოვებ. სიღრმე 20 სანტიმეტრი. 1500 ლარამდე მაქვს." : "მოტობლოკი"});
+    return Response.json({text:plot ? "ვენახში რიგებს შორის 90 სანტიმეტრია, თითო მხარეს 10 სანტიმეტრს ვტოვებ. სიღრმე 20 სანტიმეტრი. 1500 ლარამდე მაქვს." : process.env.STOREFRONT_PRESENTATION==="agrotrade" ? "მოტობლოკი" : "სახნავი ტექნიკა მინდა"});
   }
   if (url === "https://api.openai.com/v1/audio/transcriptions") return Response.json({text:"სახნავი ტექნიკა მინდა"});
   if (url !== "https://api.openai.com/v1/responses") return original(resource, options);

@@ -1,4 +1,5 @@
-import { agrotradeSpeech, transcribeGeorgian } from "@/lib/catalog/store-speech";
+import { getStorefrontPresentation } from "@/config/presentation";
+import { storeSpeech, transcribeGeorgian } from "@/lib/catalog/store-speech";
 import { MAX_QUERY } from "@/lib/catalog/search-intent";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
 import { TRANSCRIPTION_PROMPT, transcriptionKeywords } from "@/lib/catalog/transcription-context";
@@ -30,9 +31,9 @@ export async function POST(req: Request) {
   if (!sameStore(req)) return new Response(null, { status: 403 });
   const mime = req.headers.get("content-type")?.split(";")[0] ?? "";
   if (!Object.hasOwn(formats, mime)) return new Response(null, { status: 415 });
-  const speech = agrotradeSpeech();
+  const speech = storeSpeech();
   const plot = req.headers.get("x-voice-purpose")==="plot";
-  if (plot && !speech) return new Response(null,{status:400});
+  if (plot && getStorefrontPresentation() !== "agrotrade") return new Response(null,{status:400});
   const key = process.env.RODO_OPENAI_API_KEY;
   if (speech ? !speech.configured : !key) return new Response(null, {status:503});
   if (!withinLimit("voice-search", 30) || !withinLimit("voice-search-day", 1000, 86400000)) return new Response(null, { status: 429 });

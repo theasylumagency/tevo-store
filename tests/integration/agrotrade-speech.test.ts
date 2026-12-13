@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../../src/app/api/storefront/transcribe/route";
-import { agrotradeSpeech } from "../../src/lib/catalog/store-speech";
+import { storeSpeech } from "../../src/lib/catalog/store-speech";
 
 test("AgroTrade sends Georgian recordings only to Scribe and returns text only", async t=>{
   const env = {...process.env};
@@ -21,9 +21,9 @@ test("AgroTrade sends Georgian recordings only to Scribe and returns text only",
     return Response.json({text,words:[{text:"private"}],secret:"private"},{status});
   });
   assert.equal((await send()).status,503);
-  assert.equal(agrotradeSpeech()?.configured,false);
+  assert.equal(storeSpeech()?.configured,false);
   process.env.ELEVENLABS_API_KEY="test-only-speech";
-  assert.doesNotMatch(JSON.stringify(agrotradeSpeech()),/test-only-speech/);
+  assert.doesNotMatch(JSON.stringify(storeSpeech()),/test-only-speech/);
   assert.equal((await send(true,40,"audio/webm","https://other.example")).status,403);
   assert.equal((await send(true,42,"text/plain")).status,415);
   assert.equal((await send(true,0)).status,413);
@@ -58,7 +58,7 @@ test("AgroTrade sends Georgian recordings only to Scribe and returns text only",
   process.env.ELEVENLABS_STT_MODEL="invalid";
   assert.equal((await send()).status,503);
   process.env.STOREFRONT_PRESENTATION="rodo";
-  assert.equal(agrotradeSpeech(),null);
+  assert.equal(storeSpeech()?.provider,"elevenlabs");
   assert.equal((await send(true)).status,400);
   assert.equal(calls.length,5);
 });

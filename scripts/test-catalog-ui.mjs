@@ -32,6 +32,7 @@ await writeFile(fixturePath, JSON.stringify(fixture));
 const server = spawn(process.execPath, ["--require", "./scripts/voice-provider-fixture.cjs", "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3415"], {
   stdio: "inherit",
   env: { ...process.env, STORE_ID: "rodo", DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file", CATALOG_PATH: fixturePath,
+    ELEVENLABS_API_KEY: "offline-scribe", ELEVENLABS_STT_MODEL:"scribe_v3",
     RODO_OPENAI_API_KEY: "offline-test", RODO_AI_MODEL: "fixture", ADMIN_PASSWORD: admin, CATALOG_EDITOR_PASSWORD: editor, SESSION_SECRET: randomUUID(), CRON_TOKEN: cron,
     SMS_PROVIDER: "off", EMAIL_TRANSPORT: "off", PAYMENTS_MODE: "off", REVIEW_MODE: "0", PUBLIC_BASE_URL: base },
 });
