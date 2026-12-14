@@ -16,6 +16,7 @@ export interface SearchDocument {
   categoryId: string;
   price: number | null;
   image: string | null;
+  hideAvailability?: boolean;
   availability: Product["availability"]["status"];
   shaft: string | null;
   powerHp: number | null;
@@ -77,7 +78,9 @@ export function createSearchIndex(catalog: Catalog, products: Product[] = catalo
         price: p.price.promo ?? p.price.base, image: image ? `/media/${image.file}` : null,
         shaft: typeof p.attributes.shaft === "string" ? p.attributes.shaft : null,
         powerHp: p.specs.find(s => s.key === "power_hp")?.num ?? null,
-        availability: p.availability.status, codes: Object.values(p.codes).filter(Boolean),
+        availability: p.availability.status,
+        ...(p.availability.source === "preview" ? { hideAvailability: true } : {}),
+        codes: Object.values(p.codes).filter(Boolean),
         aliases: [...new Set([p.name_legacy, p.subtitle].filter((value): value is string => Boolean(value)))],
       };
     }),

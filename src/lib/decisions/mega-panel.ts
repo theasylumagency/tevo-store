@@ -1,4 +1,4 @@
-import type { Catalog, Product, RelationType } from "../catalog/types";
+import { isShowcaseCatalog, hasStaffReservations, type Catalog, type Product, type RelationType } from "../catalog/types";
 import type { CatalogSearchIndex, SearchDocument } from "../catalog/search";
 import { DECISION_TASKS, type DecisionTask } from "./tasks";
 
@@ -63,6 +63,8 @@ export function readBudget(raw: string): number | null | undefined {
 export type EquipmentEvidence = "fits" | "same_size" | "parameter" | "related";
 export interface EquipmentCandidate {
   id: string; name: string; href: string; type: string;
+  browseOnly?: boolean;
+  hideAvailability?: boolean;
   evidence: EquipmentEvidence; relation: RelationType | "parameter"; reason: string | null;
   slug: string; price: number | null; image: string | null; availability: Product["availability"]["status"];
 }
@@ -95,6 +97,8 @@ export function equipmentResult(catalog: Catalog, id: string, availableMedia: Re
       evidence, relation, reason: cleanReason(reason), slug:p.slug,
       price:p.price.base !== null ? p.price.promo ?? p.price.base : null,
       image:(()=>{const m=p.media.find(m=>m.role==="main"&&availableMedia.has(m.file))??p.media.find(m=>availableMedia.has(m.file));return m?"/media/"+m.file:null;})(),
+      ...(isShowcaseCatalog(catalog) && !hasStaffReservations(catalog) ? { browseOnly: true } : {}),
+      ...(p.availability.source === "preview" ? { hideAvailability: true } : {}),
       availability:p.availability.status });
   };
   for (const p of catalog.products) {

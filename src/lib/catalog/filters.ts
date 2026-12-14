@@ -52,8 +52,9 @@ function guessOf(type?: string, brand?: string): { guess?: ListingQuery["guess"]
   return guess.type || guess.brand ? { guess } : {};
 }
 
-export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_vocabulary" | "spec_vocabulary">): ListingQuery {
+export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_vocabulary" | "spec_vocabulary">, stockFilter = false): ListingQuery {
   const filters: Record<string, string[]> = {};
+  if (stockFilter && sp.in_stock === "1") filters.in_stock = ["1"];
   const allowed = new Set(["brand", "type", ...Object.keys(catalog?.attribute_vocabulary ?? {}),
     ...(catalog?.spec_vocabulary.map((spec) => spec.key) ?? [])]);
   for (const [k, v] of Object.entries(sp)) {
@@ -79,6 +80,7 @@ export function parseQuery(sp: SearchParams, catalog?: Pick<Catalog, "attribute_
 
 /** Value of a product for a facet key, as strings (attributes, brand or spec). */
 export function facetValues(p: Product, key: string): string[] {
+  if (key === "in_stock") return p.availability.status === "in_stock" && (p.availability.available_to_sell ?? 0) > 0 ? ["1"] : [];
   if (key === "brand") return p.brand ? [p.brand] : [];
   if (key === "type") return [p.product_type];
   const a = p.attributes[key];
@@ -163,12 +165,17 @@ function facetKeysFor(types: ProductType[], q: ListingQuery, catalog: Catalog, s
 }
 
 export function buildFacets(products: Product[], types: ProductType[], q: ListingQuery, catalog: Catalog,
-                            brandNames: Map<string, string>): Facet[] {
+                            brandNames: Map<string, string>, stockFilter = false): Facet[] {
   const facets: Facet[] = [];
   const specDefs = new Map(catalog.spec_vocabulary.map((s) => [s.key, s]));
   const searchIds = new Set(getSearchResult(products, q, catalog).products.map(({ item }) => item.id));
   const searched = products.filter((product) => searchIds.has(product.id));
   const typeNames = new Map(catalog.product_types.map((type) => [type.id, type.name_plural]));
+  if (stockFilter) {
+    const count = searched.filter(p => facetValues(p, "in_stock").length && matchesFilters(p, q, "in_stock")).length;
+    facets.push({ key: "in_stock", label: "ხელმისაწვდომობა", kind: "bool",
+      options: [{ value: "1", label: "მხოლოდ მარაგში არსებული", count }], selected: q.filters.in_stock ?? [] });
+  }
   for (const key of facetKeysFor(types, q, catalog, searched)) {
     const countQuery = queryForFacetCounts(q, key);
     const pool = searched.filter((p) => matchesFilters(p, countQuery, key));

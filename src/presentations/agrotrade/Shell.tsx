@@ -13,11 +13,11 @@ export function AgrotradeShell({ header, footer, skipLink, children }: ShellProp
   </div>;
 }
 
-export function AgrotradeHeader({ review, contact, children }: { review: boolean; contact: ContactPresentation; children: ReactNode }) {
+export function AgrotradeHeader({ browsing, review, contact, children }: { browsing?: boolean; review: boolean; contact: ContactPresentation; children: ReactNode }) {
   return <header data-storefront-header="agrotrade" className={css.header}>
     <div className={css.toolBar}>
       <div className={css.tools}>
-        {review && <div className={css.review}>საცდელი მაღაზია</div>}
+        {(review || browsing) && <div className={css.review}>{browsing ? "ონლაინ შეკვეთა გამორთულია" : "საცდელი მაღაზია"}</div>}
         <Suspense fallback={<Link href="/info/delivery" className={css.shipping}>მიწოდების პირობები</Link>}>
           <DeliveryNotice compactClass={css.shipping}/>
         </Suspense>

@@ -11,6 +11,7 @@ export interface ChoiceProduct {
   productTypeLabel: string;
   typeHref: string;
   price: Product["price"];
+  hideAvailability?: boolean;
   availability: Product["availability"]["status"];
   image: string | null;
   specs: Spec[];

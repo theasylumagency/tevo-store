@@ -1,3 +1,5 @@
+import { automaticCatalog } from "@/lib/khidi/agrotrade";
+import { connectionView } from "@/lib/khidi/pairing";
 import { importCatalog } from "@/lib/catalog/editorial";
 import { revalidateTag } from "next/cache";
 import { hasBearer } from "@/lib/auth/bearer";
@@ -16,7 +18,14 @@ export async function POST(req: Request) {
   const tags = tag ? TAGS.filter((x) => x === tag) : [...TAGS];
   if (!tags.length) return Response.json({ error: "unknown tag" }, { status: 400 });
   try {
-    if (tags.includes("catalog")) await importCatalog();
+    if (tags.includes("catalog")) {
+      // A cache flush during deployment must work even if the first feed is not ready.
+      // The notifier owns retries for a paired store. Never go back to CATALOG_PATH.
+      if (automaticCatalog() && (await connectionView()).connected) {
+        try { await importCatalog(undefined, true); }
+        catch { return Response.json({ revalidated: tags, catalog: "deferred" }, { status: 202 }); }
+      } else await importCatalog();
+    }
   } catch (err) {
     console.error("Catalog refresh failed; keeping the last publication", err);
     return Response.json({ error: "catalog_import_failed" }, { status: 422 });

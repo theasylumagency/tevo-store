@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import type { Facet, ListingQuery, SortKey } from "@/lib/catalog/filters";
-import { activeFilterCount, countFacetOptions, listingHref, matchesFacetRecord, readPriceRange, withoutFilters, type FacetRecord } from "@/lib/catalog/filter-state";
+import { activeFilterCount, countFacetOptions, queryForFacetCounts, listingHref, matchesFacetRecord, readPriceRange, withoutFilters, type FacetRecord } from "@/lib/catalog/filter-state";
 import { t } from "@/i18n";
 import { OverlayDialog } from "./OverlayDialog";
 
@@ -122,7 +122,7 @@ function FacetOptions({ facet, selected, counts, onToggle, disabled }: {
 function toggleFacet(query: ListingQuery, key: string, value: string): ListingQuery {
   const previous = query.filters[key] ?? [];
   const values = previous.includes(value) ? previous.filter((item) => item !== value) : [...previous, value];
-  if (key === "type") return { ...query, filters: { type: values, ...(query.filters.brand?.length ? { brand: query.filters.brand } : {}) } };
+  if (key === "type") return { ...query, filters: { type: values, ...queryForFacetCounts(query, key).filters } };
   return { ...query, filters: { ...query.filters, [key]: values } };
 }
 
@@ -185,7 +185,7 @@ export function Filters({ facets, typeFacets, defaultType, records, pathname, qu
   const draftTypes = draft.filters.type ?? [];
   const draftType = draftTypes.length === 1 ? draftTypes[0] : draftTypes.length ? undefined : defaultType;
   const mobileFacets = [
-    ...orderedFacets.filter((facet) => ["type", "brand", "price"].includes(facet.key)),
+    ...orderedFacets.filter((facet) => ["type", "brand", "price", "in_stock"].includes(facet.key)),
     ...(draftType ? typeFacets[draftType] ?? [] : []),
   ];
 

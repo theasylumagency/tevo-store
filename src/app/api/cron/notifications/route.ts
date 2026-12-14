@@ -1,3 +1,4 @@
+import { automaticCatalog, pollAgrotrade } from "@/lib/khidi/agrotrade";
 import { syncDeliveries } from "@/lib/delivery/sync";
 import { reconcilePendingBankPayments } from "@/lib/orders/service";
 import { revalidateTag } from "next/cache";
@@ -20,7 +21,13 @@ async function refreshActiveShowcase() {
   checkAfter = Date.now() + 55_000;
   try {
     await expireDueShowcaseHolds().catch(() => console.error("Showcase reservation expiry unavailable"));
-    if (await importCatalog(undefined, true)) revalidateTag("catalog", { expire: 0 });
+    const invalidate = () => revalidateTag("catalog", { expire: 0 });
+    if (automaticCatalog()) {
+      const result = await pollAgrotrade(invalidate);
+      if (result.catalog === "retry" || result.catalog === "empty") {
+        console.warn("Paired storefront awaiting catalog", result.catalog);
+      }
+    } else if (await importCatalog(undefined, true)) invalidate();
   } catch {
     console.error("Showcase refresh unavailable; keeping the local publication");
   }

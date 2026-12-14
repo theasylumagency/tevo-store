@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { storeSpeech } from "@/lib/catalog/store-speech";
 import { searchIntentConfig } from "@/lib/catalog/search-provider";
 import { sql } from "drizzle-orm";
@@ -7,6 +8,8 @@ import { getStorefrontPresentation } from "@/config/presentation";
 
 /** For uptime checks and the Docker healthcheck. */
 export async function GET() {
+  // Health reflects the runtime publication, never the build-time sample.
+  await connection();
   try {
     const [db, { visible, catalog }] = await Promise.all([getDb(), getIndex()]);
     await db.execute(sql`select 1`);

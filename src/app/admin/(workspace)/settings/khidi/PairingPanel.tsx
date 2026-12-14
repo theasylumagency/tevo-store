@@ -10,6 +10,7 @@ export function PairingPanel({ initial, ready }: { initial: PairingView; ready: 
   const working = useRef(false);
   const pending = current.state === "PENDING" || current.state === "SUBMITTING";
 
+  const waiting = current.catalog === "retry" || current.catalog === "empty";
   const run = useCallback(async (form?: FormData) => {
     if (working.current) return;
     working.current = true; setBusy(true);
@@ -21,9 +22,9 @@ export function PairingPanel({ initial, ready }: { initial: PairingView; ready: 
   useEffect(() => {
     if (!pending && !current.connected) return;
     const checkIfVisible = () => { if (document.visibilityState === "visible") void run(); };
-    const timer = pending ? window.setInterval(checkIfVisible, 15_000) : window.setTimeout(checkIfVisible, 0);
+    const timer = pending || waiting ? window.setInterval(checkIfVisible, 15_000) : window.setTimeout(checkIfVisible, 0);
     return () => window.clearTimeout(timer);
-  }, [pending, current.connected, run]);
+  }, [pending, waiting, current.connected, run]);
 
   const form = <form action={run} className="mt-3 flex flex-wrap items-end gap-3">
     <label className="min-w-0 flex-1 text-sm">{t("admin.khidi.code")}
@@ -36,6 +37,9 @@ export function PairingPanel({ initial, ready }: { initial: PairingView; ready: 
     <div aria-live="polite">
       <p className="font-semibold">{t(current.connected ? "admin.khidi.connected" : "admin.khidi.unconnected")}</p>
       {current.state && current.state !== "APPROVED" && <p className="mt-1 text-sm">{t(`admin.khidi.state.${current.state}`)}</p>}
+      {current.catalog && <p className={waiting ? "mt-2 text-sm text-warn" : "mt-2 text-sm"}>
+        {t(`admin.khidi.catalog.${current.catalog}`, { n: current.products ?? 0 })}
+      </p>}
       {current.issue && <p className="mt-2 text-sm text-warn" role="alert">{t(`admin.khidi.issue.${current.issue}`)}</p>}
     </div>
     {(current.connected || pending) && <button type="button" className="text-sm underline" disabled={busy}

@@ -20,6 +20,7 @@ async function Form() {
   await connection();
   const catalog = await readPublication();
   const manual = hasStaffReservations(catalog);
+  if (getStore().id === "agrotrade" && !manual) return <p role="status">ონლაინ შეკვეთა დროებით გამორთულია.</p>;
   if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
   const routes = await checkoutRouting();

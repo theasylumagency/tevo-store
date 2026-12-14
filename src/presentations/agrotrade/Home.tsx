@@ -33,7 +33,9 @@ function CatalogProduct({ product, available, facts }: { product: Product; avail
       <h3>{product.name}</h3>
       {facts?.feature && <span className={css.difference}>{facts.feature}</span>}
       {details.length > 0 && <dl>{details.map(s => <div key={s.key}><dt>{s.label}</dt><dd>{formatSpec(s)}</dd></div>)}</dl>}
-      <Price price={product.price}/><span className={css.availability}>{t(`product.availability.${product.availability.status}`)}</span>
+      <Price price={product.price}/>
+      {product.availability.source !== "preview" && <span className={css.availability}
+        data-status={product.availability.status}>{t(`product.availability.${product.availability.status}`)}</span>}
     </Link>
     <ProductChoiceActions productId={product.id} productName={product.name} compact/>
   </article>;

@@ -17,7 +17,8 @@ export async function ProductGrid({ products, cols = 4, prioritySpecs }: { produ
       if (specs.length) facts.set(product.id,{...facts.get(product.id),specs});
     }
   }
-  const review = getStore().showReview;
+  const store = getStore();
+  const review = store.showReview && store.id !== "agrotrade";
   return (
     <div className={css.gridFrame}><ul className={css.grid} data-columns={cols}>
       {products.map((p) => (

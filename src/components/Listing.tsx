@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getStorefrontPresentation } from "@/config/presentation";
 import { StoreCatalogLink } from "./storefront/StoreCatalogLink";
+import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { getStore } from "@/config/store";
 import { getIndex } from "@/lib/catalog";
 import { applyQuery, buildFacets, facetValues, getSearchResult, parseQuery, type SearchParams } from "@/lib/catalog/filters";
 import { activeFilterCount, listingHref, withoutFilters, type FacetRecord } from "@/lib/catalog/filter-state";
@@ -23,10 +25,11 @@ export async function Listing({ base, types, pathname, searchParams }: {
   base: Product[]; types: ProductType[]; pathname: string; searchParams: Promise<SearchParams>;
 }) {
   const [{ catalog, brands }, params] = await Promise.all([getIndex(), searchParams]);
-  const query = parseQuery(params, catalog);
+  const stockFilter = getStore().id === "agrotrade" && isShowcaseCatalog(catalog) && !catalog.source.preview;
+  const query = parseQuery(params, catalog, stockFilter);
   const search = getSearchResult(base, query, catalog);
   const products = applyQuery(base, query, catalog);
-  const facets = buildFacets(base, types, query, catalog, brands);
+  const facets = buildFacets(base, types, query, catalog, brands, stockFilter);
   const ids = new Set(search.products.map(({ item }) => item.id));
   const searched = base.filter((product) => ids.has(product.id));
   const availableTypes = catalog.product_types.filter((type) => searched.some((product) => product.product_type === type.id));

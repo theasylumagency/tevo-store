@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
-import { catalogEdits, catalogHistory, priceHistory, storeCatalogs } from "@/db/schema";
+import { catalogEdits, catalogHistory, khidiConnections, priceHistory, storeCatalogs } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { readCatalogInput } from "./bootstrap";
 import { CatalogInputError, prepareCatalog, prepareProduct, type PriceRule, type ProductEdits } from "./publication";
@@ -9,8 +9,8 @@ import { samePrice } from "./pricing";
 import { canonicalActivationIds, isShowcaseCatalog, type Product } from "./types";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { materializeCanonicalGalleries, materializeReviewedGalleries } from "@/lib/khidi/reviewed-media";
-import { readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
+import { materializeCanonicalGalleries, materializeReviewedGalleries, prefetchCanonicalGalleries } from "@/lib/khidi/reviewed-media";
+import { EmptyPairedCatalog, readAutomaticCatalog, readPairedCanonicalPhoto, readPairedReviewPhoto, readPairedShowcase, verifyShowcaseBinding } from "@/lib/khidi/showcase";
 import { lockedCatalog, nextCatalogVersion, forStore, type Tx, type StoreRow } from "./lock";
 import { recordDebuts } from "./debuts";
 import { reconcileSales } from "./sales";
@@ -49,11 +49,30 @@ export async function importCatalog(selection?: ShowcaseSelection, onlyActiveSho
   const [observed] = await db.select({ digest: storeCatalogs.digest, source: storeCatalogs.source, pairedStoreKey: storeCatalogs.pairedStoreKey })
     .from(storeCatalogs).where(forStore());
   const active = isShowcaseCatalog(observed.source);
-  if (onlyActiveShowcase && !active) return false;
-  const paired = selection || active ? await readPairedShowcase() : null;
+  const storeId = getStore().id;
+  const automatic = storeId === "agrotrade";
+  const [connection] = automatic ? await db.select({ active: khidiConnections.active }).from(khidiConnections)
+    .where(eq(khidiConnections.storeId, storeId)) : [];
+  const binding = connection?.active;
+  // Once a Hub publication exists, neither a restart nor a disconnection can restore the file.
+  if (automatic && !binding && (active || observed.pairedStoreKey)) return false;
+  if (onlyActiveShowcase && !active && !binding) return false;
+  const allowBrowse = !active || observed.source.source.transition === "catalog_readonly";
+  const paired = selection ? await readPairedShowcase()
+    : binding ? await readAutomaticCatalog(allowBrowse)
+    : active ? await readPairedShowcase() : null;
   const upstream = paired?.input ?? await readCatalogInput();
   let input = upstream;
   if (paired) {
+    if (automatic) {
+      if (binding?.id !== paired.binding || (observed.pairedStoreKey && observed.pairedStoreKey !== paired.storeKey)) {
+        throw new CatalogInputError("მაღაზიის კავშირი შეიცვალა. წინა კატალოგი შენარჩუნებულია.");
+      }
+      if (!upstream.source.products.length) throw new EmptyPairedCatalog("ხიდის კატალოგი ცარიელია.");
+      // A fresh installation has no local copies of already active canonical photos.
+      await prefetchCanonicalGalleries(upstream.source, (id, digest) =>
+        readPairedCanonicalPhoto(paired.binding, paired.storeKey, id, digest));
+    }
     if (active && observed.pairedStoreKey===paired.storeKey) {
       const incoming=new Set(canonicalActivationIds(upstream.source));
       if(canonicalActivationIds(observed.source).some(id=>!incoming.has(id))) {
@@ -64,22 +83,40 @@ export async function importCatalog(selection?: ShowcaseSelection, onlyActiveSho
       observed.pairedStoreKey === paired.storeKey && active ? observed.source : null,
       (productId, digest) => readPairedReviewPhoto(paired.binding, paired.storeKey, productId, digest));
     const source=await materializeCanonicalGalleries(reviewed);
+    if (automatic && source.products.length !== upstream.source.products.length) {
+      throw new CatalogInputError("ფოტოების მიღება ჯერ არ დასრულებულა.");
+    }
     input = { source, digest: createHash("sha256").update(JSON.stringify(source)).digest("hex") };
   }
   return db.transaction(async tx => {
     const row = await lockedCatalog(tx);
-    if (paired) await verifyShowcaseBinding(tx, row.storeId, paired.binding);
+    let reconnected = false;
+    if (paired) {
+      const current = await verifyShowcaseBinding(tx, row.storeId, paired.binding);
+      if (automatic && !current.catalogReady) {
+        await tx.update(khidiConnections).set({ active: { ...current, catalogReady: true } })
+          .where(eq(khidiConnections.storeId, row.storeId));
+        reconnected = true;
+      }
+    } else if (automatic) {
+      const [current] = await tx.select({ active: khidiConnections.active }).from(khidiConnections)
+        .where(eq(khidiConnections.storeId, row.storeId)).for("share");
+      if (current?.active || row.pairedStoreKey) return false;
+    }
     if (selection && (!input.source.products.length || upstream.digest !== selection.digest ||
         paired?.binding !== selection.binding || row.published.generated_at !== selection.version)) {
       throw new CatalogInputError("კატალოგი შეიცვალა ან ცარიელია. ხელახლა ნახეთ შედარება.");
     }
     if ((paired?.storeKey ?? null) === row.pairedStoreKey) {
-      if (input.digest === row.digest) return false;
+      if (input.digest === row.digest) return reconnected;
       // A retained gallery comes from jsonb, which can reorder object keys. Photo order still matters.
-      if (paired && isDeepStrictEqual(input.source, row.source)) return false;
+      if (paired && isDeepStrictEqual(input.source, row.source)) return reconnected;
     }
     if (observed.digest !== row.digest) throw new CatalogInputError("პარალელურად დასრულდა სხვა იმპორტი. თავიდან გაუშვი განახლება.");
     const publication = await rebuild(tx, row, input.source);
+    if (automatic && paired && !publication.published.products.some(p => p.visible)) {
+      throw new EmptyPairedCatalog("გამოსაქვეყნებელი პროდუქტები ჯერ არ არის.");
+    }
     const previous = new Set(row.published.products.filter(p => p.visible).map(p => p.id));
     await recordDebuts(tx, row.storeId, publication.published.products.filter(p => p.visible && !previous.has(p.id)), new Date());
     await recordPrices(tx, row.storeId, row.published.products, publication.published.products, "import");
