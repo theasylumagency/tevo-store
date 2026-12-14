@@ -59,7 +59,7 @@ export function understandPlot(raw: string) {
   }
   const rows = /რიგებს შორის|რიგს შორის|რიგთაშორის|რიგების დაშორება|რიგიდან რიგამდე/.test(text);
   const open = /ღია ნაკვეთ|ღია მინდორ|გაშლილ ნაკვეთ|რიგები არ/.test(text);
-  const first = /პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
+  const first = /პირველი (?:მო)?ხვნა|პირველად (?:უნდა )?(?:ვამუშავ|დავამუშავ|დამუშავ|ვხნავ|მოვხნა)|დაუმუშავებელ|ყამირ|არ დამუშავებულ/.test(text);
   const worked = /უკვე დამუშავებულ|მიწა დამუშავებულ|დამუშავებული (?:მიწა|ნიადაგი)|გაფხვიერება/.test(text);
   const ploughed=/(?:უკვე |ადრე )?(?:მოხნული|მოვხანი|დავხანი)|ადრე დამუშავებულ/.test(text);
   const unploughed=/მოსახნავ|ჯერ არ (?:არის )?მოხნულ|არ მომიხნავს|ყამირ/.test(text);
@@ -76,6 +76,11 @@ export function understandPlot(raw: string) {
     } else if (value>=0 && (key==="margin" || value>0) && value<=99999999) fields[key]=parsed;
   }
 
+  // A bare distance is in cm only with an explicit per-side cue. A stated
+  // unit, range, fraction or price must never turn into a second measurement.
+  for(const [,value] of text.matchAll(/თითო(?:ეულ)? (?:მხარეს|გვერდზე)\s*(?:ვტოვებ\s+|დავტოვებ\s+)?(\d{1,8}(?:\.\d{1,2})?)(?=\s*(?:$|[,.!?;](?!\d)|(?:ვტოვებ|დავტოვებ|და|უნდა|დარჩეს|ბიუჯეტ[ა-ჰ]*)(?![ა-ჰ])))/gu)) {
+    set("margin",Number(value));
+  }
   for(const item of text.matchAll(/(?<![\d.,-])(\d+(?:\.\d{1,2})?)\s*(ლარ[ა-ჰ]*|₾|სანტიმეტრ[ა-ჰ]*|სმ[ა-ჰ]*|მეტრ[ა-ჰ]*|მ(?![ა-ჰ²2])|cm|gel)/gu)){
     const [,number,unit] = item;
     const before = text.slice(0,item.index).split(/[\d,;.!?]/).pop()!.trim().slice(-47);
@@ -90,6 +95,7 @@ export function understandPlot(raw: string) {
   if (fields.spacing || fields.margin) fields.plot="rows";
   if (fields.span) fields.plot="open";
   if (fields.plot==="rows" && !context.task) context.goal="rows";
+  const priceOnlyIntent=!context.goal && !context.task && !fields.soil && !fields.width && !fields.depth && !fields.span && !!(fields.minBudget || fields.budget);
   if (!context.goal && !context.task && !context.cover && (fields.minBudget || fields.budget || fields.depth || fields.width || fields.span || fields.soil)) context.goal="prepare";
   const conflict = (open && rows) || (!!fields.span && (!!fields.spacing || !!fields.margin || rows)) ||
     (!!fields.width && (!!fields.spacing || !!fields.margin)) || (open && !!(fields.spacing || fields.margin));
@@ -117,7 +123,7 @@ export function understandPlot(raw: string) {
     fields.spacing && !fields.margin ? "რამდენ სანტიმეტრს დატოვებ თითო მხარეს?" :
     labels.length ? "გადაამოწმე მონაცემები. დანარჩენი ველები შეგიძლია ხელით შეავსო." :
     "მომიყევი, რას აპირებ ნაკვეთზე.";
-  return {fields,labels,note,context,guided};
+  return {fields,labels,note,context,guided,priceOnlyIntent};
 }
 
 // A spoken reply may contain more facts than the one we asked about.

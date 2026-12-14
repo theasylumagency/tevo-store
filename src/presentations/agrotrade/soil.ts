@@ -1,3 +1,5 @@
+import { formatPrice } from "@/lib/format";
+import { fromTetri, toTetri } from "@/lib/money";
 import { plantingNames, type PlotContext } from "./plot-context";
 import type { Product } from "@/lib/catalog/types";
 import type { SearchParams } from "@/lib/catalog/filters";
@@ -7,7 +9,7 @@ export type Soil = "worked" | "first" | "unknown";
 export type Measure = "width" | "depth" | "budget";
 export type Input = Measure | "spacing" | "margin" | "span" | "minBudget";
 // Only these validated, non-text facts cross the boundary to the calculator.
-type Work = { land?:string; portion?:string; partial?:"1"; years?:string; hard?:"1"; strong?:"1"; lighter?:"1"; heavy?:"1"; crop?:PlotContext["planting"] };
+type Work = { land?:string; portion?:string; partial?:"1"; years?:string; hard?:"1"; strong?:"1"; lighter?:"1"; plowing?:"1"; heavy?:"1"; crop?:PlotContext["planting"] };
 export type Answers = Record<Input, string> & { plot: Plot; soil: Soil } & Work;
 export function workInputs(c:PlotContext):Work {
   const w:Work={};
@@ -17,6 +19,7 @@ export function workInputs(c:PlotContext):Work {
     if(c.workArea) w.portion=String(c.workArea.sqm);
   }
   if(c.idleYears) w.years=String(c.idleYears);
+  if(c.plow) w.plowing="1";
   if(c.heavySoil) w.hard="1";
   if(c.demand==="strong") w.strong="1";
   if(c.demand==="heavy" && !c.heavySoil) w.heavy="1";
@@ -26,7 +29,7 @@ export function workInputs(c:PlotContext):Work {
 }
 function readWork(p:SearchParams) {
   const w:Work={};
-  for(const k of ["hard","strong","lighter","partial","heavy"] as const) if(p[k]==="1") w[k]="1";
+  for(const k of ["hard","strong","lighter","partial","heavy","plowing"] as const) if(p[k]==="1") w[k]="1";
   for(const k of ["land","portion","years"] as const) {
     const n=p[k];
     if(typeof n==="string" && /^\d{1,13}(?:\.\d{1,4})?$/.test(n) && Number(n)>0 && Number(n)<=1e12 &&
@@ -38,14 +41,14 @@ function readWork(p:SearchParams) {
 export function workSummary(a:Answers) {
   const area=(n:string)=>Number(n)>=10000 ? Number(n)/10000+" ჰა" : Number(n)+" მ²";
   return [a.crop && plantingNames[a.crop],a.land && area(a.land),a.partial && (a.portion?"სამუშაო ფართობი "+area(a.portion):"ნაკვეთის ნაწილი"),
-    a.years && a.years+" წელი დაუმუშავებელი", a.hard && "მძიმე მიწა", a.strong && "მეტი სიმძლავრე",
+    a.years && a.years+" წელი დაუმუშავებელი", a.hard && "მძიმე მიწა", a.plowing && "ხვნა", a.strong && "მეტი სიმძლავრე",
     a.heavy && "მეტი წონა", a.lighter && "ნაკლები წონა"].filter(Boolean).join(" · ");
 }
 export const initialPlot: Answers = {
   plot: "rows", soil: "unknown", width: "", depth: "", budget: "", minBudget:"", spacing: "", margin: "", span: "",
 };
 type Measurements = Record<Measure, number | null>;
-export type ModelFacts = Measurements & { id: string; weight: number | null; horsepower?:number|null; mini?:boolean };
+export type ModelFacts = Measurements & { id: string; weight: number | null; horsepower?:number|null; mini?:boolean; checkWidth?:boolean };
 export const guidePath = "/choose/soil";
 
 export function plotHref(input: Answers) {
@@ -133,7 +136,8 @@ export function plotFacts(products: Product[]): ModelFacts[] {
     const disputed = width===12 && (p.legacy_wp_id===7172 || p.legacy_wp_id===7514 ||
       p.model==="MQ170-4" || p.model==="HM1050G-D");
     const price = p.price.promo ?? p.price.base;
-    return { id:p.id, width:disputed ? null : width, depth:maximum(p,"working_depth_cm"),
+    const checkWidth=width===140 && /^170GS(?:-L|-D32)?$/i.test(p.model??"") && /AMUR/i.test(p.name);
+    return { id:p.id, checkWidth, width:disputed ? null : width, depth:maximum(p,"working_depth_cm"),
       weight:maximum(p,"weight_kg",["კგ","kg"]),horsepower:maximum(p,"power_hp",["ცხ.ძ.","ცხ.ძ","hp"]),mini:p.attributes.class==="მინი" || /მინი|mini/i.test(p.name),
       budget:price!==null && Number.isFinite(price) && price>0 ? price : null };
   });
@@ -144,12 +148,35 @@ export const largeArea=10000;
 export function deriveNeeds(a:Answers) {
   const area=Number(a.partial ? a.portion : a.land)||0;
   const broad=a.plot==="open" && area>=largeArea;
-  const tillage=a.plot==="open" && (a.soil==="first" || (Number(a.years)>=2 && a.soil!=="worked"));
+  const tillage=!!a.plowing || (a.plot==="open" && (a.soil==="first" || (Number(a.years)>=2 && a.soil!=="worked")));
   const heavy=!!(a.hard || a.heavy);
   const strong=!!a.strong;
   const light=!!a.lighter;
   return {area,broad,tillage,heavy,strong,light,excludeMini:broad || tillage || heavy || strong};
 }
+// Use the middle of the full-size catalog as a comparison, never a claim
+// of suitability. Measure once before budget/size filters, so a low cap
+// cannot turn a light machine into a powerful one. No per-SKU bonuses.
+function middle(values:number[]) {
+  const ordered=values.sort((a,b)=>a-b);
+  return ordered[Math.floor((ordered.length-1)/2)] ?? 0;
+}
+function workloadOrder(models:ModelFacts[],need:ReturnType<typeof deriveNeeds>) {
+  if(!need.excludeMini || need.light) return null;
+  const full=models.filter(m=>!m.mini && m.width && m.weight && m.horsepower);
+  const weight=middle(full.map(m=>m.weight!));
+  const power=middle(full.filter(m=>m.weight!>=weight).map(m=>m.horsepower!));
+  return (m:ModelFacts)=>{
+    const hasWeight=!!m.weight && m.weight>=weight;
+    const hasPower=!!m.horsepower && (need.strong ? m.horsepower>power : m.horsepower>=power);
+    if(hasWeight && hasPower) return 0;
+    if(need.strong && hasWeight && m.horsepower===power) return 1;
+    if(need.strong ? hasPower : hasWeight) return 2;
+    if(m.horsepower && m.horsepower>=power) return 3;
+    return 4;
+  };
+}
+
 export function selectPlot(models: ModelFacts[], answers: Answers) {
   const values = limits(answers);
   if (!values) return null;
@@ -165,12 +192,15 @@ export function selectPlot(models: ModelFacts[], answers: Answers) {
     (!need.excludeMini || !m.mini) &&
     (!need.strong || !!m.horsepower) && (!(need.heavy || need.light) || !!m.weight)
   );
-  const tie=(a:ModelFacts,b:ModelFacts)=>
-    (need.light ? byWeight(a,b) : 0) ||
-    (need.strong ? (b.horsepower??0)-(a.horsepower??0) : 0) ||
-    (need.heavy && !need.light ? byWeight(b,a) : 0) ||
-    (need.heavy ? (b.horsepower??0)-(a.horsepower??0) : 0);
-  if (span!==null) {
+  const order=workloadOrder(models,need);
+  const tie=(a:ModelFacts,b:ModelFacts)=>{
+    if(need.light) return byWeight(a,b);
+    if(!order) return 0;
+    const group=order(a);
+    return group-order(b) || (group>0 && need.strong ? (b.horsepower??0)-(a.horsepower??0) : 0) ||
+      (group>0 && (need.heavy || need.tillage) ? byWeight(b,a) : 0);
+  };
+  if (span!==null && !answers.plowing) {
     return matches.sort((a,b)=>passes(span,a.width!)-passes(span,b.width!) || tie(a,b) || byPrice(a,b));
   }
   // With a limit, present the closest published spans first. Without one, show
@@ -178,7 +208,7 @@ export function selectPlot(models: ModelFacts[], answers: Answers) {
   const direction = (rows === (width===null)) ? 1 : -1;
   const small=(need.area>0 || answers.partial || (!budget && !minBudget && !depth)) && !need.excludeMini && !rows && !width;
   matches.sort((a,b)=> (rows && width!==null ? b.width!-a.width! : 0) || tie(a,b) ||
-    (small ? byPrice(a,b) : 0) || direction*(a.width!-b.width!) || byPrice(a,b));
+    (small || (order && !need.broad && !width) ? byPrice(a,b) : 0) || direction*(a.width!-b.width!) || byPrice(a,b));
   return matches;
 }
 
@@ -187,17 +217,24 @@ export function passes(span: number, width: number) {
   return Math.ceil(Math.round(span * 100) / width);
 }
 
-export type Reason = "price" | "width" | "passes" | "weight" | "power" | "heavy" | "fit";
+export function priceDifference(model:ModelFacts,base:ModelFacts) {
+  if(model.id===base.id || model.budget===null || base.budget===null) return;
+  const diff=fromTetri(toTetri(model.budget)-toTetri(base.budget));
+  return diff ? formatPrice(Math.abs(diff))+(diff>0 ? "-ით მეტი" : "-ით იაფი") : "იგივე ფასი";
+}
+
+export type Reason = "work" | "depth" | "lighter" | "higher" | "lower" | "price" | "width" | "passes" | "weight" | "power" | "fit";
 export const headings: Record<Reason,string> = {
+  work:"წონა და სიმძლავრე", higher:"მძლავრი მოდელი", lower:"უფრო დაბალი ფასი", depth:"მეტი სიღრმე", lighter:"ნაკლები წონა",
   price:"ყველაზე დაბალი ფასი", width:"ყველაზე ფართო კვალი", passes:"ყველაზე ცოტა გავლა",
-  weight:"ყველაზე მსუბუქი", power:"მეტი სიმძლავრე", heavy:"მეტი წონა", fit:"შესადარებლად",
+  weight:"ყველაზე მსუბუქი", power:"უფრო ძლიერი", fit:"შესადარებლად",
 };
 export type Highlight = { model: ModelFacts; reasons: Reason[] };
 const byPrice = (a: ModelFacts,b: ModelFacts) => (a.budget??Infinity)-(b.budget??Infinity);
 const byWeight = (a: ModelFacts,b: ModelFacts) => (a.weight??Infinity)-(b.weight??Infinity);
 
 /** Rank once, then show only alternatives with an identifiable trade-off. */
-export function highlights(matches:ModelFacts[], values:Limits, plot:Plot, input?:Answers) {
+export function highlights(matches:ModelFacts[], values:Limits, plot:Plot, input?:Answers, catalog=matches) {
   const first=values.span && !input ? [...matches].sort((a,b)=>passes(values.span!,a.width!)-passes(values.span!,b.width!)||byPrice(a,b))[0] : matches[0];
   if(!first) return [];
   const need=deriveNeeds(input ?? {...initialPlot,plot});
@@ -206,12 +243,32 @@ export function highlights(matches:ModelFacts[], values:Limits, plot:Plot, input
     if(!m || picks.length>=3 || picks.some(p=>p.model.id===m.id)) return;
     picks.push({model:m,reasons:[reason]});
   };
+  const order=workloadOrder(catalog,need);
+  if(order) {
+    // Shortlist comparable machines only. All hard matches remain accessible.
+    const group=order(first);
+    const peers=matches.filter(m=>order(m)===group && m.budget!==null && (!group ||
+      ((!need.strong || m.horsepower===first.horsepower) && (!(need.heavy || need.tillage) || m.weight===first.weight))));
+    const reason=group!==0 ? "fit" : values.span && !input?.plowing ? "passes" :
+      plot==="rows" && values.width ? "width" : need.strong ? "higher" : "work";
+    add(first,reason);
+    const cheaper=peers.filter(m=>byPrice(m,first)<0).sort(byPrice)[0];
+    if(cheaper) add(cheaper,"lower");
+    const stronger=peers.filter(m=>m.horsepower && first.horsepower && m.horsepower>first.horsepower).sort(byPrice)[0];
+    add(stronger,"power");
+    if(picks.length<2) {
+      const deeper=peers.find(m=>first.depth && m.depth && m.depth>first.depth);
+      if(deeper) add(deeper,"depth");
+      else add(peers.find(m=>m.id!==first.id),"fit");
+    }
+    return picks;
+  }
   const cheapest=matches.filter(m=>m.budget!==null).sort(byPrice)[0];
   const widest=[...matches].sort((a,b)=>b.width!-a.width! || byPrice(a,b))[0];
   const cheap=cheapest && cheapest.budget! < (first.budget??Infinity);
   const rows=plot==="rows";
-  const reason:Reason=rows && values.width ? "width" : values.span ? "passes" :
-    need.light ? "weight" : need.strong ? "power" : need.heavy ? "heavy" :
+  const reason:Reason=rows && values.width ? "width" : values.span && !input?.plowing ? "passes" :
+    need.light ? "weight" :
     first===widest && !rows ? "width" : first===cheapest ? "price" : "fit";
   add(first,reason);
   if(!cheap && first===cheapest && first.budget!==null && reason!=="price") picks[0].reasons.unshift("price");
@@ -225,11 +282,18 @@ export function highlights(matches:ModelFacts[], values:Limits, plot:Plot, input
   } else if(!need.light && !need.heavy && !need.strong) {
     if(widest.width!>first.width! && !values.span) add(widest,"width");
     else {
-      const stronger=matches.filter(m=>(m.horsepower??0)>(first.horsepower??0) && (m.weight??0)>(first.weight??0)
+      const stronger=matches.filter(m=>first.horsepower && (m.horsepower??0)>first.horsepower
         && m.budget!==null && (!values.span || passes(values.span,m.width!)===passes(values.span,first.width!)))
         .sort((a,b)=>(values.budget ? (b.horsepower??0)-(a.horsepower??0):0) || byPrice(a,b))[0];
       add(stronger,"power");
     }
+  }
+  if(picks.length===1 && values.minBudget && values.budget) {
+    const alternative=matches.find(m=>m.id!==first.id && m.depth && first.depth && m.depth>first.depth) ??
+      matches.find(m=>m.id!==first.id && m.weight && first.weight && m.weight<first.weight) ??
+      matches.find(m=>m.id!==first.id);
+    if(alternative) add(alternative,alternative.depth && first.depth && alternative.depth>first.depth ? "depth" :
+      alternative.weight && first.weight && alternative.weight<first.weight ? "lighter" : "fit");
   }
   return picks;
 }
@@ -238,7 +302,7 @@ export function recommend(models:ModelFacts[], a:Answers) {
   const values=limits(a);
   if(!values) return null;
   const matches=selectPlot(models,a)!;
-  return {matches,picks:highlights(matches,values,a.plot,a),changes:matches.length ? [] : adjustments(models,a)};
+  return {matches,picks:highlights(matches,values,a.plot,a,models),changes:matches.length ? [] : adjustments(models,a)};
 }
 
 /** Find the smallest change to just one constraint that returns a real result.

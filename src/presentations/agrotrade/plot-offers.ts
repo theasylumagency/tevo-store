@@ -1,6 +1,5 @@
 import { formatSpec } from "@/lib/catalog/product-presentation";
 import { mainImage } from "@/lib/catalog/product-media";
-import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/catalog/types";
 import type { PlotContext } from "./plot-context";
 import { initialPlot, plotFacts, recommend, workInputs, type ModelFacts, type Reason, type Answers } from "./soil";
@@ -13,7 +12,7 @@ export const directions = {
   field: ["სათიბი მოტობლოკი", "ღია მინდორში ფართო ზოლებად სათიბად."],
 } as const;
 type Kind=keyof typeof directions;
-export type Example={reason?:Reason;model?:ModelFacts;kind:Kind; name:string; href:string; photo?:string; price:Product["price"]; width?:number; fact?:string; family?:string};
+export type Example={reasons?:Reason[];model?:ModelFacts;kind:Kind; name:string; href:string; photo?:string; price:Product["price"]; width?:number; fact?:string; family?:string};
 
 // This store uses LAWN_MOWER for several very different machines. Require
 // evidence for each example, and keep children's vehicles out of farm work.
@@ -51,42 +50,37 @@ const cost=(x:Example)=>x.price.promo??x.price.base??Infinity;
 export type PlotStep=PlotContext & Partial<Omit<Answers,"plot">>;
 
 export function soilRecommendation(c:PlotStep,examples:Example[],strip?:number|null) {
-  const input:Answers={...initialPlot,...workInputs(c),plot:c.goal==="rows" || strip ? "rows" : "open",
-    width:strip ? String(strip) : c.width??"",soil:c.soil??"unknown",depth:c.depth??"",span:c.span??"",
+  const rows=c.goal==="rows" || !!strip;
+  // A measured row takes precedence over any precomputed strip. Never assume
+  // that missing side clearance means zero.
+  const measured=rows && !!(c.spacing || c.margin);
+  if(rows && !measured && !strip && !c.width) return {picks:[],matches:[],changes:[]};
+  const input:Answers={...initialPlot,...workInputs(c),plot:rows ? "rows" : "open",
+    spacing:measured ? c.spacing??"" : "",margin:measured ? c.margin??"" : "",
+    width:measured ? "" : strip ? String(strip) : c.width??"",soil:c.soil??"unknown",depth:c.depth??"",span:c.span??"",
     minBudget:c.minBudget??"",budget:c.budget??""};
   const byId=new Map(examples.filter(x=>x.model).map(x=>[x.model!.id,x]));
   const result=recommend([...byId.values()].map(x=>x.model!),input);
   return {
-    picks:result?.picks.map(p=>({...byId.get(p.model.id)!,reason:p.reasons[0]}))??[],
+    picks:result?.picks.map(p=>({...byId.get(p.model.id)!,reasons:p.reasons}))??[],
     matches:result?.matches.map(m=>byId.get(m.id)!)??[],
     changes:result?.changes??[],
   };
 }
 
 export function soilComparison(c:PlotContext,items:Example[]) {
-  if (c.goal!=="prepare") return;
+  // Published rotary width does not describe the width of an attached plough.
+  if (c.goal!=="prepare" || c.plow || c.soil==="first") return;
   const models=items.filter(i=>i.kind==="soil" && i.width);
   if (!models.length) return;
   const area=c.scope==="part" ? c.workArea : c.area;
-  const widest=Math.max(...models.map(x=>x.width!));
-  const maxPrice=Math.max(...models.map(cost));
-  const bestPower=Math.max(...models.map(x=>x.model?.horsepower??0));
-  const bestWeight=Math.max(...models.map(x=>x.model?.weight??0));
-  const details=new Map<string,{reason:string; distance?:string}>();
+  const details=new Map<string,{distance?:string}>();
   for (const model of models) {
-    const saving=maxPrice-cost(model);
-
-    const reason=c.light && model===models[0] ? "ყველაზე მსუბუქი" : models.length===1 ? "მიწის გასაფხვიერებლად" :
-      (c.demand==="heavy" || c.heavySoil) && !c.light && c.demand!=="strong" && model.model?.weight===bestWeight ? "მეტი წონა" :
-      c.demand==="strong" && model.model?.horsepower===bestPower ? "მეტი სიმძლავრე" :
-      saving>0 && Number.isFinite(saving) ? formatPrice(saving)+"-ით იაფი" :
-      model.width===widest && models.some(m=>m.width!<widest) ? "ნაკლები გავლა" :
-      model.model?.horsepower===bestPower && models.some(m=>(m.model?.horsepower??0)<bestPower) ? "მეტი სიმძლავრე" : "შესადარებლად";
     // One theoretical coverage at the upper end of the published working span.
     const metres=area ? area.sqm*100/model.width! : undefined;
     const distance=metres && metres>=1000 ? String(Math.round(metres/100)/10).replace(".",",")+" კმ" :
       metres ? Math.round(metres)+" მ" : undefined;
-    details.set(model.href,{reason,distance});
+    details.set(model.href,{distance});
   }
   return {details,area};
 }

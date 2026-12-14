@@ -1,19 +1,16 @@
 import Link from "next/link";
 import { comparisonHref } from "@/lib/choices/types";
 import { formatPrice } from "@/lib/format";
-import { fromTetri, toTetri } from "@/lib/money";
 import { variantLabels } from "@/lib/catalog/variant-labels";
 import type { Product } from "@/lib/catalog/types";
 import { SharePlot } from "./SharePlot";
-import { headings, workSummary, type recommend, passes, plotHref, type Answers, type Limits, type ModelFacts } from "./soil";
+import { deriveNeeds, priceDifference, headings, workSummary, type recommend, passes, plotHref, type Answers, type Limits, type ModelFacts } from "./soil";
 import css from "./soil.module.css";
 
 function difference(model: ModelFacts, base: ModelFacts, span: number | null) {
   const parts: string[] = [];
-  if (model.budget!==null && base.budget!==null) {
-    const diff = fromTetri(toTetri(model.budget)-toTetri(base.budget));
-    parts.push(diff ? formatPrice(Math.abs(diff))+(diff>0 ? "-ით მეტი" : "-ით იაფი") : "იგივე ფასი");
-  }
+  const price=priceDifference(model,base);
+  if(price) parts.push(price);
   if (span!==null) {
     const saved = passes(span,base.width!) - passes(span,model.width!);
     if (saved) parts.push(Math.abs(saved)+" გავლით "+(saved>0?"ნაკლები":"მეტი"));
@@ -67,9 +64,10 @@ type Props = {
 
 export function PlotResults({ products,advice,answers,values }: Props) {
   const {picks,matches,changes}=advice;
-  const {span,width,depth,budget} = values;
+  const {width,depth,budget} = values;
+  const span=answers.plowing ? null : values.span;
   const rows = answers.plot==="rows";
-  const first = answers.soil==="first";
+  const first = answers.soil==="first" || answers.plowing;
   const labels = variantLabels(products);
   const byId = new Map(products.map(p=>[p.id,p]));
   const hasSize = width!==null || span!==null || depth!==null;
@@ -77,14 +75,14 @@ export function PlotResults({ products,advice,answers,values }: Props) {
   const base = picks[0]?.model;
   const summary = [
     rows ? "რიგებს შორის" : "ღია ნაკვეთი", workSummary(answers),
-    span && "ნაკვეთის სიგანე "+span+" მ",
+    values.span && "ნაკვეთის სიგანე "+values.span+" მ",
     width && ("სიგანე " + (rows ? "მაქს. " : "მინ. ") + width + " სმ"),
     depth && "სიღრმე მინ. " + depth + " სმ",
     values.minBudget && "ფასი მინ. " + formatPrice(values.minBudget),
     budget && "ფასი მაქს. " + formatPrice(budget),
   ].filter(Boolean).join(" · ");
   const href = plotHref(answers);
-  const compare = picks.length>1 ? picks.map(p=>p.model) : matches.slice(0,3);
+  const compare = picks.length>1 || deriveNeeds(answers).excludeMini ? picks.map(p=>p.model) : matches.slice(0,3);
   return <>
     <div className={css.intro}>
       <div>
@@ -98,9 +96,9 @@ export function PlotResults({ products,advice,answers,values }: Props) {
     </div>
     {!matches.length ? <Alternatives changes={changes} answers={answers}/> : <>
       {(first || (rows && !width) || (!rows && !hasSize)) && <div className={css.advice}>
-        {first && <p><strong>მიწას პირველად ამუშავებ?</strong> ხვნისთვის მოდელის ვარგისიანობა და შესაბამისი გუთნის ფასი ცალკე გადაამოწმე. <Link href="/info/contact">მაღაზიასთან დაზუსტება</Link></p>}
+        {first && <p><strong>{answers.plowing ? "ხვნა გჭირდება?" : "მიწას პირველად ამუშავებ?"}</strong> ხვნისთვის მოდელის ვარგისიანობა და შესაბამისი გუთნის ფასი ცალკე გადაამოწმე. <Link href="/info/contact">მაღაზიასთან დაზუსტება</Link></p>}
         {rows && !width && <p>ჯერ არ ვიცით, რამდენი ადგილია რიგებს შორის. <a href="#plot-guide">გამოთვალე სამუშაო ზოლი</a> და სიიდან უფრო ფართო მოდელებს გამოვრიცხავთ.</p>}
-        {!rows && !hasSize && <p><a href="#plot-guide">მიუთითე ნაკვეთის სიგანე</a> და ნახავ, რამდენი გავლა დაგჭირდება სხვადასხვა მოდელით.</p>}
+        {!rows && !hasSize && !answers.plowing && <p><a href="#plot-guide">მიუთითე ნაკვეთის სიგანე</a> და ნახავ, რამდენი გავლა დაგჭირდება სხვადასხვა მოდელით.</p>}
       </div>}
       {matches.length>1 && picks.length>0 && <section className={css.picks} aria-label="რით განსხვავდება მოდელები">
         <div className={css.picksHeading}>
@@ -118,7 +116,9 @@ export function PlotResults({ products,advice,answers,values }: Props) {
             </div>
             <p className={css.facts}>
               {passCount && <strong>დაახლოებით {passCount} გავლა</strong>}
-              <span>კვალი {m.width} სმ</span>
+              <span>ფრეზის კვალი {m.width} სმ{m.checkWidth && " · ფრეზის კომპლექტი გადაამოწმე"}</span>
+              {m.horsepower && <span>{m.horsepower} ცხ.ძ.</span>}
+              {m.depth && <span>სიღრმე {m.depth} სმ-მდე</span>}
               {m.weight!==null && <span>{m.weight} კგ</span>}
             </p>
             {rows && width!==null && <div className={css.strip} aria-hidden="true"><span style={{width:(m.width! / width * 100)+"%"}}/></div>}

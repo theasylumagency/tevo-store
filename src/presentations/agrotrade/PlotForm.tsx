@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlotVoice } from "./PlotVoice";
-import { plotLink, plotPath, readSelection } from "./plot-state";
+import { pendingMeasure, measureError, plotLink, plotPath, readSelection } from "./plot-state";
 import { DecisionFeedback } from "@/components/analytics/DecisionFeedback";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { type PlotStep, type Example } from "./plot-offers";
@@ -154,6 +154,6 @@ export function PlotForm({ initial, models, voiceReady, examples, expanded, guid
       </div>
     </details>
     {guide && !selection && !expanded && <PlotStarters choose={show}/>}
-    {selection && <DecisionFeedback key={"feedback-"+plotLink(selection)} area="task" question="ეს შერჩევა დაგეხმარა?"/>}
+    {selection && !pendingMeasure(selection) && !measureError(selection) && <DecisionFeedback key={"feedback-"+plotLink(selection)} area="task" question="ეს შერჩევა დაგეხმარა?"/>}
   </div>;
 }

@@ -5,7 +5,7 @@ import type { PlotStep } from "./plot-offers";
 // The model can classify a turn and quote spans. It cannot choose a product,
 // set a price, produce advice or supply a number that the customer did not say.
 const choices={
-  goal:["prepare","rows","mow","travel"], task:["spray","water","power","tractor"],
+  goal:["prepare","rows","mow","travel"], task:["spray","water","power","tractor","tractorService"],
   planting:Object.keys(plantingNames) as (keyof typeof plantingNames)[], scope:["whole","part"], cut:["field","lawn","edges"],
   cover:["grass","clear","brush"], density:["sparse","dense","mixed"],
   soil:["worked","first"], ground:["heavy","normal"], weight:["light","heavy"],
@@ -46,6 +46,7 @@ function takeValue(step:PlotStep,k:Span,quote:string) {
     const cost=t.match(/^(\d{1,7}(?:\.\d{1,2})?)\s*(?:ლარ[ა-ჰ]*|₾|gel)?(?:-?(?:დან|მდე))?$/);
     if(cost && Number(cost[1])>0) step[k]=cost[1];
   } else {
+    if(k==="margin" && /^\d+(?:\.\d+)?$/.test(t)) return;
     const v=understandPlot(prefixes[k]+t).fields[k];
     if(v) step[k]=v;
   }
@@ -93,7 +94,7 @@ export function applyMeaning(text:string, local:PlotStep, result:unknown, previo
   }
   if(step.noTiller && (step.goal==="prepare" || step.goal==="rows")) step.goal="unsure";
   if(!step.task && !step.noTiller && (step.spacing || step.margin)) step.goal="rows";
-  if(step.task) {delete step.goal;delete step.planting;delete step.cut;}
+  if(step.task) {delete step.goal;delete step.planting;delete step.cut;delete step.plow;}
   return step;
 }
 
@@ -106,5 +107,19 @@ export function needsModel(raw:string,voice:boolean,previous?:PlotContext) {
   if(/^(?:[\d,. ₾–—-]+|[\d,. ]+\s*(?:სმ|მეტრი|მ|ჰა|სოტკა|ლარი|ლარამდე|ჰექტარი|მ²))$/i.test(t)) return false;
   if(previous?.goal==="rows" && rowDistance(t,"margin")) return false;
   if(/^(?:მთელ ნაკვეთზე|მხოლოდ ნაწილზე|რიგებს შორის|გაზონზე|მოხნულია|მოსახნავია|არ ვიცი|ბალახი|შეწამვლა|კვადრო|მოტობლოკი)$/i.test(t)) return false;
-  return /[ა-ჰa-zа-я]/iu.test(t);
+  if(!/[ა-ჰa-zа-я]/iu.test(t)) return false;
+  // Negations, corrections, competing goals and missing intent need a second read.
+  if(/(?:^|[^ა-ჰ])(?:არ|არა|ვერ|აღარ|არც|ნუ|ან|მაგრამ|ოღონდ|უკვე მაქვს)(?![ა-ჰ])|შევცდი|სინამდვილეში|ნაცვლად|შევცვალ|გარეშე|უფრო სწორად|გადავიფიქრე|გარდა|უარი/.test(t)) return true;
+  const {context:c,fields,guided,priceOnlyIntent}=understandPlot(t);
+  if(!guided || c.uncertainArea || (c.goal==="prepare" && c.cover==="grass")) return true;
+  if(!c.task && (!c.goal || c.goal==="unsure") && !(previous && Object.keys(fields).length)) return true;
+  // A partial local hit (e.g. just a budget in a longer request) isn't enough.
+  const numbers=normalize(t).match(/\d+(?:\.\d+)?/g)?.length??0;
+  const captured=[c.area,c.workArea,c.idleYears,fields.spacing,fields.margin,fields.width,fields.depth,fields.span,fields.minBudget,fields.budget].filter(Boolean).length;
+  if(numbers>captured) return true;
+  if(priceOnlyIntent) {
+    const residual=normalize(t).replace(/ბიუჯეტ[ა-ჰ]*|ლარ[ა-ჰ]*|მდე|დან|gel|ფასი|მაქვს/g,"");
+    return /[ა-ჰa-zа-я]/iu.test(residual);
+  }
+  return false;
 }

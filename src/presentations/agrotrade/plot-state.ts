@@ -1,6 +1,6 @@
 import type { PlotStep } from "./plot-offers";
 import { plantingNames } from "./plot-context";
-import { initialPlot, workInputs, validatePlot, type Answers } from "./soil";
+import { checkCentimetres, initialPlot, workInputs, validatePlot, type Answers } from "./soil";
 import { understandPlot } from "./plot-dictation";
 
 export const plotPath="/choose/plot";
@@ -8,7 +8,7 @@ const prefix="#selection?";
 const phrases={
   goal:["prepare","rows","travel","mow","unsure"], demand:["strong","heavy"], scope:["whole","part"],
   planting:Object.keys(plantingNames), cut:["edges","lawn","field"], cover:["grass","brush","clear","unknown"],
-  density:["sparse","mixed","dense","unknown"], task:["water","spray","power","tractor"], soil:["worked","first","unknown"],
+  density:["sparse","mixed","dense","unknown"], task:["water","spray","power","tractor","tractorService"], soil:["worked","first","unknown"],
 };
 const numeric=["spacing","width","margin","depth","budget","minBudget","span"] as const;
 const decimal=/^\d{1,8}(?:\.\d{1,2})?$/;
@@ -19,7 +19,7 @@ export function plotLink(c:PlotStep) {
   const p=new URLSearchParams();
   for(const key of Object.keys(phrases) as Choice[]) if(c[key]) p.set(key,c[key]);
   for(const key of numeric) if(c[key] && decimal.test(c[key])) p.set(key,c[key]);
-  for (const key of ["noGrass","noTiller","heavySoil","light"] as const) if(c[key]) p.set(key,"1");
+  for (const key of ["noGrass","noTiller","heavySoil","light","plow"] as const) if(c[key]) p.set(key,"1");
   if(c.idleYears) p.set("idle",String(c.idleYears));
   for(const key of ["area","workArea"] as const) {
     const area=c[key];
@@ -44,7 +44,7 @@ export function readSelection(hash:string):PlotStep|null {
     const v=p.get(key);
     if(v && decimal.test(v)) c[key]=v;
   }
-  for (const key of ["noGrass","noTiller","heavySoil","light"] as const) if(p.get(key)==="1") c[key]=true;
+  for (const key of ["noGrass","noTiller","heavySoil","light","plow"] as const) if(p.get(key)==="1") c[key]=true;
   if(/^[1-9]\d?$/.test(p.get("idle")??"")) c.idleYears=Number(p.get("idle"));
   for(const key of ["area","workArea"] as const) {
     const sqm=Number(p.get(key));
@@ -63,10 +63,22 @@ export function measurements(c:PlotStep):Answers {
   return data;
 }
 
+export function pendingMeasure(c:PlotStep) {
+  if(c.goal!=="rows" || c.width) return null;
+  return !c.spacing ? "spacing" : !c.margin ? "margin" : null;
+}
+
 export function measureError(c:PlotStep) {
   const input=measurements(c);
-  if(input.spacing && !input.margin) input.margin="0";
-  if(input.margin && !input.spacing) return "ჯერ მიუთითე რიგებს შორის მანძილი.";
+  if(pendingMeasure(c)) {
+    // Validate the known measurement without assigning an unspoken margin.
+    const key=c.spacing ? "spacing" : "margin";
+    if(input[key]) {
+      const error=checkCentimetres(Number(input[key]),key);
+      if(error) return error;
+    }
+    input.spacing=input.margin="";
+  }
   return validatePlot(input).error;
 }
 

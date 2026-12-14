@@ -5,7 +5,7 @@ import type { Catalog } from "../src/lib/catalog/types";
 import { followUp, understandPlot } from "../src/presentations/agrotrade/plot-dictation";
 import { nextTopic, type PlotContext } from "../src/presentations/agrotrade/plot-context";
 import { offers, paths, plotExamples, soilComparison } from "../src/presentations/agrotrade/plot-offers";
-import { plotFacts } from "../src/presentations/agrotrade/soil";
+import { plotFacts, priceDifference, recommend } from "../src/presentations/agrotrade/soil";
 
 const {products}:Catalog=JSON.parse(readFileSync("data/catalog.json","utf8"));
 const widths=new Map(plotFacts(products).map(p=>[p.id,p.width]));
@@ -50,7 +50,9 @@ test("a known vineyard area gives a stable price and width comparison before con
   const details=soilComparison(plan,first)!.details;
   assert.equal(details.get(first[0].href)?.distance,"35,7 კმ");
   assert.equal(details.get(first[1].href)?.distance,"41,7 კმ");
-  assert.equal(details.get(first[0].href)?.reason,"524 ₾-ით იაფი");
+  assert.deepEqual(first[0].reasons,["work"]);
+  assert.equal(priceDifference(first[0].model!,first[0].model!),undefined);
+  assert.equal(priceDifference(first[1].model!,first[0].model!),"199 ₾-ით მეტი");
   const part=reply(plan,"მხოლოდ ნაწილზე");
   assert.equal(soilComparison(part,offers(part,pool))?.area,undefined);
   const one=reply(part,"1 ჰა");
@@ -124,7 +126,9 @@ test("workload and explicit horsepower affect comparison without silently oversp
     assert.ok(list.length && list.every(x=>x.model && !x.model.mini),description);
   }
   assert.equal(offers(describePlot("ძლიერი მოტობლოკი მინდა 2000 ლარამდე").step,pool)[0].model?.horsepower,10);
-  assert.equal(offers(describePlot("მძიმე თიხნარი მიწაა").step,pool)[0].model?.weight,Math.max(...pool.map(p=>p.model?.weight??0)));
+  const heavy=offers(describePlot("მძიმე თიხნარი მიწაა").step,pool);
+  assert.ok(heavy.every(x=>x.model!.weight!>84 && x.model!.weight!<350));
+  assert.ok(heavy[1].model!.horsepower!>heavy[0].model!.horsepower!);
   for(const [raw,low,high] of [["600 ლარიდან 900-მდე",600,900],["1500-2000",1500,2000],["ბიუჯეტი 1500–2000 ₾",1500,2000],["1,500 ₾",0,1500],["1 500",0,1500],["2 ათასი",0,2000],["700 ₾",0,700]] as const){
     const c=describePlot(raw).step;
     const prices=offers(c,pool).map(x=>x.model!.budget!);
@@ -159,4 +163,75 @@ test("Georgian units, negation, product aliases, task handoffs and private share
   assert.doesNotMatch(decodeURIComponent(link),/კახეთ|ბოსტან/);
   assert.deepEqual(readSelection(new URL(link,"https://example.org").hash),c);
   assert.equal(readSelection("#selection?goal=hacked&budget=secret"),null);
+});
+
+test("first tillage changes the order even when a width limit already excludes every mini",()=>{
+  const a={...initialPlot,plot:"open" as const,span:"18",width:"100",budget:"1500",depth:"20"};
+  const facts=plotFacts(products);
+  const worked=recommend(facts,{...a,soil:"worked"})!;
+  const first=recommend(facts,{...a,soil:"first"})!;
+  assert.equal(worked.matches.length,first.matches.length);
+  assert.equal(worked.picks[0].model.id,"at-8605");
+  assert.equal(first.picks[0].model.id,"at-8610");
+  assert.ok(first.picks.every(p=>p.model.horsepower!>=9 && p.model.weight!>84));
+});
+
+test("the first card has the engine's actual reason, differences only use its price",()=>{
+  const step=describePlot("2000₾").step;
+  const cards=offers(step,pool);
+  const engine=recommend(plotFacts(products),measurements(step))!;
+  assert.deepEqual(cards.map(c=>c.reasons),engine.picks.map(p=>p.reasons));
+  assert.deepEqual(cards[0].reasons,["width"]);
+  assert.equal(cards[0].model?.checkWidth,true);
+  assert.deepEqual(cards.map(c=>priceDifference(c.model!,cards[0].model!)),
+    [undefined,"575 ₾-ით იაფი","724 ₾-ით მეტი"]);
+  const range=offers(describePlot("1500–2000₾").step,pool);
+  assert.ok(range.length>=2);
+  assert.ok(range[1].model!.horsepower!>range[0].model!.horsepower!);
+  assert.ok(range[1].model!.weight!<range[0].model!.weight!);
+  assert.deepEqual(range[1].reasons,["power"]);
+});
+
+test("row spacing alone is never a width, even if passed as a computed strip",()=>{
+  const partial=describePlot("რიგებს შორის 150 სმ").step;
+  assert.deepEqual(offers(partial,pool,undefined,150),[]);
+  assert.deepEqual(offers(partial,pool,undefined,150,true),[]);
+  assert.equal(minimumPrice(partial,pool,150),null);
+  assert.equal(offers({...partial,margin:"0"},pool)[0].width,140);
+  assert.equal(offers({...partial,margin:"45"},pool,undefined,150)[0].width,60);
+  assert.equal(offers({...partial,margin:"75"},pool,undefined,150).length,0);
+  for(const text of ["თითო მხარეს 10","თითოეულ მხარეს ათი","თითო მხარეს 0.1 მ","თითო მხარეს 10 სმ"]) {
+    assert.equal(understandPlot(text).fields.margin,"10",text);
+  }
+  for(const text of ["თითო მხარეს 10 ლარი","თითო მხარეს -10","თითო მხარეს 10-20","თითო მხარეს 10/20","10"]) {
+    assert.equal(understandPlot(text).fields.margin,undefined,text);
+  }
+});
+
+test("ploughing is distinct from worked soil, plough compatibility is not inferred from width",()=>{
+  for(const raw of ["ხვნა","მიწის მოხვნა","მიწა უნდა მოვხნა","გუთანი მჭირდება","პირველი ხვნა","გუთნით მინდა მუშაობა"]) {
+    const {step}=describePlot(raw);
+    assert.ok(step.plow,raw);
+    assert.equal(soilComparison({...step,area:{sqm:3000,label:"30 სოტკა"}},offers(step,pool)),undefined);
+    const all=offers(step,pool,undefined,null,true);
+    assert.ok(all.length && !all.some(x=>x.model?.mini),raw);
+    assert.deepEqual(offers({...step,goal:"rows",width:"40"},pool),[]);
+  }
+  for(const raw of ["უკვე მოვხანი","მოხნულია","ხვნა არ მინდა","არ მინდა გუთანი","გუთნის გარეშე"]) {
+    assert.ok(!describePlot(raw).step.plow,raw);
+  }
+});
+
+test("limits don't promote the cheapest weak comparison or turn a budget into a spending target",()=>{
+  const models=plotFacts(products);
+  for(const t of ["თიხნარი მიწა","ძლიერი მოტობლოკი მინდა","9 ჰა მიწის დამუშავება","20 სოტკა დაუმუშავებელი","მიწის მოხვნა"]) {
+    const a=measurements(describePlot(t).step);
+    const r=recommend(models,a)!;
+    assert.ok(r.picks.length>=2 && r.picks.every(p=>!p.model.mini && p.model.weight!>84 && p.model.horsepower!>7));
+    assert.ok(r.picks[0].model.budget!<5300);
+    assert.deepEqual(recommend(models,{...a,budget:"7000"})!.picks,r.picks);
+    const limited=recommend(models,{...a,budget:"1500"})!;
+    assert.ok(limited.picks.length && limited.picks.every(p=>p.model.budget!<=1500 && p.model.horsepower!>=9));
+    assert.deepEqual(recommend(models,{...a,budget:"700"})!.picks,[]);
+  }
 });

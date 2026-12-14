@@ -12,16 +12,25 @@ const pool=plotExamples(products,new Set(),new Map(facts.map(m=>[m.id,m.width]))
 
 // Anonymised regression examples. No production transcripts or identifying details.
 const examples=[
+  // Snapshot of the comparative ranking on this fixture, not dealer certification.
+  ["10 სოტკა, თიხნარი",{heavySoil:true,goal:"prepare"},"177-4"],
+  ["ძლიერი მოტობლოკი მჭირდება",{demand:"strong",goal:"prepare"},"177N"],
+  ["20 სოტკა დაუმუშავებელი",{soil:"first",goal:"prepare"},"177-4"],
+  ["30 სოტკა პირველი ხვნა",{plow:true,soil:"first",goal:"prepare"},"177-4"],
+  ["მიწის მოხვნა",{plow:true,goal:"prepare"},"177-4"],
+  ["რიგებს შორის 80 სმ, თითო მხარეს 10",{spacing:"80",margin:"10"},"GR-8003-2"],
+  ["ტრაქტორი მინდა",{task:"tractor"},null],
+  ["ტრაქტორის დაქირავება მინდა",{task:"tractorService"},null],
   ["მძიმე მოტობლოკი არ მინდა",{light:true,goal:"prepare"},"GR-8005"],
   ["ბალახის მოთიბვა არ მინდა, მიწა უნდა დავამუშაო",{noGrass:true,goal:"prepare"},"GR-8005"],
   ["მოტობლოკი არ მინდა, წყლის ამოტუმბვა მინდა",{task:"water"},null],
   ["მინდა შევწამლო ვენახი",{task:"spray"},null],
   ["9 ჰექტარი მაქვს, მიწის დამუშავება მინდა, 700 ლარი",{budget:"700"},null],
-  ["ხუთი ჰექტარი მაქვს. ვაზის დარგვას ვაპირებ",{planting:"vineyard"},"170GS"],
+  ["ხუთი ჰექტარი მაქვს. ვაზის დარგვას ვაპირებ",{planting:"vineyard"},"177-4"],
   ["5 სოტკაზე ბოსტანი მინდა დავამუშაო",{goal:"prepare"},"GR-8005"],
   ["რიგებს შორის 80 სმ, თითო მხარეს 10 სმ",{goal:"rows",spacing:"80",margin:"10"},"GR-8003-2"],
   ["ძლიერი მოტობლოკი მინდა, ბიუჯეტი 2000 ლარი",{demand:"strong",budget:"2000"},"177N"],
-  ["9 ჰა მიწა მაქვს, 2 წელია არ დამიმუშავებია. ადრე დამუშავებული მიწა იყო, მინდა დავამუშაო",{idleYears:2,soil:"worked"},"170GS"],
+  ["9 ჰა მიწა მაქვს, 2 წელია არ დამიმუშავებია. ადრე დამუშავებული მიწა იყო, მინდა დავამუშაო",{idleYears:2,soil:"worked"},"177-4"],
 ] as const;
 for(const [raw,expected,first] of examples) test("plot regression · "+raw,()=>{
   const {step,error}=describePlot(raw);
@@ -36,7 +45,7 @@ for(const [raw,expected,first] of examples) test("plot regression · "+raw,()=>{
 });
 
 test("calculator retains plot conditions, shortlist and one-change alternatives across reload",()=>{
-  for(const raw of ["9 ჰა, მიწის დამუშავება მინდა, 700 ლარი","მძიმე თიხნარი მიწაა, ძლიერი მოტობლოკი მინდა",
+  for(const raw of ["გუთანი მჭირდება","მიწის მოხვნა","9 ჰა, მიწის დამუშავება მინდა, 700 ლარი","მძიმე თიხნარი მიწაა, ძლიერი მოტობლოკი მინდა",
     "5 ჰა მაქვს, აქედან 10 სოტკაზე ვენახის გაშენება მინდა","2 წელია არ დამიმუშავებია, ბოსტანი",
     "რიგებს შორის 80 სმ, თითო მხარეს 10 სმ, მიწა თიხნარია","რიგებს შორის 80 სმ, თითო მხარეს 10 სმ",
     "მძიმე მოტობლოკი არ მინდა","ბიუჯეტი 1500-2000","მიწის დამუშავება მინდა, სიღრმე 50 სმ, ბიუჯეტი 2000 ლარი"]) {
@@ -103,4 +112,17 @@ test("soil answer changes advice and eligibility, a technical clearance never wi
   assert.equal(strict.matches.length,0);
   assert.deepEqual(strict.changes.map(x=>x.key),["budget"]);
   assert.ok(strict.changes.every(x=>limits(x.next)?.width===30));
+});
+
+test("clear typed requests stay local, uncertainty, unparsed units and negation still go to the model",()=>{
+  for(const raw of ["10 სოტკა, თიხნარი","რიგებს შორის 80 სმ, თითო მხარეს 10","თითო მხარეს 10",
+    "ძლიერი მოტობლოკი 2000 ლარამდე","600 ლარიდან 900-მდე","შეწამვლა მინდა","წყლის ამოტუმბვა","ტრაქტორი მინდა"]) {
+    assert.equal(needsModel(raw,false),false,raw);
+    assert.equal(needsModel(raw,true),true,raw);
+  }
+  for(const raw of ["მძიმე მოტობლოკი არ მინდა","ჭიდან ამოქაჩვა მინდა 700 ლარად","მოტობლოკი 15 ცხენის ძალა",
+    "მოტობლოკი უკვე მაქვს","შევცდი, ბიუჯეტი 700 ლარია","მინდა დავთესო და ბალახიც გავთიბო"]) {
+    assert.equal(needsModel(raw,false),true,raw);
+  }
+  assert.equal(applyMeaning("10 ლარი",{}, {...blanks,margin:"10"}).margin,undefined);
 });

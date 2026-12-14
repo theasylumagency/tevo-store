@@ -143,7 +143,8 @@ try {
   assert.match(await panel.innerText(),/ვაზის დარგვამდე/);
   assert.match(await comparison.innerText(),/35,7 კმ/);
   assert.match(await comparison.innerText(),/41,7 კმ/);
-  assert.match(await comparison.innerText(),/524 ₾-ით იაფი/);
+  assert.doesNotMatch(await comparison.locator("a[data-kind=soil]").first().innerText(),/იაფი|პირველთან შედარებით/);
+  assert.match(await comparison.locator("a[data-kind=soil]").nth(1).innerText(),/პირველთან შედარებით 199 ₾-ით მეტი/);
   const before=await models();
   await guide.evaluate(e=>e.scrollIntoView({block:"start"}));
   await layout("vineyard");

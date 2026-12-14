@@ -120,7 +120,13 @@ try {
   await results.getByText(/სიგანე მინ. 100/).waitFor();
   const passEstimates=results.getByText("დაახლოებით 13 გავლა",{exact:true});
   await passEstimates.first().waitFor();
-  assert.equal(await passEstimates.count(),2,"both 140 cm recommendations cover an 18 m field in 13 passes");
+  assert.equal(await passEstimates.count(),1,"first tillage keeps only the comparable model under this cap");
+  assert.equal(await results.locator('a[href^="/compare?ids="]').count(),0,"do not silently add weaker models to compare");
+  await form.getByLabel("დამუშავებული",{exact:true}).check();
+  await submit.click();
+  await page.waitForURL(url=>url.searchParams.get("soil")==="worked");
+  await passEstimates.nth(1).waitFor();
+  assert.equal(await passEstimates.count(),2,"both 140 cm recommendations cover an 18 m worked field in 13 passes");
   await results.getByText(/როგორ ითვლება გავლების/).click();
   await results.getByText("15 გავლა",{exact:true}).waitFor();
   assert.ok(!new URL(page.url()).searchParams.has("margin"));
