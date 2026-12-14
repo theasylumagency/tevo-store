@@ -14,12 +14,13 @@ import ui from "@/components/storefront/foundation.module.css";
 type ProductSelection = { productId: string; name: string; slug: string };
 const field = "w-full rounded-card border border-line bg-surface px-3 py-2";
 
-export function RequestForm({ product, token, methods, maxQuantity, initialDelivery }: {
+export function RequestForm({ product, token, methods, maxQuantity, initialDelivery, initialQuestion = "" }: {
   product: ProductSelection | null;
   token: string;
   methods: DeliveryMethod[];
   maxQuantity: number;
   initialDelivery: RequestDelivery;
+  initialQuestion?: string;
 }) {
   const cart = useCart();
   const [accessToken] = useState(token);
@@ -28,7 +29,7 @@ export function RequestForm({ product, token, methods, maxQuantity, initialDeliv
   const [phone, setPhone] = useState("");
   const [delivery, setDelivery] = useState<RequestDelivery>(initialDelivery);
   const [locality, setLocality] = useState("");
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [state, action, pending] = useActionState<RequestFormState, FormData>(submitPurchaseRequest, {});
   const selected = product ? [{ ...product, qty: Number(quantity) }] : cart.items;
   const invalidSelection = !selected.length || selected.length > 30 ||

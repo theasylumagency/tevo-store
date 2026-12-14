@@ -4,6 +4,8 @@ import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import Link from "next/link";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { isModelMiss, type ModelMiss } from "@/lib/analytics/search-sample";
+import { describesPlot, partsQuery, workGuide } from "@/lib/catalog/agrotrade-search";
+import { useCatalogPanel } from "./decisions/CatalogPanelProvider";
 import { VoiceSearch } from "./VoiceSearch";
 import { beginSearch, recordResults, screenProducts, searchOutcome } from "@/lib/analytics/search-client";
 import { AGROTRADE_INTENT_TIMEOUT_MS, canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
@@ -24,10 +26,10 @@ const searchHref = (query: string, exact = false) => `/search?${new URLSearchPar
 type SearchAppearance = "header" | "home" | "rodo-home";
 const searchStyles = (appearance: SearchAppearance) => appearance === "rodo-home" ? rodoHomeSearch : labHomeSearch;
 type SearchBoxProps = { index: CatalogSearchIndex; appearance?: SearchAppearance; inputId?: string; storefront?: StorefrontPresentation };
-const placeholder = (appearance: SearchAppearance) => appearance === "rodo-home" ? "მოდელი, კოდი, ნაწილი ან სამუშაო" : appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
+const placeholder = (appearance: SearchAppearance, agrotrade = false) => agrotrade ? "მოდელი ან სამუშაო" : appearance === "rodo-home" ? "მოდელი, კოდი, ნაწილი ან სამუშაო" : appearance === "home" ? "დაწერე ან გვითხარი, რასაც ეძებ…" : text.searchPlaceholder;
 
 export function SearchBox(props: SearchBoxProps) {
-  return <Suspense fallback={<SearchBoxFallback inputId={props.inputId} appearance={props.appearance} />}><SearchBoxWithLocation {...props} /></Suspense>;
+  return <Suspense fallback={<SearchBoxFallback inputId={props.inputId} appearance={props.appearance} storefront={props.storefront} />}><SearchBoxWithLocation {...props} /></Suspense>;
 }
 
 function SearchBoxWithLocation(props: SearchBoxProps) {
@@ -38,12 +40,12 @@ function SearchBoxWithLocation(props: SearchBoxProps) {
   return <SearchBoxControl key={`${pathname}:${initialQuery}:${initialExact}`} {...props} initialQuery={initialQuery} initialExact={initialExact} />;
 }
 
-export function SearchBoxFallback({ appearance = "header", inputId }: Pick<SearchBoxProps, "appearance" | "inputId"> = {}) {
+export function SearchBoxFallback({ appearance = "header", inputId, storefront }: Pick<SearchBoxProps, "appearance" | "inputId" | "storefront"> = {}) {
   return (
     <form action="/search" method="get" role="search" className={"relative w-full" + (appearance !== "header" ? " " + searchStyles(appearance).form : "")} aria-label={text.search}>
       <div className={appearance !== "header" ? searchStyles(appearance).shell : shellClass}>
         <span className="pointer-events-none absolute left-3.5 text-ink-2"><SearchIcon /></span>
-        <input id={inputId} type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance)} className={fieldClass} />
+        <input id={inputId} type="search" name="q" maxLength={MAX_QUERY} aria-label={text.search} placeholder={placeholder(appearance, storefront === "agrotrade")} className={fieldClass} />
         <button type="submit" className="mr-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{text.search}</button>
       </div>
     </form>
@@ -55,12 +57,15 @@ type Suggestion = {
   href: string;
   label: string;
   kind: "category" | "product" | "all";
+  picker?: "equipment" | "work";
+  code?: string;
   item?: SearchDocument;
   count?: number;
 };
 
 function SearchBoxControl({ index, initialQuery, initialExact, appearance = "header", inputId, storefront }: SearchBoxProps & { initialQuery: string; initialExact: boolean }) {
   const agrotrade = storefront === "agrotrade";
+  const panel = useCatalogPanel();
   const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -78,9 +83,26 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
   const id = useId();
   const query = value.trim();
   const exact = initialExact && query === initialQuery.trim();
-  const result = useMemo(() => searchCatalog(index, query, { limit: 5, exact }), [index, query, exact]);
+  const result = useMemo(() => searchCatalog(index, query, { limit: 5, exact, agrotrade }), [index, query, exact, agrotrade]);
   const suggestions = useMemo<Suggestion[]>(() => {
+    const parts = agrotrade && !exact ? partsQuery(query) : undefined;
+    const guide = agrotrade && !exact ? workGuide(result.intent, result.types.length === 1 ? result.types[0].id : undefined) : undefined;
+    const shortcuts: Suggestion[] = [];
+    if (agrotrade && !exact) {
+      if ((!query || (!guide && describesPlot(query))) && index.types.some(type => type.id === "MOTOBLOCK")) {
+        shortcuts.push({key:"plot",href:"/choose/plot",label:"აღწერე ნაკვეთი და შეარჩიე მოტობლოკი",kind:"category"});
+      }
+      if (parts || result.intent === "parts" || !query) {
+        shortcuts.push({key:"parts",href:"/choose/parts", label: parts?.model ? "ნაწილები მოდელის მიხედვით · " + parts.model : "იპოვე ნაწილი მოდელის მიხედვით",kind:"category",picker:"equipment",code:parts?.model});
+      } else if (guide && result.total) {
+        shortcuts.push({key:"guide",...guide, kind:"category"});
+      }
+      if (!query || (!result.total && !parts)) {
+        shortcuts.push({key:"work",href:"/choose",label:"აირჩიე სამუშაო",kind:"category",picker:"work"});
+      }
+    }
     if (!query) {
+      if (shortcuts.length) return shortcuts;
       const preferred = ["MOTOBLOCK", "SPRAYER", "WATER_PUMP", "SPARE_PART"];
       return preferred.flatMap((id) => {
         const type = index.types.find((item) => item.id === id);
@@ -90,6 +112,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
     const taxonomy = result.intent || result.namedType ? [] : [...result.types, ...result.categories].slice(0, 3);
     const guessed = !result.namedType && result.recognized?.brand && !result.recognized.brand.certain ? result.recognized.brand : undefined;
     return [
+      ...shortcuts,
       ...(result.namedType?.brand ? [{ key: "possible-brand", href: result.namedType.brand.href,
         label: "შესაძლოა " + result.namedType.brand.label + " იგულისხმე?", kind: "category" as const }] : []),
       ...(guessed ? [{ key: "possible-brand", href: guessed.href, label: "შესაძლოა " + guessed.label + " იგულისხმე?", kind: "category" as const }] : []),
@@ -97,7 +120,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
       ...result.products.map(({ item }) => ({ key: item.id, href: `/p/${item.slug}`, label: item.name, kind: "product" as const, item })),
       { key: "all", href: searchHref(query, exact), label: result.total ? text.allResults : "მოძებნე კატალოგში", kind: "all" as const, count: result.total },
     ];
-  }, [index, query, result, exact]);
+  }, [index, query, result, exact, agrotrade]);
   const listId = `${id}-suggestions`;
   const activeItem = active >= 0 ? suggestions[active] : undefined;
 
@@ -132,13 +155,37 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
     else if (initialQuery.trim() && query !== initialQuery.trim()) void reportDecisionEvent("search_reformulated");
   }
 
+  async function openPlot(phrase: string) {
+    cancelIntent();
+    const controller = new AbortController();
+    resolvingRequest.current = controller;
+    let href = "/choose/plot";
+    try {
+      const { plotFromSearch } = await import("@/presentations/agrotrade/search-plot");
+      href = plotFromSearch(phrase);
+    } catch { /* The picker can still be opened without prefilled answers. */ }
+    if (controller.signal.aborted) return;
+    resolvingRequest.current = null;
+    router.push(href);
+  }
+
   async function showResults(voice?: { phrase: string; started: number }) {
     const query = voice?.phrase ?? value.trim();
     if (!query || (!voice && voiceBusy) || resolvingRequest.current) return;
     setRetry(null);
     const started = voice?.started ?? performance.now();
     const exact = !voice && initialExact && query === initialQuery.trim();
-    const submitted = voice ? searchCatalog(index, query, { limit: 5 }) : result;
+    const submitted = voice ? searchCatalog(index, query, { limit: 5, agrotrade }) : result;
+    const equipment = agrotrade && !exact ? partsQuery(query) : undefined;
+    if (panel && equipment?.model && !submitted.total) {
+      panel.openPanel("equipment", undefined, undefined, undefined, equipment.model);
+      void reportDecisionEvent("mega_equipment");
+      return;
+    }
+    if (agrotrade && !exact && describesPlot(query) && !submitted.intent && !submitted.total &&
+        index.types.some(t => t.id === "MOTOBLOCK")) {
+      return openPlot(query);
+    }
     const context = screenProducts();
     const params = new URLSearchParams({ q: query });
     if (exact) params.set("exact", "1");
@@ -179,15 +226,23 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
   }
 
   function chooseSuggestion(item: Suggestion) {
+    cancelIntent();
     recordNavigation(item.kind);
     setOpen(false); setActive(-1);
+    if (item.picker && panel) {
+      panel.openPanel(item.picker, undefined, undefined, undefined, item.code);
+      void reportDecisionEvent(item.picker === "equipment" ? "mega_equipment" : "mega_work");
+      return;
+    }
     if (item.kind === "all") { void showResults(); return; }
     if (query) {
       beginSearch(query, "", screenProducts());
       recordResults(query, "suggestion", result.total, result.products.map(p => p.item.id));
       searchOutcome(item.kind === "product" ? "opened" : "category", item.item?.id ?? "");
     }
-    router.push(item.href);
+    if (agrotrade && query && item.href === "/choose/plot") {
+      void openPlot(query);
+    } else router.push(item.href);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -236,7 +291,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
           aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && activeItem ? `${id}-option-${active}` : undefined}
           autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" maxLength={MAX_QUERY}
-          readOnly={voiceBusy} placeholder={placeholder(appearance)} value={value}
+          readOnly={voiceBusy} placeholder={placeholder(appearance, agrotrade)} value={value}
           onFocus={() => { setRetry(null); setOpen(true); }} onKeyDown={keyDown}
           onChange={(event) => { cancelIntent(); setValue(event.target.value); setActive(-1); setOpen(true); }}
           className={`${fieldClass} [&::-webkit-search-cancel-button]:appearance-none`}
@@ -260,15 +315,16 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance = "hea
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             <button type="button" className="min-h-11 bg-accent px-3 font-semibold text-accent-ink"
               onClick={() => void showResults(retry === "voice" ? {phrase: query, started: performance.now()} : undefined)}>ხელახლა ცდა</button>
+            <Link href={searchHref(query, true)} className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">მხოლოდ ამ სიტყვებით ძებნა</Link>
             <Link href="/choose" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">სამუშაოს არჩევა</Link>
           </div>
         </div>
       )}
       {open && !voiceBusy && (
         <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[min(65dvh,580px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-[0_18px_60px_-18px_rgba(29,31,28,0.32)]" data-testid="search-suggestions">
-          {!query && <div className="border-b border-line px-4 py-3"><p className="text-sm font-semibold">{text.startWithCategory}</p><p className="mt-1 text-sm text-ink-2">{text.searchHint}</p></div>}
+          {!query && <div className="border-b border-line px-4 py-3"><p className="text-sm font-semibold">{agrotrade ? "რა გჭირდება?" : text.startWithCategory}</p><p className="mt-1 text-sm text-ink-2">{agrotrade ? "ჩაწერე მოდელი ან გვითხარი, რა საქმე გაქვს. მაგალითად, „ეზო მაქვს გასათიბი“." : text.searchHint}</p></div>}
           {query && result.correction && <p className="border-b border-line bg-accent-soft/60 px-4 py-3 text-sm text-ink-2">{text.similarResults}: <strong className="font-semibold text-ink">{result.correction}</strong></p>}
-          {query && !result.intent && !canAskModel(query) && !result.total && !result.types.length && !result.categories.length && <div className="px-4 py-5"><p className="font-semibold">{text.searchEmpty}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{text.searchEmptyHint}</p></div>}
+          {query && !(agrotrade && partsQuery(query)) && !result.intent && !canAskModel(query) && !result.total && !result.types.length && !result.categories.length && <div className="px-4 py-5"><p className="font-semibold">{text.searchEmpty}</p><p className="mt-1 text-sm leading-relaxed text-ink-2">{text.searchEmptyHint}</p></div>}
           <ul id={listId} role="listbox" aria-label={text.search} className="p-1.5">
             {suggestions.map((suggestion, position) => (
               <li key={suggestion.key} role="presentation">

@@ -52,11 +52,15 @@ export const DECISION_TASKS: readonly DecisionTask[] = [
       { title: "არის თავსებადობის დადასტურება?", detail: "ნახე კონკრეტული მოდელის კავშირი ან წყაროში მითითებული მონაცემი; დაუზუსტებელი თავსებადობა გადაამოწმე შეკვეთამდე." },
     ], caution: "კატეგორიის, ბრენდის ან ერთი ზომის დამთხვევა კონკრეტულ მოდელთან თავსებადობას ავტომატურად არ ადასტურებს.", event: "task_parts_view" },
 ];
-export function getDecisionTask(id: string | undefined): DecisionTask | undefined {
-  return DECISION_TASKS.find(task => task.id === id);
+const agrotradeTasks = DECISION_TASKS.map(task => task.id === "grass"
+  ? { ...task, title: "ბალახის თიბვა", types: ["BRUSHCUTTER", "LAWN_MOWER"] } : task);
+export const decisionTasks = (agrotrade = false) => agrotrade ? agrotradeTasks : DECISION_TASKS;
+
+export function getDecisionTask(id: string | undefined, agrotrade = false): DecisionTask | undefined {
+  return decisionTasks(agrotrade).find(task => task.id === id);
 }
-export function tasksForType(type: string): DecisionTask[] {
-  return DECISION_TASKS.filter(task => task.types.includes(type));
+export function tasksForType(type: string, agrotrade = false): DecisionTask[] {
+  return decisionTasks(agrotrade).filter(task => task.types.includes(type));
 }
 export interface TaskScope {
   products: Product[];
@@ -70,6 +74,6 @@ export function taskScope(task: DecisionTask, catalog: Pick<Catalog, "product_ty
     .filter(group => group.count > 0);
   return { products, groups };
 }
-export function availableTasks(catalog: Pick<Catalog, "product_types" | "products">) {
-  return DECISION_TASKS.map(task => ({ task, count: taskScope(task, catalog).products.length })).filter(row => row.count > 0);
+export function availableTasks(catalog: Pick<Catalog, "product_types" | "products">, agrotrade = false) {
+  return decisionTasks(agrotrade).map(task => ({ task, count: taskScope(task, catalog).products.length })).filter(row => row.count > 0);
 }

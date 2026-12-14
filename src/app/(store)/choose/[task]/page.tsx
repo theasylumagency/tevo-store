@@ -20,7 +20,7 @@ export function generateStaticParams() { return [...DECISION_TASKS.map(task=>({t
 export async function generateMetadata({ params }: PageProps<"/choose/[task]">): Promise<Metadata> {
   const slug=(await params).task;
   const guide=isAgro() && slug==="plot";
-  const task = getDecisionTask(guide?"soil":slug);
+  const task = getDecisionTask(guide?"soil":slug, isAgro());
   if(guide) return {title:guideTitle,description:"აღწერე შენი ნაკვეთი ხმით ან ტექსტით და შეადარე ტექნიკა სამუშაოს, ზომებისა და ფასის მიხედვით.",alternates:{canonical:"/choose/plot"}};
   if(isAgro() && slug==="soil") return {title:task?.title,description:task?.intro,alternates:{canonical:"/choose/soil"}};
   return task ? { title: task.title + " — ტექნიკის არჩევა", description: task.intro, alternates: { canonical: "/choose/" + task.id } } : {};
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/choose/[task]">):
 async function TaskContent({ params, searchParams }: PageProps<"/choose/[task]">) {
   const slug=(await params).task;
   const guide=isAgro() && slug==="plot";
-  const task = getDecisionTask(guide?"soil":slug);
+  const task = getDecisionTask(guide?"soil":slug, isAgro());
   if (!task) notFound();
   const { catalog } = await getIndex();
   const { products, groups } = taskScope(task, catalog);

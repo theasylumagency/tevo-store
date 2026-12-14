@@ -1,6 +1,6 @@
 import { isShowcaseCatalog, hasStaffReservations, type Catalog, type Product, type RelationType } from "../catalog/types";
 import type { CatalogSearchIndex, SearchDocument } from "../catalog/search";
-import { DECISION_TASKS, type DecisionTask } from "./tasks";
+import { decisionTasks, type DecisionTask } from "./tasks";
 
 export type PanelView = "categories" | "work" | "equipment";
 export const PANEL_VIEWS: readonly PanelView[] = ["categories", "work", "equipment"];
@@ -15,11 +15,11 @@ const secondary: Record<string, Partial<Record<WorkRole, readonly string[]>>> = 
   water: { attachments: ["IRRIGATION_ACCESSORY"] },
   parts: { attachments: ["AGRI_ATTACHMENT", "IRRIGATION_ACCESSORY", "ACCESSORY"], maintenance: ["SPARE_PART", "TIRE", "TUBE", "WHEEL_RIM", "ENGINE", "CONSUMABLE"] },
 };
-export function machineTypes() {
-  return new Set(DECISION_TASKS.filter(task => task.id !== "parts").flatMap(task => task.types));
+export function machineTypes(agrotrade = false) {
+  return new Set(decisionTasks(agrotrade).filter(task => task.id !== "parts").flatMap(task => task.types));
 }
-export function equipmentOptions(index: CatalogSearchIndex): SearchDocument[] {
-  const types = machineTypes();
+export function equipmentOptions(index: CatalogSearchIndex, agrotrade = false): SearchDocument[] {
+  const types = machineTypes(agrotrade);
   return index.products.filter(p => p.brandId && p.model?.trim() && types.has(p.typeId))
     .map(p => p.variantLabel ? { ...p, name: p.variantLabel } : p).sort((a,b)=>a.name.localeCompare(b.name,"ka"));
 }
@@ -83,8 +83,8 @@ const cleanReason = (reason?: string) => reason?.trim() || null;
 /** Only explicit published relations. An accessory's fits -> exact machine ID
  * is direct catalog evidence; a machine's accessory/spare_part/consumable is
  * related but not proof of fit. same_size is never fit. No brand/type inference. */
-export function equipmentResult(catalog: Catalog, id: string, availableMedia: ReadonlySet<string> = new Set()): EquipmentResult | null {
-  const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes().has(p.product_type));
+export function equipmentResult(catalog: Catalog, id: string, availableMedia: ReadonlySet<string> = new Set(), agrotrade = false): EquipmentResult | null {
+  const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes(agrotrade).has(p.product_type));
   if (!machine || !machine.model || !machine.brand) return null;
   const candidates = new Map<string, EquipmentCandidate>();
   const rank: Record<EquipmentEvidence, number> = { fits: 4, same_size: 3, parameter: 2, related: 1 };

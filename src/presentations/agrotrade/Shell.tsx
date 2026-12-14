@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { DeliveryNotice } from "@/components/DeliveryNotice";
 import { Suspense, type ReactNode } from "react";
+import { PickerLink } from "./FarmerPaths";
 import { Brand } from "./Brand";
 import type { ShellProps } from "@/presentations/contracts";
 import css from "./store.module.css";
@@ -22,7 +23,7 @@ export function AgrotradeHeader({ browsing, review, contact, children }: { brows
           <DeliveryNotice compactClass={css.shipping}/>
         </Suspense>
         <nav aria-label="მაღაზიის გვერდები">
-          <Link href="/choose/parts">ნაწილები</Link><Link href="/help">როგორ შევარჩიო</Link>
+          <PickerLink equipment>ნაწილები</PickerLink><Link href="/help">როგორ შევარჩიო</Link>
           <Link href="/info/warranty">სერვისი</Link><Link href="/info/contact">კონტაქტი</Link>
         </nav>
         {contact.phone && <a className={css.phone} href={contact.phone.href}>

@@ -13,7 +13,7 @@ export type Machine = { id: string; name: string; parts: Part[] };
 
 /** An exact published part → machine link is required. Sizes and model codes alone cannot establish fit. */
 export function machineMenu(products: Product[], sourceKind: string) {
-  const types = machineTypes();
+  const types = machineTypes(true);
   const labels = variantLabels(products);
   const models = new Map<string, Machine>();
   for (const p of products) {

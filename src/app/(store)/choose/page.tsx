@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "ტექნიკის არჩ�
 
 async function TaskDirectory() {
   const { catalog } = await getIndex();
-  const tasks = availableTasks(catalog).filter(({task})=>task.id!=="parts");
+  const tasks = availableTasks(catalog, getStorefrontPresentation()==="agrotrade").filter(({task})=>task.id!=="parts");
   return <div className={css.page}>
     <DecisionSignals events={["task_directory_view"]} />
     <header className={css.heading}><h1 className={ui.pageTitle}>რა სამუშაოს გეგმავ?</h1>

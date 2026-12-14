@@ -41,6 +41,7 @@ function ComparisonSave({ product }: { product: ChoiceProduct }) {
 /** Native focus scrolling does not account for sticky table headings. */
 function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
   const region = event.currentTarget;
+  if (getComputedStyle(region).overflow === "visible") return;
   const control = event.target;
   if (!(control instanceof HTMLElement) || control === region) return;
   const reveal = () => {
@@ -67,10 +68,11 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
   requestAnimationFrame(reveal);
 }
 
-export function CompareView({ sharedIds, initial, trimmed = false, showRelativeDifferences = false }: {
+export function CompareView({ sharedIds, initial, compactPair = false, trimmed = false, showRelativeDifferences = false }: {
   sharedIds?: string[];
   initial?: ChoiceResult;
   trimmed?: boolean;
+  compactPair?: boolean;
   showRelativeDifferences?: boolean;
 }) {
   const choices = useChoices();
@@ -94,6 +96,7 @@ export function CompareView({ sharedIds, initial, trimmed = false, showRelativeD
   const differencesActive = differencesOnly && products.length > 1;
   const shownRows = differencesActive ? rows.filter((row) => row.different) : rows;
   const waiting = !shared && !choices.ready || loading && !result;
+  const compact = compactPair && sameType && products.length === 2;
   const comparable = !waiting && !error && sameType && products.length >= 2;
   useDecisionSignals(error ? ["compare_lookup_failed"] : comparable ? ["compare_ready"] : []);
 
@@ -120,7 +123,7 @@ export function CompareView({ sharedIds, initial, trimmed = false, showRelativeD
     }
   }
 
-  return <div className={css.page} data-choice-comparison data-relative-differences={showRelativeDifferences ? "" : undefined}>
+  return <div className={compact ? css.page + " " + css.pair : css.page} data-choice-comparison data-relative-differences={showRelativeDifferences ? "" : undefined}>
     <header className={css.heading}>
       <h1 ref={headingRef} tabIndex={-1} className={ui.pageTitle}>პროდუქტების შედარება</h1>
       <p className={ui.lead}>შეადარე ერთი ტიპის ოთხ პროდუქტამდე. განსხვავებები მონიშნულია; შეუვსებელი მახასიათებელი ნიშნავს, რომ ინფორმაცია მითითებული არ არის.</p>
@@ -179,7 +182,7 @@ export function CompareView({ sharedIds, initial, trimmed = false, showRelativeD
               </div>}
               <div>
                 {showRelativeDifferences && products.length > 1 && <p className={css.baselineNote}>სხვაობა პროცენტებში დათვლილია პირველ სვეტთან მიმართებით. მეტი ან ნაკლები ავტომატურად უკეთესს არ ნიშნავს.</p>}
-                <p id={`${regionId}-hint`} className={css.scrollHint}>ცხრილი გადაადგილდება ჰორიზონტალურად და ვერტიკალურად; პროდუქტის სახელი და მახასიათებლის დასახელება ადგილზე რჩება. კლავიატურით: მონიშნე ცხრილი და გამოიყენე ისრები.</p>
+                <p id={`${regionId}-hint`} className={css.scrollHint}>{compact ? "განსხვავებული მონაცემები ფერითაა მონიშნული." : "ცხრილი გადაადგილდება ჰორიზონტალურად და ვერტიკალურად; პროდუქტის სახელი და მახასიათებლის დასახელება ადგილზე რჩება. კლავიატურით: მონიშნე ცხრილი და გამოიყენე ისრები."}</p>
                 <div className={css.tableRegion} role="region" aria-label="პროდუქტების მახასიათებლების შედარება" aria-describedby={`${regionId}-hint`} tabIndex={0} onFocusCapture={revealFocusedControl}>
                   <table className={css.table} style={{ "--comparison-columns": products.length } as CSSProperties}>
                     <caption className="sr-only">{products.length} პროდუქტის ფასი, ხელმისაწვდომობა და ტექნიკური მახასიათებლები</caption>

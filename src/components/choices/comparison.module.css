@@ -72,3 +72,31 @@
 .page[data-relative-differences] .photo { background: #fff; border: 1px solid var(--line); }
 .page[data-relative-differences] .columnModel { font-family: var(--rodo-mono); }
 .page[data-relative-differences] .table { font-variant-numeric: tabular-nums; }
+
+/* One shared row heading above the two values, keeping their order and native table markup. */
+@media (max-width: 700px) {
+  .pair .scrollHint { display:none; }
+  .pair .tableRegion { overflow:visible; max-height:none; scrollbar-gutter:auto; scroll-padding:0; }
+  .pair .table { min-width:0; display:block; }
+  .pair .table colgroup, .pair .corner { display:none; }
+  .pair .table thead, .pair .table tbody { display:block; }
+  .pair .table thead { position:sticky; top:0; z-index:2; background:var(--surface); }
+  .pair .table tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pair .table .rowHeading { position:static; width:auto; grid-column:1/-1; padding:.4rem .6rem; border-right:0; color:var(--accent); font-size:.79rem; font-weight:650; }
+  .pair .table th, .pair .table td { min-width:0; padding:.5rem .55rem; }
+  .pair .table thead th { position:static; }
+  .pair .columnTitle { gap:0; }
+  .pair .columnTitle a { font-size:.86rem; line-height:1.4; min-height:2.8em; -webkit-line-clamp:unset; }
+  .pair .columnModel { display:none; }
+  .pair .remove { font-size:.78rem; }
+  .pair .photo { height:6rem; aspect-ratio:auto; }
+  .pair .photo span { padding:.1rem; font-size:.74rem; }
+  .pair .overview, .pair .saveControl { grid-template-columns:minmax(0,1fr); }
+  .pair .overview :is(.openProduct,.save) { padding:.38rem .18rem; font-size:.78rem; white-space:normal; text-align:center; }
+  .pair .table .different td { font-weight:600; }
+  .pair .toolbarActions { gap:.2rem .4rem; }
+  .pair .toolbarActions > button { padding-inline:.5rem; font-size:.8rem; }
+}
+@media (max-width:700px) and (max-height:500px) {
+  .pair .table thead { position:static; }
+}

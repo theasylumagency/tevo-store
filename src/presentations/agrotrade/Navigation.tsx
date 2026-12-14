@@ -14,7 +14,7 @@ export function AgrotradeNavigation({ storeName, searchIndex, catalogOpen, dialo
         aria-expanded={catalogOpen} aria-controls={catalogOpen ? dialogId : undefined} onClick={onOpenCatalog}>
         <GridIcon size={19}/><span>კატალოგი</span>
       </button>
-      <div className={css.search}><SearchBox index={searchIndex} storefront="agrotrade"/></div>
+      <div className={css.search}><SearchBox inputId="agrotrade-search" index={searchIndex} storefront="agrotrade"/></div>
       <div className={css.choices}><ChoiceLinks/></div>
       <div className={css.cart}><CartLink/></div>
     </div>

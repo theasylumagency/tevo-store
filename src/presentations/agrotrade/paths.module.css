@@ -1,0 +1,38 @@
+.paths { display:flex; align-items:stretch; padding-block:clamp(.65rem,1.35vw,1.25rem); }
+.paths a {
+  display:flex; align-items:center; flex:1 1 0; min-width:0; gap:clamp(.6rem,1.1vw,1.25rem);
+  padding:.25rem clamp(.75rem,2vw,2rem); color:var(--pine); line-height:1.5;
+}
+.paths a:first-child { padding-left:0; }
+.paths a:last-child { padding-right:0; }
+.paths a + a { border-left:1px solid var(--line); }
+.paths a > svg { flex:none; color:var(--green); }
+.paths a > svg:last-child { margin-left:auto; width:1.12rem; }
+.paths strong { font-size:clamp(.92rem,1.15vw,1.1rem); font-weight:670; display:block; }
+.paths small { font-size:clamp(.77rem,.92vw,.92rem); display:block; margin-top:.18rem; color:var(--ink-2); }
+.paths a:hover strong { text-decoration:underline; text-underline-offset:.22em; }
+.paths a:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+@media(max-width:1050px) {
+  .paths a > svg:last-child,.paths small { display:none; }
+  .paths a { justify-content:center; min-height:46px; }
+  .paths a > svg:first-child { width:1.85rem; height:auto; }
+}
+@media(max-width:695px) {
+  .paths { padding-block:.54rem; }
+  .paths a { padding:.12rem .3rem; gap:.18rem; flex-direction:column; text-align:center; }
+  .paths a:first-child,.paths a:last-child { padding-inline:.3rem; }
+  .paths strong { font-size:clamp(.76rem,3.35vw,.94rem); max-width:6em; line-height:1.43; text-wrap:balance; }
+  .paths a > svg:first-child { width:1.55rem; }
+}
+
+.terms { border-top:1px solid var(--line); margin-top:1.2rem; padding-top:1.1rem; font-size:.91rem; line-height:1.6; }
+.terms > div { display:flex; align-items:center; justify-content:space-between; gap:.25rem 1rem; flex-wrap:wrap; }
+.terms b { color:var(--pine); font-size:1.05rem; }
+.terms p { color:var(--ink-2); font-size:.83rem; margin-top:.22rem; }
+.terms p span { white-space:nowrap; }
+.terms nav { margin-top:.75rem; }
+.terms nav a { display:flex; gap:.75rem; align-items:center; justify-content:space-between; min-height:44px; padding:.48rem 0; color:var(--pine); font-weight:550; border-bottom:1px solid var(--line); }
+.terms a:hover, .terms a:focus-visible { text-decoration:underline; text-underline-offset:.24em; }
+.terms svg { flex:none; width:1rem; }
+.terms .policies { justify-content:flex-start; padding-top:.6rem; }
+.policies a { display:flex; align-items:center; min-height:44px; font-size:.82rem; color:var(--ink-2); text-decoration:underline; text-underline-offset:.24em; }

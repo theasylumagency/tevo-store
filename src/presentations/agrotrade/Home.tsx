@@ -20,6 +20,8 @@ import { t } from "@/i18n";
 import { Arrow } from "./Brand";
 import { FieldCatalog } from "./FieldCatalog";
 import { catalogPage, tireSizes } from "./catalog";
+import { FarmerPaths } from "./FarmerPaths";
+import { availableTasks } from "@/lib/decisions/tasks";
 import { PartsLink } from "./PartsLink";
 import css from "./store.module.css";
 
@@ -131,16 +133,19 @@ export async function AgrotradeHome({ model }: { model: HomePresentationModel })
   const { doc, categories, sections, primaryOffer } = model;
   const { catalog, visible, types } = await getIndex();
   const tire = types.get("TIRE");
+  const tasks = availableTasks(catalog, true).map(({task}) => task.id);
+  const machines = machineMenu(visible, catalog.source.kind);
   const hasCatalog = sections.some(s => s.key === "catalog");
   const other = sections.filter(s => s.key !== "picks" && s.key !== "catalog" && !(primaryOffer && s.key === "offer"));
   return <div className={css.home} data-home-presentation="agrotrade" data-home-renderer="agrotrade">
+    <FarmerPaths plot={tasks.includes("soil")} work={tasks.some(id => id !== "parts")} parts={!!machines.length}/>
     <Introduction model={model}/>
     {primaryOffer && <HomeSections model={{...model, sections: sections.filter(s => s.key === "offer")}}
       afterPrimaryOffer={null} offerIsPageHeading={false}/>}
     {hasCatalog && (categories.length ? <FieldCatalog key={categories.map(c => c.id).join(",")}
       pages={categories.map(catalogPage)} title={doc.catalogTitle.trim() || "კატეგორიები"}/> :
       <p>კატალოგი მზადდება. პროდუქტის შესახებ შეგიძლია <Link href="/info/contact">დაგვიკავშირდე</Link>.</p>)}
-    <Parts machines={machineMenu(visible, catalog.source.kind)} sizes={tireSizes(visible)} href={tire?.facets.includes("tire_size") ? "/catalog/" + toSlug(tire.category) + "/tire" : undefined}/>
+    <Parts machines={machines} sizes={tireSizes(visible)} href={tire?.facets.includes("tire_size") ? "/catalog/" + toSlug(tire.category) + "/tire" : undefined}/>
     <Suspense><SeasonalShelf model={model}/></Suspense>
     <HomeSections model={{...model, sections: other}} afterPrimaryOffer={null} offerIsPageHeading={false}/>
     <nav className={css.readMore} aria-label="შერჩევა და მომსახურება">

@@ -4,7 +4,7 @@ import { useEquipment } from "@/components/badges/EquipmentSelection";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogSearchIndex } from "@/lib/catalog/search";
-import { DECISION_TASKS, getDecisionTask } from "@/lib/decisions/tasks";
+import { decisionTasks, getDecisionTask } from "@/lib/decisions/tasks";
 import { equipmentOptions, readBudget, workGroups, budgetThresholds, type EquipmentResult, type WorkNeed } from "@/lib/decisions/mega-panel";
 import { CategoryIcon, ChevronIcon } from "@/components/StoreIcons";
 import { reportDecisionEvent } from "@/lib/analytics/client";
@@ -15,14 +15,14 @@ import css from "./mega-panel.module.css";
 
 type Close=()=>void;
 export function WorkView({index,initialTask,close,openEquipment,maxQuantity,soilGuide}:{soilGuide?:boolean;index:CatalogSearchIndex;initialTask?:string;close:Close;openEquipment:(task:string)=>void;maxQuantity:number}) {
-  const tasks=DECISION_TASKS.filter(t=>t.id!=="parts"&&workGroups(t,index,"all",null).length>0);
+  const tasks=decisionTasks(soilGuide).filter(t=>t.id!=="parts"&&workGroups(t,index,"all",null).length>0);
   const [taskId,setTaskId]=useState(initialTask&&tasks.some(t=>t.id===initialTask)?initialTask:"");
   const [detail,setDetail]=useState(Boolean(taskId));
   const [need,setNeed]=useState<WorkNeed>("all");
   const [rawBudget,setBudget]=useState("");
   const contentRef=useRef<HTMLDivElement>(null);
   const railRef=useRef<HTMLElement>(null);
-  const task=getDecisionTask(taskId);
+  const task=getDecisionTask(taskId,soilGuide);
   const budget=need==="machine"?readBudget(rawBudget):null;
   const roles=task?workGroups(task,index,need,budget??null):[];
   function selectTask(id:string) {
@@ -96,22 +96,22 @@ const headings = [
   { evidence: "related", title: "კატალოგში დაკავშირებული ნაწილები", text: "თავსებადობა დასაზუსტებელია." },
 ] as const;
 type EquipmentState = { id: string; result: EquipmentResult | null; error: "missing" | "failed" | null };
-export function EquipmentView({ index, close, modelId, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; modelId?:string; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
-  const options = useMemo(()=>equipmentOptions(index),[index]);
+export function EquipmentView({ index, close, modelId, initialQuery, agrotrade, initialBrand, taskContext, maxQuantity, contactAvailable }: { index: CatalogSearchIndex; close: Close; agrotrade?:boolean; initialQuery?:string; modelId?:string; initialBrand?:string; taskContext?:string; maxQuantity:number; contactAvailable:boolean }) {
+  const options = useMemo(()=>equipmentOptions(index,agrotrade),[index,agrotrade]);
   const brands = useMemo(()=>[...new Map(options.map(p=>[p.brandId!,p.brandName ?? p.brandId!])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"ka")),[options]);
   const equipment = useEquipment();
   const saved = equipment.saved;
   const [brand, setBrand] = useState(initialBrand && brands.some(([id])=>id===initialBrand)?initialBrand:"");
-  const initial = options.find(p => p.id === (modelId ?? equipment.active) && (!initialBrand || p.brandId === initialBrand) &&
-    (!taskContext || getDecisionTask(taskContext)?.types.includes(p.typeId)));
+  const initial = initialQuery ? undefined : options.find(p => p.id === (modelId ?? equipment.active) && (!initialBrand || p.brandId === initialBrand) &&
+    (!taskContext || getDecisionTask(taskContext,agrotrade)?.types.includes(p.typeId)));
   const [id, setLocalId] = useState(initial?.id ?? "");
   function setId(value: string) {
     setLocalId(value);
     equipment.select(value);
   }
-  const task=getDecisionTask(taskContext);
+  const task=getDecisionTask(taskContext,agrotrade);
   const [type,setType]=useState(task?.types.length===1?task.types[0]:"");
-  const [query,setQuery]=useState("");
+  const [query,setQuery]=useState(initialQuery ?? "");
   const [detail,setDetail]=useState(Boolean(modelId && initial));
   const resultRef=useRef<HTMLDivElement>(null);
   const controlRef=useRef<HTMLSelectElement>(null);
@@ -149,7 +149,8 @@ export function EquipmentView({ index, close, modelId, initialBrand, taskContext
   }
   return <div className={css.equipment} data-testid="mega-equipment" data-detail={detail}>
     <div className={css.equipmentControls}>
-      <header className={css.heading}><h3>რა ტექნიკა გაქვს?</h3>{task&&task.id!=="parts"&&<p>სამუშაო: {task.title}</p>}<p>მოძებნე ზუსტი მოდელი.</p></header>
+      <header className={css.heading}><h3>რა ტექნიკა გაქვს?</h3>{task&&task.id!=="parts"&&<p>სამუშაო: {task.title}</p>}<p>მოძებნე ზუსტი მოდელი.</p>
+        {agrotrade && <Link href="/choose/parts#task-products" onNavigate={close} className={ui.quietAction}>ყველა ნაწილი და დანადგარი</Link>}</header>
       {saved.length>0 && <div className={css.fieldset}><h4 className="font-semibold">შენახული ტექნიკა</h4>
         {saved.map(value=><div className="flex items-center gap-2" key={value}><button type="button" className={css.savedButton} aria-pressed={id===value} onClick={()=>select(value)}>{options.find(p=>p.id===value)?.name ?? "მოდელი მიმდინარე სიაში აღარ ჩანს"}</button>
           <button type="button" className={css.remove} aria-label={"ამოღება: " + (options.find(p=>p.id===value)?.name ?? "მოდელი")} onClick={()=>persist(value, false)}>ამოღება</button></div>)}

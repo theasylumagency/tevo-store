@@ -181,7 +181,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
               <WorkView soilGuide={presentation==="agrotrade"} index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
             </div>}
             {open && <div hidden={view!=="equipment"} className={view==="equipment"?mega.pane:undefined}>
-              <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
+              <EquipmentView agrotrade={presentation==="agrotrade"} initialQuery={panel?.selection?.modelQuery} key={panel?.selection?.modelQuery??panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
             </div>}
             <nav aria-label="მომხმარებლის დახმარება" className={mega.help}>
               <StoreCatalogLink onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</StoreCatalogLink>

@@ -1,3 +1,4 @@
+import { farmBudget } from "./agrotrade-search";
 import { DECISION_TASKS, getDecisionTask } from "../decisions/tasks";
 import type { CatalogSearchIndex } from "./search";
 
@@ -30,22 +31,24 @@ export function knownIntent(query: string) {
 }
 
 // Numeric identifiers, recognised brands and explicit preferences survive interpretation.
-export function intentProducts(index: CatalogSearchIndex, id: string, query: string, scope: string[]) {
-  const types = getDecisionTask(id)?.types ?? [];
+export function intentProducts(index: CatalogSearchIndex, id: string, query: string, scope: string[], agrotrade = false) {
+  const types = getDecisionTask(id, agrotrade)?.types ?? [];
   const q = query.toLowerCase();
   const tokens = new Set(q.split(/[^\p{L}\p{N}.-]+/u));
   const budget = q.match(/(\d+(?:[.,]\d+)?)\s*(?:ლარამდე|₾\s*[-–]?მდე)/);
+  const ceiling = agrotrade ? farmBudget(query) : budget ? Number(budget[1].replace(",", ".")) : undefined;
   const hp = q.match(/(\d+(?:[.,]\d+)?)\s*[-–]?\s*(?:ცხ\.?\s*ძ|ცხენის|ცხენიან)/);
   const models = index.products.filter(p => p.model && tokens.has(p.model.toLowerCase())).map(p => p.model);
   const brands = index.brands.filter(b => [b.name, b.nameKa].some(name => name && q.includes(name.toLowerCase())));
   const candidates = new Set(scope);
   return index.products.filter(p => {
     if (id !== "plough" && id !== "parts" && ((models.length && !models.includes(p.model)) || (brands.length && !brands.some(b => b.id === p.brandId)))) return false;
-    if (budget && (p.price === null || p.price > Number(budget[1].replace(",", ".")))) return false;
+    if (ceiling !== undefined && (p.price === null || p.price > ceiling)) return false;
     if (hp && id !== "parts" && id !== "plough" && p.powerHp !== Number(hp[1].replace(",", "."))) return false;
     if (id === "compare") return candidates.has(p.id);
     if (id === "plough") return p.typeId === "AGRI_ATTACHMENT" && p.name.includes("გუთან");
     if (id === "thick" || id === "thin") return p.typeId === "MOTOBLOCK" && p.shaft === (id === "thick" ? "მსხვილღერძიანი" : "წვრილღერძიანი");
+    if (agrotrade && id === "grass" && /გაზონ/.test(q)) return p.typeId === "LAWN_MOWER";
     return types.includes(p.typeId);
   });
 }

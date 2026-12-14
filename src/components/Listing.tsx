@@ -9,7 +9,10 @@ import { activeFilterCount, listingHref, withoutFilters, type FacetRecord } from
 import type { Product, ProductType } from "@/lib/catalog";
 import { t } from "@/i18n";
 import { SearchObservation } from "./analytics/SearchObservation";
-import { DECISION_TASKS } from "@/lib/decisions/tasks";
+import { PickerLink } from "@/presentations/agrotrade/FarmerPaths";
+import { plotFromSearch } from "@/presentations/agrotrade/search-plot";
+import { describesPlot, partsQuery, workGuide } from "@/lib/catalog/agrotrade-search";
+import { decisionTasks } from "@/lib/decisions/tasks";
 import { comparisonHref, MAX_COMPARE } from "@/lib/choices/types";
 import { intentLabel } from "@/lib/catalog/search-intent";
 import { Filters } from "./Filters";
@@ -26,7 +29,9 @@ export async function Listing({ base, types, pathname, searchParams }: {
 }) {
   const [{ catalog, brands }, params] = await Promise.all([getIndex(), searchParams]);
   const stockFilter = getStore().id === "agrotrade" && isShowcaseCatalog(catalog) && !catalog.source.preview;
+  const agrotrade = getStorefrontPresentation() === "agrotrade";
   const query = parseQuery(params, catalog, stockFilter);
+  if (agrotrade && pathname === "/search") query.agrotrade = true;
   const search = getSearchResult(base, query, catalog);
   const products = applyQuery(base, query, catalog);
   const facets = buildFacets(base, types, query, catalog, brands, stockFilter);
@@ -53,6 +58,11 @@ export async function Listing({ base, types, pathname, searchParams }: {
   const corrections = query.q && search.correction && search.correction.toLowerCase() !== query.q.toLowerCase();
   const isSearch = pathname === "/search" && Boolean(query.q);
   const viewKey = listingHref(pathname, query);
+  const showGuide = agrotrade && isSearch && !query.exact;
+  const guide = showGuide && search.total ? workGuide(search.intent, availableTypes.length === 1 ? availableTypes[0].id : undefined) : undefined;
+  const plot = showGuide && (guide?.href === "/choose/plot" || (describesPlot(query.q!) && !search.intent))
+    && base.some(p=>p.product_type==="MOTOBLOCK");
+  const part = showGuide ? partsQuery(query.q!) : undefined;
 
   return (
     <>
@@ -61,6 +71,12 @@ export async function Listing({ base, types, pathname, searchParams }: {
       {isSearch && query.q && <SearchObservation query={query.q}
         method={search.namedType ? "named-type" : search.recognized ? (query.guess ? "model/recognized" : "recognized") : search.intent ? (query.meaning ? "model/" : "") + search.intent : corrections ? "corrected" : search.total ? "direct" : "empty"}
         count={products.length} shown={products.slice(0, 12).map(p => p.id)} />}
+      {showGuide && (guide || plot || part || search.intent === "parts") && <div className={ui.actions} style={{marginBottom:"1rem"}}>
+        {part || search.intent === "parts"
+          ? <PickerLink equipment code={part?.model} className={ui.secondaryAction}>იპოვე ნაწილი მოდელის მიხედვით</PickerLink>
+          : plot ? <Link href={plotFromSearch(query.q!)} className={ui.secondaryAction}>შერჩევა ნაკვეთის მიხედვით</Link>
+          : guide && <Link href={guide.href} className={ui.secondaryAction}>{guide.label}</Link>}
+      </div>}
       {isSearch && search.namedType && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3 text-sm">
         <span>ნაპოვნია კატეგორია · <strong>{search.namedType.type.label}</strong></span>
         {search.recognized?.missingBrand && <span>{search.recognized.missingBrand.label}-ის {search.namedType.type.label.toLowerCase()} არ გვაქვს. ქვემოთ ყველა ვარიანტია.</span>}
@@ -77,7 +93,7 @@ export async function Listing({ base, types, pathname, searchParams }: {
         <Link className="mt-1 inline-block text-accent underline" href={listingHref(pathname, { ...query, exact: true })}>მხოლოდ ჩემი სიტყვებით ძებნა</Link>
       </div>}
       {isSearch && search.intent && <div className="mb-4 rounded-xl border border-line p-3 text-sm">
-        <p className="font-semibold">{intentLabel(search.intent)}</p>
+        <p className="font-semibold">{agrotrade && search.intent === "grass" ? "ბალახის თიბვა" : intentLabel(search.intent)}</p>
         {search.intent === "compare" && <p>{products.length
           ? "ეს ვარიანტები ნახე ძიებამდე. შეადარე მათი ფასი და გამოქვეყნებული მახასიათებლები."
           : "რომელ მოდელებს ადარებ? ჩაწერე მოდელი ან აირჩიე პროდუქტები კატალოგში."}</p>}
@@ -105,16 +121,18 @@ export async function Listing({ base, types, pathname, searchParams }: {
             <p className={ui.stateCopy}>{query.q ? (search.total ? t("search.no_results_filters") : t("search.no_results_query", { q: query.q })) : t("listing.empty_help")}</p>
             {isSearch && !search.total && !query.exact && !search.intent && <div className="my-4">
               <p className="font-semibold">რა სამუშაოს გეგმავ?</p>
-              <div className="mt-2 flex flex-wrap gap-2">{DECISION_TASKS.filter(task => task.types.some(id => base.some(p => p.product_type === id))).map(task =>
-                <Link key={task.id} href={"/choose/" + task.id + "#task-products"} className={ui.secondaryAction}>{task.title}</Link>)}</div>
+              <div className="mt-2 flex flex-wrap gap-2">{decisionTasks(agrotrade).filter(task => task.types.some(id => base.some(p => p.product_type === id))).map(task =>
+                agrotrade && task.id === "parts" ? <PickerLink key={task.id} equipment className={ui.secondaryAction}>ნაწილის პოვნა</PickerLink> :
+                <Link key={task.id} href={agrotrade && task.id === "soil" ? "/choose/plot" : "/choose/" + task.id + "#task-products"} className={ui.secondaryAction}>{task.title}</Link>)}</div>
             </div>}
             <div className={ui.actions}>
               {filtered && <Link href={clearHref} className={ui.primaryAction}>{t("listing.reset")}</Link>}
-              {query.q && (getStorefrontPresentation() === "rodo"
+              {query.q && (agrotrade ? <a href="#agrotrade-search" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</a> : getStorefrontPresentation() === "rodo"
                 ? <a href="#rodo-search-query" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</a>
                 : <Link href="/search" className={filtered ? ui.secondaryAction : ui.primaryAction}>{t("search.edit")}</Link>)}
               <StoreCatalogLink className={filtered || query.q ? ui.quietAction : ui.primaryAction}>{t("search.catalog")}</StoreCatalogLink>
-              {pathname === "/search" && query.q && <Link href="/choose" className={ui.quietAction}>სცადე არჩევა სამუშაოს მიხედვით</Link>}
+              {agrotrade && isSearch && !search.total && <Link href="/info/contact" className={ui.secondaryAction}>დაუკავშირდი მაღაზიას</Link>}
+              {!agrotrade && pathname === "/search" && query.q && <Link href="/choose" className={ui.quietAction}>სცადე არჩევა სამუშაოს მიხედვით</Link>}
             </div>
           </div>
         )}

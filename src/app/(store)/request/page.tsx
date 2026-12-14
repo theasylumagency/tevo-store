@@ -6,6 +6,7 @@ import { getStore } from "@/config/store";
 import { readPublication } from "@/lib/catalog/published";
 import { newRequestToken } from "@/lib/requests/service";
 import type { RequestDelivery } from "@/lib/requests/model";
+import { productQuestion } from "@/presentations/agrotrade/product-questions";
 import { RequestForm } from "@/components/requests/RequestForm";
 import ui from "@/components/storefront/foundation.module.css";
 
@@ -24,7 +25,8 @@ async function RequestContent({ searchParams }: PageProps<"/request">) {
   </section>;
   const initialDelivery: RequestDelivery = sp.delivery === "delivery" && store.deliveryMethods.includes("delivery") ? "delivery"
     : sp.delivery === "pickup" && store.deliveryMethods.includes("pickup") ? "pickup" : "undecided";
-  return <RequestForm key={product?.id ?? "cart"} product={product ? { productId: product.id, name: product.name, slug: product.slug } : null}
+  const initialQuestion = product && store.id === "agrotrade" ? productQuestion(sp.topic) : "";
+  return <RequestForm key={(product?.id ?? "cart") + initialQuestion} initialQuestion={initialQuestion} product={product ? { productId: product.id, name: product.name, slug: product.slug } : null}
     token={newRequestToken()} methods={store.deliveryMethods} maxQuantity={store.maxQuantityPerLine} initialDelivery={initialDelivery} />;
 }
 

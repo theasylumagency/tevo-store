@@ -28,6 +28,7 @@ export type SortKey = "default" | "price_asc" | "price_desc" | "name";
 export const SORTS: SortKey[] = ["default", "price_asc", "price_desc", "name"];
 
 export interface ListingQuery {
+  agrotrade?: boolean;
   filters: Record<string, string[]>;
   priceFrom?: number;
   priceTo?: number;
@@ -134,7 +135,7 @@ export function getSearchResult(products: Product[], q: ListingQuery, catalog: C
   if (!index) { index = createSearchIndex(catalog, products); indexes.set(products, index); }
   if (!q.q) return { query: "", products: index.products.map((item) => ({ item, score: 0, match: "exact" })),
     total: index.products.length, correction: null, types: index.types, categories: index.categories };
-  return searchCatalog(index, q.q, { exact: q.exact, meaning: q.meaning, scope: q.scope, guess: q.guess });
+  return searchCatalog(index, q.q, { agrotrade: q.agrotrade, exact: q.exact, meaning: q.meaning, scope: q.scope, guess: q.guess });
 }
 
 export function applyQuery(products: Product[], q: ListingQuery, catalog: Catalog) {

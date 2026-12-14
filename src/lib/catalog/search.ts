@@ -1,3 +1,4 @@
+import { farmWork, farmBudget, partsQuery } from "./agrotrade-search";
 import { variantLabels } from "./variant-labels";
 import type { Catalog, Product } from "./types";
 import { intentProducts, knownIntent, isIntent, MAX_QUERY } from "./search-intent";
@@ -481,7 +482,7 @@ function likelyBrand(index: CatalogSearchIndex, products: SearchDocument[], name
 }
 
 /** Same deterministic matching for server result pages and client suggestions. */
-export function searchCatalog(index: CatalogSearchIndex, input: string, options: { limit?: number; exact?: boolean; meaning?: string; scope?: string[]; guess?: { type?: string; brand?: string } } = {}): CatalogSearchResult {
+export function searchCatalog(index: CatalogSearchIndex, input: string, options: { agrotrade?: boolean; limit?: number; exact?: boolean; meaning?: string; scope?: string[]; guess?: { type?: string; brand?: string } } = {}): CatalogSearchResult {
   const query = input.trim();
   const result: CatalogSearchResult = { query, products: [], total: 0, correction: null, types: [], categories: [] };
   const tokens = words(query).map(term);
@@ -489,7 +490,15 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
   const prepared = prepare(index);
   let matches = tokens.length <= 12 ? rank(prepared.products, tokens) : [];
   let effective = tokens;
-  const local = options.exact ? undefined : knownIntent(query);
+  const agro = options.agrotrade && !options.exact;
+  const equipment = agro ? partsQuery(query) : undefined;
+  const budget = agro ? farmBudget(query) : undefined;
+  const work = agro && !equipment ? farmWork(query) ?? farmWork(georgianKeys(query)) : undefined;
+  // Keep a model, part code or tyre size intact instead of broadening it to a whole job.
+  const hasCode = agro && /[a-z][-_.]?\d|\d[-_.]?[a-z]|\d[.,]\d+[-x]\d|\d{6}/i.test(query);
+  if (hasCode && !matches.length && (work || equipment || knownIntent(query))) return result;
+  const local = options.exact || hasCode ? undefined : work ?? knownIntent(query) ??
+    (agro && budget !== undefined && /მოტობლოკ/.test(query) && !/ნაწილ|არ მინდა/.test(query) ? "soil" : undefined);
   // Conversational requests: keep what names the catalog, ignore the rest. Exact forms before typo correction.
   const recognizeInto = (fuzzy: boolean) => {
     const found = recognize(index, prepared, tokens, fuzzy);
@@ -537,15 +546,17 @@ export function searchCatalog(index: CatalogSearchIndex, input: string, options:
           href: type ? type.href + "?" + new URLSearchParams({ brand: brand.id }) : "/search?" + new URLSearchParams({ q: brand.name }) } } : {}) };
     }
   }
-  const facetRequest = (local === "thick" || local === "thin") && !matches.some(m =>
-    identifier(query) === identifier(m.item.name) || m.item.model && identifier(query) === identifier(m.item.model));
-  if ((!matches.length || facetRequest) && !options.exact) {
+  const interpret = local === "thick" || local === "thin" || (work && !hasCode);
+  const override = interpret && !matches.some(({ item }) =>
+    [item.name, item.model, ...item.codes].some(field => field && identifier(field) === identifier(query)));
+  if ((!matches.length || override) && !options.exact) {
     const id = local ?? options.meaning;
     if (isIntent(id)) {
       result.intent = id;
-      matches = intentProducts(index, id, query, options.scope ?? []).map(item => ({ item, score: 0, match: "intent" }));
+      matches = intentProducts(index, id, query, options.scope ?? [], options.agrotrade).map(item => ({ item, score: 0, match: "intent" }));
     }
   }
+  if (budget !== undefined) matches = matches.filter(({item}) => item.price !== null && item.price <= budget);
   result.total = matches.length;
   result.types = taxonResults(index.types, matches, "typeId", effective);
   result.categories = taxonResults(index.categories, matches, "categoryId", effective);

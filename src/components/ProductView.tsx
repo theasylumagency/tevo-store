@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ProductTerms } from "@/presentations/agrotrade/ProductTerms";
 import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
@@ -53,9 +55,12 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const browsing = store.id === "agrotrade" && !hasStaffReservations(catalog);
   const purchaseBlocked = browsing || (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
   const rodo = getStorefrontPresentation() === "rodo";
-  const highlights = productHighlights(p, rodo ? 4 : 2);
+  const agro = getStorefrontPresentation() === "agrotrade" && store.id === "agrotrade" && !preview;
+  const machine = machineTypes(agro).has(p.product_type);
+  const featured = rodo || agro;
+  const highlights = productHighlights(p, featured ? 4 : 2);
   const compatibility = productCompatibility(p, catalog);
-  const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
+  const tasks = tasksForType(p.product_type, agro).filter(task=>task.id!=="parts");
   const Title = preview ? "h2" : "h1";
 
   return (
@@ -73,7 +78,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>
           {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
           <Title className={ui.pageTitle}>{p.name}</Title>
-          {!preview && p.brand && p.model?.trim() && machineTypes().has(p.product_type) && <EquipmentPartsButton id={p.id}/>}
+          {!preview && p.brand && p.model?.trim() && machine && <EquipmentPartsButton id={p.id}/>}
           {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
           {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
         </header>
@@ -88,7 +93,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           {p.availability.source !== "preview" && <p className={styles.availability} data-status={p.availability.status}>
             <span aria-hidden="true" />{t(`product.availability.${p.availability.status}` as MessageKey)}
           </p>}
-          {rodo && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
+          {featured && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
             <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
@@ -113,7 +118,13 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>}
 
           {!preview && !purchaseBlocked && <Link href={"/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>სრული პირობების დაზუსტება</Link>}
-          {(store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
+          {agro && p.product_type === "MOTOBLOCK" && <div className={ui.actions}>
+            <Link href="/choose/plot" className={ui.quietAction}>შერჩევა ნაკვეთის მიხედვით</Link>
+          </div>}
+          {agro ? <Suspense fallback={<Link href="/info/delivery" className={ui.quietAction}>მიწოდების პირობები</Link>}>
+            <ProductTerms product={p} orderable={!purchaseBlocked} machine={machine}
+              sample={!!catalog.source.preview && catalog.source.kind === "legacy_woocommerce_export"}/>
+          </Suspense> : (store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
             <h2>{productCopy.deliveryTitle}</h2>
             <ul>
               {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
@@ -126,10 +137,10 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>}
         </section>
 
-        {((!rodo && highlights.length > 0) || p.features.length > 0 || compatibility.show || showReview) && <div className={styles.summary}>
-          {((!rodo && highlights.length > 0) || p.features.length > 0) && <section>
+        {((!featured && highlights.length > 0) || p.features.length > 0 || compatibility.show || showReview) && <div className={styles.summary}>
+          {((!featured && highlights.length > 0) || p.features.length > 0) && <section>
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
-            {!rodo && highlights.length > 0 && <dl className={styles.highlights}>
+            {!featured && highlights.length > 0 && <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
             </dl>}
             {p.features.length > 0 && <ul className={styles.features}>

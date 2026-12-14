@@ -14,6 +14,7 @@ async function ComparisonContent({ searchParams }: PageProps<"/compare">) {
   const query = parseComparisonQuery(params.ids);
   const initial = query.shared ? await getChoiceProducts(query.ids) : undefined;
   return <CompareView key={query.shared ? "shared" : "local"}
+    compactPair={getStorefrontPresentation() === "agrotrade"}
     sharedIds={query.shared ? query.ids : undefined} initial={initial} trimmed={query.trimmed} showRelativeDifferences={getStorefrontPresentation() === "rodo"} />;
 }
 
