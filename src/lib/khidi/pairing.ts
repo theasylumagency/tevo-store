@@ -67,7 +67,8 @@ async function saveStatus(storeId: string, id: string, result: HubStatus | { sta
     if (app?.id === id && open(app)) {
       if (result.state === "INVALID" && app.state !== "SUBMITTING") return row;
       if (result.state === app.state) return row;
-      const active = result.state === "APPROVED" ? { id, storeKey: result.store, sealedBearer: app.sealedBearer! } : row.active;
+      const active = result.state === "APPROVED" ? { id, storeKey: result.store, sealedBearer: app.sealedBearer!,
+        ...(storeId === "agrotrade" ? { catalogReady: false } : {}) } : row.active;
       return { active, application: { ...app, state: result.state, sealedCode: null,
         sealedBearer: result.state === "PENDING" ? app.sealedBearer : null } };
     }
@@ -100,5 +101,8 @@ export async function refreshPairing(remote: PairingTransport = hub): Promise<Pa
       result = claim === "INVALID" ? (await remote.status(bearer) ?? { state: "INVALID" }) : { state: "PENDING" };
     } else result = { state: "DISCONNECTED" };
   } catch { return view(await read(storeId), "network"); }
-  return view(await saveStatus(storeId, target.id, result));
+  const updated = await saveStatus(storeId, target.id, result);
+  const next = view(updated);
+  if (storeId === "agrotrade" && row.active && row.active.id !== updated.active?.id) next.replacedActive = true;
+  return next;
 }

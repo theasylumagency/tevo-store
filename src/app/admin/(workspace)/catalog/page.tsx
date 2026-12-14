@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireCatalogRole } from "@/lib/auth/admin";
+import { automaticCatalog } from "@/lib/khidi/agrotrade";
 import { adminCatalog } from "@/lib/catalog/editorial";
 import { salePrice } from "@/lib/catalog/sale-model";
 import { isShowcaseCatalog } from "@/lib/catalog/types";
@@ -23,7 +24,7 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
   const showcase = isShowcaseCatalog(row.published);
   let candidate: Awaited<ReturnType<typeof readPairedShowcase>> | undefined;
   let previewError: string | undefined;
-  if (role === "admin" && sp.showcase === "preview") {
+  if (!automaticCatalog() && role === "admin" && sp.showcase === "preview") {
     try { candidate = await readPairedShowcase(); }
     catch (error) { previewError = error instanceof CatalogInputError ? error.message : "ხიდის კატალოგის წაკითხვა ვერ მოხერხდა."; }
   }
@@ -62,13 +63,14 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
     {sp.imported && <p role="status" className="text-accent">კატალოგი წყაროსთან სინქრონიზებულია.</p>}
     {role === "admin" && <details open={sp.showcase === "preview" || sp.canonical === "preview" || !!sp.imported} className="rounded-card border border-line bg-surface p-4">
       <summary className="cursor-pointer font-medium">კატალოგის წყარო</summary>
-      <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის სატესტო კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
+      <p className="mt-2 text-sm">{showcase ? "მოქმედი წყარო · ხიდის კატალოგი" : row.source.source.kind === "legacy_woocommerce_export" ? "მოქმედი წყარო · ძველი კატალოგი" : "მოქმედი წყარო · კატალოგის იმპორტი"}</p>
       {pendingPhotos.length > 0 && <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-warn">Review-ში შერჩეული ფოტოები გადასატანია · {pendingPhotos.length}</summary>
-        <p className="mt-2 text-ink-2">ამ პროდუქტებზე მოქმედი გალერეა დროებით შენარჩუნებულია.</p>
+        <summary className="cursor-pointer text-warn">ფოტოების განახლება მიმდინარეობს · {pendingPhotos.length}</summary>
+        <p className="mt-2 text-ink-2">ახალი ფოტოები სრულად გადმოტანისა და შემოწმების შემდეგ გამოჩნდება.</p>
         <ul className="mt-2 space-y-1 pl-4">{pendingPhotos.map(p => <li key={p.id}><Link className="underline" href={"/admin/catalog/" + p.id}>{p.name}</Link> · {p.id}</li>)}</ul>
       </details>}
-      <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/catalog?showcase=preview">ხიდის სატესტო კატალოგის შედარება</Link>
+      {automaticCatalog() ? <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/settings/khidi">კავშირის შემოწმება და კატალოგის ავტომატური განახლება</Link>
+        : <Link prefetch={false} className="mt-2 inline-block underline" href="/admin/catalog?showcase=preview">ხიდის სატესტო კატალოგის შედარება</Link>}
       {previewError && <p role="alert">{previewError}</p>}
       {candidate && <form action={activateShowcaseAction} className="mt-3 space-y-2">
         <p>ვიტრინაზე ჩანს {currentIds.size} · ხიდიდან გამოჩნდება {nextIds.size} · დაემატება {[...nextIds].filter(id => !currentIds.has(id)).length} · ამოიღება {removed.length}</p>
@@ -127,10 +129,11 @@ async function CatalogList({ searchParams }: PageProps<"/admin/catalog">) {
           <p className="text-ink-2">შედარებულია წყაროს ფასები, მაღაზიის დანამატებისა და აქციების გარეშე. არმყოფი პროდუქტის მიზეზი შეიძლება იყოს READY, გამოქვეყნების ან კონტენტის მოთხოვნა. ფოტოების სია ეყრდნობა მაღაზიის ადგილობრივ ინდექსს.</p>
         </div>}
       </section>
-      <form action={importAction} className="mt-3 space-y-2">
+      {automaticCatalog() ? <p className="mt-3 text-sm text-ink-2">კავშირის დამტკიცების შემდეგ კატალოგი და ხელმისაწვდომობა ავტომატურად განახლდება. მაღაზიის საკუთარი ტექსტები, დანამატები და მონახაზები შენარჩუნდება.</p>
+        : <form action={importAction} className="mt-3 space-y-2">
         <p className="text-sm text-ink-2">იმპორტის შემდეგ მაღაზიის საკუთარი ტექსტები, დანამატები და მონახაზები შენარჩუნდება.</p>
         <button className={button}>იმპორტის გაშვება</button>
-      </form>
+      </form>}
     </details>}
     <form className="flex flex-wrap items-end gap-2">
       <label className="min-w-48 flex-1 text-sm">ძიება<input name="q" defaultValue={q} placeholder="სახელი, SKU ან მოდელი" className={field}/></label>

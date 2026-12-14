@@ -70,7 +70,10 @@ export function matchesFacetRecord(record: FacetRecord, query: ListingQuery, ski
 /** Changing product type discards technical facets; its counts must predict that same action. */
 export function queryForFacetCounts(query: ListingQuery, key: string): ListingQuery {
   if (key !== "type") return query;
-  return { ...query, filters: query.filters.brand?.length ? { brand: query.filters.brand } : {} };
+  return { ...query, filters: {
+    ...(query.filters.brand?.length ? { brand: query.filters.brand } : {}),
+    ...(query.filters.in_stock?.length ? { in_stock: query.filters.in_stock } : {}),
+  } };
 }
 
 export function countFacetOptions(records: FacetRecord[], query: ListingQuery, key: string): Map<string, number> {

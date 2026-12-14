@@ -14,6 +14,7 @@ import type { PanelView } from "@/lib/decisions/mega-panel";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import mega from "./decisions/mega-panel.module.css";
+import { AgrotradeNavigation } from "@/presentations/agrotrade/Navigation";
 import { StandardNavigation } from "@/presentations/standard/Navigation";
 import { LabNavigation } from "@/presentations/asylum-lab/Navigation";
 import labTheme from "@/presentations/asylum-lab/theme.module.css";
@@ -48,7 +49,7 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
   searchIndex: CatalogSearchIndex;
 }) {
   const industrial = isIndustrialPresentation(presentation);
-  const Navigation = presentation === "rodo" ? RodoNavigation : presentation === "asylum-lab" ? LabNavigation : StandardNavigation;
+  const Navigation = presentation === "agrotrade" ? AgrotradeNavigation : presentation === "rodo" ? RodoNavigation : presentation === "asylum-lab" ? LabNavigation : StandardNavigation;
   const theme = presentation === "rodo" ? rodoTheme : labTheme;
   const panel = useCatalogPanel();
   const closePanel = panel?.closePanel;
@@ -177,10 +178,10 @@ export function StoreNavigation({ storeName, nav, searchIndex, contact, maxQuant
 
             </>}
             {open && <div hidden={view!=="work"} className={view==="work"?mega.pane:undefined}>
-              <WorkView index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
+              <WorkView soilGuide={presentation==="agrotrade"} index={searchIndex} initialTask={panel?.selection?.task} close={close} maxQuantity={maxQuantity} openEquipment={task=>changeView("equipment",task)}/>
             </div>}
             {open && <div hidden={view!=="equipment"} className={view==="equipment"?mega.pane:undefined}>
-              <EquipmentView key={panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
+              <EquipmentView agrotrade={presentation==="agrotrade"} initialQuery={panel?.selection?.modelQuery} key={panel?.selection?.modelQuery??panel?.selection?.modelId??panel?.selection?.task??"no-task"} modelId={panel?.selection?.modelId} index={searchIndex} initialBrand={panel?.selection?.brand} taskContext={panel?.selection?.task} maxQuantity={maxQuantity} contactAvailable={!!(contact.phone||contact.email)} close={close}/>
             </div>}
             <nav aria-label="მომხმარებლის დახმარება" className={mega.help}>
               <StoreCatalogLink onNavigate={close} className="flex min-h-11 items-center text-sm text-ink-2 hover:text-accent">სრული კატალოგი</StoreCatalogLink>

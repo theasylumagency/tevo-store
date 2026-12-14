@@ -22,6 +22,7 @@ export function resolveChoiceProducts(input: unknown, catalog: Catalog, availabl
         productTypeLabel: types.get(p.product_type)?.name_plural ?? p.product_type,
         typeHref: `/catalog/${slug(p.category)}/${slug(p.product_type)}`,
         price: { ...p.price }, availability: p.availability.status,
+        ...(p.availability.source === "preview" ? { hideAvailability: true } : {}),
         image: productImages(p.media, available)[0]?.src ?? null,
         // Select presentation fields explicitly: provenance/review data stays on the server.
         specs: p.specs.map(({ key, label, value, unit, num, num_max }) => ({ key, label, value, unit, num, num_max })),

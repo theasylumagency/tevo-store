@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Stage = "idle" | "permission" | "listening" | "transcribing";
 const labels: Record<Stage,string> = { idle: "ხმით ძიება", permission: "მიკროფონი…", listening: "დასრულება", transcribing: "გადაგვაქვს…" };
-export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
+export function VoiceSearch({ onText, onBusy, plot=false, plotLabel="ხმით აღწერა" }: { plot?: boolean; plotLabel?:string; onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [notice, setNotice] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -27,15 +27,19 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started
 
   useEffect(() => {
     const visibility = () => { if (document.hidden) cancel(); };
+    const cancelActive = () => { if (active.current) cancel(); };
+    window.addEventListener("store-dictation-start",cancelActive);
     document.addEventListener("visibilitychange", visibility);
-    return () => { document.removeEventListener("visibilitychange", visibility); cancel(); };
+    return () => { window.removeEventListener("store-dictation-start",cancelActive); document.removeEventListener("visibilitychange", visibility); cancel(); };
   }, [cancel]);
 
   async function toggle() {
     if (finish.current) { finish.current(); return; }
     if (active.current) return;
+    // A page may also have a separate plot microphone. Only one recorder can be active.
+    window.dispatchEvent(new Event("store-dictation-start"));
     const started = performance.now();
-    if (notice || onVoiceResults()) void reportDecisionEvent("dictation_retried");
+    if (notice || (!plot && onVoiceResults())) void reportDecisionEvent("dictation_retried");
     void reportDecisionEvent("dictation_requested");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       void reportDecisionEvent("dictation_unavailable");
@@ -87,10 +91,10 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started
       };
       finish.current = () => stop("manual");
       if (context) {
-        try { meter = watchVoicePause(context, stream, () => stop("pause")); }
+        try { meter = watchVoicePause(context, stream, () => stop("pause"), plot ? 4500 : 2000); }
         catch { /* Keep manual finish and the time limit if metering is unsupported. */ }
       }
-      timer = window.setTimeout(() => stop("limit"), 18000);
+      timer = window.setTimeout(() => stop("limit"), plot ? 45000 : 18000);
       instance.onerror = () => {
         if (controller.signal.aborted) return;
         void reportDecisionEvent("dictation_unavailable");
@@ -108,8 +112,18 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started
         setStage("transcribing");
         try {
           const response = await fetch("/api/storefront/transcribe", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-            signal: controller.signal, body: new Blob(chunks, { type: mimeType }) });
-          if (!response.ok) throw new Error("transcription");
+            headers: plot ? {"x-voice-purpose":"plot"} : undefined,
+            signal: AbortSignal.any([controller.signal,AbortSignal.timeout(plot ? 40000 : 26000)]), body: new Blob(chunks, { type: mimeType }) });
+          if (!response.ok) {
+            if (!controller.signal.aborted) {
+              void reportDecisionEvent("dictation_failed");
+              setNotice(response.status===429 ? "ხმით შეყვანა დროებით შეზღუდულია. სცადე ცოტა ხანში." :
+                response.status===413 ? "ჩანაწერი გრძელია. სცადე უფრო მოკლედ." :
+                response.status===422 ? "ხმა ვერ გავიგეთ. სცადე კიდევ ერთხელ." :
+                "ხმით შეყვანა დროებით მიუწვდომელია. შეგიძლია ტექსტი აკრიფო.");
+            }
+            return;
+          }
           const { text } = await response.json();
           if (typeof text !== "string" || !text.trim()) throw new Error("empty");
           if (!controller.signal.aborted) {
@@ -139,15 +153,15 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started
 
   return <>
     <button type="button" onClick={() => void toggle()} aria-pressed={stage === "listening"}
-      disabled={stage === "permission" || stage === "transcribing"} data-testid="voice-search"
-      className="mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-sm font-semibold text-accent-ink aria-pressed:bg-ink aria-pressed:text-white lg:bg-accent-soft lg:text-ink">
+      disabled={stage === "permission" || stage === "transcribing"} data-testid={plot ? "plot-mic" : "voice-search"}
+      className={plot ? undefined : "mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-sm font-semibold text-accent-ink aria-pressed:bg-ink aria-pressed:text-white lg:bg-accent-soft lg:text-ink"}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/>
-      </svg>{labels[stage]}
+      </svg>{plot && stage==="idle" ? plotLabel : labels[stage]}
     </button>
-    <span className={stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
-      <span role="status">{stage === "listening" ? "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება." : notice}</span>
-      {stage === "listening" && <button type="button" onClick={cancel} className="min-h-11 px-2 font-semibold underline">გაუქმება</button>}
+    <span className={plot ? undefined : stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
+      <span role="status">{stage === "listening" ? (plot ? "გისმენთ… ჩაწერა დასრულდება პაუზის შემდეგ ან 45 წამში." : "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება.") : notice}</span>
+      {(stage === "listening" || (plot && stage !== "idle")) && <button type="button" onClick={cancel} className="min-h-11 px-2 font-semibold underline">გაუქმება</button>}
     </span>
   </>;
 }

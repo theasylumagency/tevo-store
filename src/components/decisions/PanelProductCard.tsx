@@ -11,7 +11,7 @@ import type { SearchDocument } from "@/lib/catalog/search";
 import { canAddEquipment, type EquipmentCandidate } from "@/lib/decisions/mega-panel";
 import css from "./mega-panel.module.css";
 
-type CardData=Pick<SearchDocument,"id"|"slug"|"name"|"price"|"image"|"availability">;
+type CardData=Pick<SearchDocument,"id"|"slug"|"name"|"price"|"image"|"availability"|"hideAvailability"> & {browseOnly?:boolean};
 function Photo({src,name}:{src:string|null;name:string}) {
   const [failed,setFailed]=useState(false);
   return <div className={css.productPhoto}>
@@ -21,13 +21,13 @@ function Photo({src,name}:{src:string|null;name:string}) {
 export function PanelProductCard({product, evidence, maxQuantity, close}:{product:CardData; evidence?:EquipmentCandidate["evidence"];maxQuantity:number;close:()=>void}) {
   const cart=useCart();
   const inCart=cart.items.find(item=>item.productId===product.id)?.qty??0;
-  const canAdd=evidence!==undefined&&canAddEquipment({...product,evidence});
+  const canAdd=!product.browseOnly&&evidence!==undefined&&canAddEquipment({...product,evidence});
   return <article className={css.productCard} data-testid="panel-product" data-evidence={evidence} data-product-id={product.id}>
     <Link href={"/p/"+product.slug} onNavigate={close} className={css.productTop}>
       <Photo key={product.image??product.id} src={product.image} name={product.name}/>
       <div className={css.productInfo}><h5>{product.name}</h5>
         <strong>{formatPrice(product.price)??t("price.on_request")}</strong>
-        <span className={css.productStock} data-status={product.availability}>{t(`product.availability.${product.availability}`)}</span>
+        {!product.hideAvailability && <span className={css.productStock} data-status={product.availability}>{t(`product.availability.${product.availability}`)}</span>}
       </div>
     </Link>
     <div className={css.productActions}>

@@ -1,3 +1,4 @@
+import { getStorefrontPresentation } from "@/config/presentation";
 import type { MetadataRoute } from "next";
 import { getUnpricedIndex, getNavigation } from "@/lib/catalog";
 import { LEGAL_SLUGS } from "@/content/legal";
@@ -12,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: absUrl("/"), lastModified, changeFrequency: "daily", priority: 1 },
     { url: absUrl("/choose"), lastModified, changeFrequency: "weekly", priority: 0.8 },
+    ...(getStorefrontPresentation()==="agrotrade" ? [{ url:absUrl("/choose/plot"),lastModified,priority:0.8 }] : []),
     { url: absUrl("/help"), changeFrequency: "monthly", priority: 0.6 },
     ...availableTasks(catalog).filter(({task})=>task.id!=="parts").map(({ task }) => ({ url: absUrl("/choose/" + task.id), lastModified, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...nav.flatMap((c) => [

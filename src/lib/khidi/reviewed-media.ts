@@ -198,8 +198,15 @@ export async function materializeCanonicalGalleries(source:Catalog):Promise<Cata
   const hidden=new Set<string>();
   for(const p of source.products) {
     if(p.catalog_origin!=="canonical") { products.push(p); continue; }
-    if(!await canonicalGalleryReady(p)) { hidden.add(p.id); continue; }
     const {canonical_gallery,...product}=p;
+    if (!await canonicalGalleryReady(p)) {
+      // The read-only feed authorizes the listing independently of media. Do not
+      // delay its stock or publish partial images while the photo queue drains.
+      if (source.source.transition === "catalog_readonly") {
+        products.push({ ...product, media: [], photo_selection_pending: true });
+      } else hidden.add(p.id);
+      continue;
+    }
     products.push({...product,media:canonical_gallery!,photo_selection_pending:false});
   }
   return {...source,products:products.map(p=>({...p,relations:p.relations.filter(r=>!hidden.has(r.product_id)),

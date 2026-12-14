@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ProductTerms } from "@/presentations/agrotrade/ProductTerms";
 import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
@@ -49,11 +51,16 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const stockPending = p.availability.status === "confirm_with_store";
   const noPrice = p.price.base === null;
   const showcase = isShowcaseCatalog(catalog);
-  const purchaseBlocked = (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
+  const showReview = store.showReview && (store.id !== "agrotrade" || preview);
+  const browsing = store.id === "agrotrade" && !hasStaffReservations(catalog);
+  const purchaseBlocked = browsing || (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
   const rodo = getStorefrontPresentation() === "rodo";
-  const highlights = productHighlights(p, rodo ? 4 : 2);
+  const agro = getStorefrontPresentation() === "agrotrade" && store.id === "agrotrade" && !preview;
+  const machine = machineTypes(agro).has(p.product_type);
+  const featured = rodo || agro;
+  const highlights = productHighlights(p, featured ? 4 : 2);
   const compatibility = productCompatibility(p, catalog);
-  const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
+  const tasks = tasksForType(p.product_type, agro).filter(task=>task.id!=="parts");
   const Title = preview ? "h2" : "h1";
 
   return (
@@ -71,7 +78,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>
           {badges?.byId.has(p.id) && <ProductBadge data={badges.byId.get(p.id)!} detailed/>}
           <Title className={ui.pageTitle}>{p.name}</Title>
-          {!preview && p.brand && p.model?.trim() && machineTypes().has(p.product_type) && <EquipmentPartsButton id={p.id}/>}
+          {!preview && p.brand && p.model?.trim() && machine && <EquipmentPartsButton id={p.id}/>}
           {p.subtitle && <p className={ui.lead}>{p.subtitle}</p>}
           {code && <p className={styles.code}>{t("product.code")}: <span>{code}</span></p>}
         </header>
@@ -83,10 +90,10 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
         <section className={styles.purchase} aria-label={productCopy.price}>
           <p className={styles.priceLabel}>{productCopy.price}</p>
           <Price price={p.price} size="lg" />
-          <p className={styles.availability} data-status={p.availability.status}>
+          {p.availability.source !== "preview" && <p className={styles.availability} data-status={p.availability.status}>
             <span aria-hidden="true" />{t(`product.availability.${p.availability.status}` as MessageKey)}
-          </p>
-          {rodo && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
+          </p>}
+          {featured && highlights.length > 0 && <section className={styles.keyFacts} aria-label={productCopy.keyFacts}>
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
             <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
@@ -95,7 +102,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           {preview ? <div className={styles.previewAction}>
             <button className={ui.primaryAction} type="button" disabled>{productCopy.previewAction}</button>
             <p>{productCopy.previewHint}</p>
-          </div> : <AddToCart key={p.id} disabled={purchaseBlocked}
+          </div> : !(store.id === "agrotrade" && purchaseBlocked) && <AddToCart key={p.id} disabled={purchaseBlocked}
             disabledDescriptionId={purchaseBlocked ? `purchase-reason-${p.id}` : undefined}
             maxQuantity={Math.min(store.maxQuantityPerLine, p.availability.available_to_sell ?? store.maxQuantityPerLine)} item={{
               productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
@@ -103,15 +110,21 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             }} />}
           {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
           {purchaseBlocked && <div className={styles.purchaseRecovery}>
-            <p id={`purchase-reason-${p.id}`}>{unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
+            <p id={`purchase-reason-${p.id}`}>{browsing ? "ონლაინ შეკვეთა დროებით გამორთულია. პროდუქტის შესახებ შეგიძლია მოგვწერო." : unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>
             <div className={ui.actions}>
-              <Link href={preview ? "/info/contact" : "/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>{preview ? productCopy.contact : stockPending ? productCopy.stockContact : "სრული პირობების დაზუსტება"}</Link>
+              <Link href={preview ? "/info/contact" : "/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>{preview ? productCopy.contact : browsing ? "მოგვწერე ამ პროდუქტზე" : stockPending ? productCopy.stockContact : "სრული პირობების დაზუსტება"}</Link>
               {(unavailable || stockPending) && <Link href={typeHref} className={ui.quietAction}>{productCopy.browseType}</Link>}
             </div>
           </div>}
 
           {!preview && !purchaseBlocked && <Link href={"/request?product=" + encodeURIComponent(p.id)} className={ui.secondaryAction}>სრული პირობების დაზუსტება</Link>}
-          {(store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
+          {agro && p.product_type === "MOTOBLOCK" && <div className={ui.actions}>
+            <Link href="/choose/plot" className={ui.quietAction}>შერჩევა ნაკვეთის მიხედვით</Link>
+          </div>}
+          {agro ? <Suspense fallback={<Link href="/info/delivery" className={ui.quietAction}>მიწოდების პირობები</Link>}>
+            <ProductTerms product={p} orderable={!purchaseBlocked} machine={machine}
+              sample={!!catalog.source.preview && catalog.source.kind === "legacy_woocommerce_export"}/>
+          </Suspense> : (store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
             <h2>{productCopy.deliveryTitle}</h2>
             <ul>
               {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
@@ -124,10 +137,10 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </div>}
         </section>
 
-        {((!rodo && highlights.length > 0) || p.features.length > 0 || compatibility.show || store.showReview) && <div className={styles.summary}>
-          {((!rodo && highlights.length > 0) || p.features.length > 0) && <section>
+        {((!featured && highlights.length > 0) || p.features.length > 0 || compatibility.show || showReview) && <div className={styles.summary}>
+          {((!featured && highlights.length > 0) || p.features.length > 0) && <section>
             <h2 className={styles.summaryTitle}>{productCopy.keyFacts}</h2>
-            {!rodo && highlights.length > 0 && <dl className={styles.highlights}>
+            {!featured && highlights.length > 0 && <dl className={styles.highlights}>
               {highlights.map((spec) => <div key={spec.key}><dt>{spec.label}</dt><dd>{formatSpec(spec)}</dd></div>)}
             </dl>}
             {p.features.length > 0 && <ul className={styles.features}>
@@ -135,7 +148,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
             </ul>}
           </section>}
           <Compatibility data={compatibility} productId={p.id} />
-          {store.showReview && <ReviewPanel product={p} catalog={catalog} />}
+          {showReview && <ReviewPanel product={p} catalog={catalog} />}
         </div>}
       </div>
 

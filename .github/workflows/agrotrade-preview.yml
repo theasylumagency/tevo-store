@@ -1,0 +1,36 @@
+name: AgroTrade preview image
+on:
+  push:
+    branches: [feature/agrotrade-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: echo "tag=ghcr.io/${GITHUB_REPOSITORY,,}:agrotrade-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.tag }}
+          build-args: |
+            STORE_ID=agrotrade
+            STOREFRONT_PRESENTATION=agrotrade
+            PUBLIC_BASE_URL=https://new.agro-trade.ge
+            REVIEW_MODE=1
+            BUILD_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=agrotrade
+          cache-to: type=gha,mode=max,scope=agrotrade

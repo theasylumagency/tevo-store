@@ -4,6 +4,10 @@
  * product/category/legal slugs are answered with a real 404 here, before rendering starts.
  */
 import { LEGAL_SLUGS } from "@/content/legal";
+import { getStore } from "@/config/store";
+import { getDb } from "@/db";
+import { storeCatalogs } from "@/db/schema";
+import { forStore } from "./lock";
 import { readPublication } from "./published";
 import type { Catalog } from "./types";
 
@@ -28,13 +32,21 @@ export function buildRoutes(c: Catalog): KnownRoutes {
 }
 
 const TTL_MS = 5 * 60_000;
-let cached: { at: number; routes: KnownRoutes } | null = null;
+let cached: { at: number; revision?: number; routes: KnownRoutes } | null = null;
 let inflight: Promise<KnownRoutes> | null = null;
 
 export async function knownRoutes(): Promise<KnownRoutes> {
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.routes;
+  // Proxy and route handlers can run in different processes. The local DB revision
+  // makes new slugs routable immediately even when the old five-minute cache is warm.
+  let revision: number | undefined;
+  if (getStore().id === "agrotrade") {
+    const [row] = await (await getDb()).select({ version: storeCatalogs.policyVersion })
+      .from(storeCatalogs).where(forStore());
+    revision = row?.version;
+  }
+  if (cached && cached.revision === revision && Date.now() - cached.at < TTL_MS) return cached.routes;
   inflight ??= readPublication()
-    .then((c) => { cached = { at: Date.now(), routes: buildRoutes(c) }; return cached.routes; })
+    .then((c) => { cached = { at: Date.now(), revision, routes: buildRoutes(c) }; return cached.routes; })
     .finally(() => { inflight = null; });
   try {
     return await inflight;

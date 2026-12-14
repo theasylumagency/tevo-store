@@ -1,3 +1,4 @@
+import { getStorefrontPresentation } from "@/config/presentation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
@@ -14,12 +15,13 @@ export const metadata: Metadata = { title: "ტექნიკის არჩ�
 
 async function TaskDirectory() {
   const { catalog } = await getIndex();
-  const tasks = availableTasks(catalog).filter(({task})=>task.id!=="parts");
+  const tasks = availableTasks(catalog, getStorefrontPresentation()==="agrotrade").filter(({task})=>task.id!=="parts");
   return <div className={css.page}>
     <DecisionSignals events={["task_directory_view"]} />
     <header className={css.heading}><h1 className={ui.pageTitle}>რა სამუშაოს გეგმავ?</h1>
       <p className={ui.lead}>აირჩიე საქმე, რომელსაც აკეთებ. გაჩვენებთ, რა უნდა გაითვალისწინო და რა ჯგუფის პროდუქტები შეგიძლია განიხილო. კონკრეტული მოდელის შესაფერისობა ცალკე გადაამოწმე.</p>
     </header>
+    {getStorefrontPresentation()==="agrotrade" && <div><Link href="/choose/plot" className={ui.primaryAction}>შერჩევა ნაკვეთის მიხედვით</Link></div>}
     {tasks.length > 0 ? <div className={css.taskGrid} data-testid="task-directory">
       {tasks.map(({ task, count }) => <Link key={task.id} href={"/choose/" + task.id} className={css.taskCard} data-task-id={task.id}>
         <span className={css.icon}><CategoryIcon category={task.icon} size={26} /></span>

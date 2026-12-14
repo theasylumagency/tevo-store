@@ -10,6 +10,9 @@ import type { Tx } from "@/lib/catalog/lock";
 import { unseal } from "./credentials";
 import { canonicalGalleryReady } from "./reviewed-media";
 
+export class EmptyPairedCatalog extends CatalogInputError {}
+class ShowcaseNotEnabled extends CatalogInputError {}
+
 async function readPairedResource(resource: "showcase" | "catalog") {
   const db = await getDb();
   const storeId = getStore().id;
@@ -22,6 +25,9 @@ async function readPairedResource(resource: "showcase" | "catalog") {
     const token = unseal(active.sealedBearer, storeId, active.id + ":bearer");
     const res = await fetch(url, { headers: { Authorization: "Bearer " + token },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
+    if (resource === "showcase" && res.status === 404) {
+      throw new ShowcaseNotEnabled("ამ მაღაზიისთვის შეკვეთების მიღება ჯერ არ არის ჩართული.");
+    }
     if (!res.ok) throw new CatalogInputError("ხიდის კატალოგი მიუწვდომელია (HTTP " + res.status + ").");
     return res.json();
   } });
@@ -50,7 +56,7 @@ export async function readPairedShowcase() {
   return result;
 }
 
-/** Preview only: no catalog activation or write to the store's publication. */
+/** Read the authenticated store’s own published listings without granting order privileges. */
 export async function readPairedCanonicalCatalog() {
   const result = await readPairedResource("catalog");
   if (result.input.source.source.kind !== "khidi_api" || isShowcaseCatalog(result.input.source) ||
@@ -60,10 +66,35 @@ export async function readPairedCanonicalCatalog() {
   return result;
 }
 
+/** A newly approved store may only have access to its own canonical catalog.
+ * Never substitute another feed after a hybrid handover or on an auth/network error. */
+export async function readAutomaticCatalog(allowBrowse: boolean) {
+  try {
+    return await readPairedShowcase();
+  } catch (error) {
+    if (!allowBrowse || !(error instanceof ShowcaseNotEnabled)) throw error;
+  }
+  const result = await readPairedCanonicalCatalog();
+  const catalog = result.input.source;
+  const products = catalog.products.map(product => {
+    const qty = product.availability.available_to_sell;
+    const expected = qty == null ? "confirm_with_store" : qty > 0 ? "in_stock" : "out_of_stock";
+    if (product.availability.status !== expected || product.reviewed_gallery || product.catalog_origin) {
+      throw new CatalogInputError("კატალოგში ხელმისაწვდომობა ან ფოტოები გადასამოწმებელია.");
+    }
+    // Do not forward vendor media URLs. Download only verified, digest-addressed plans.
+    return { ...product, media: [], ...(product.canonical_gallery ? { catalog_origin: "canonical" as const } : {}) };
+  });
+  const source = { ...catalog, products,
+    source: { kind: "khidi_api", mode: "showcase", transition: "catalog_readonly" } };
+  return { ...result, input: { ...result.input, source } };
+}
+
 export async function verifyShowcaseBinding(tx: Tx, storeId: string, binding: string) {
   const [row] = await tx.select({ active: schema.khidiConnections.active }).from(schema.khidiConnections)
-    .where(eq(schema.khidiConnections.storeId, storeId)).for("share");
+    .where(eq(schema.khidiConnections.storeId, storeId)).for(storeId === "agrotrade" ? "update" : "share");
   if (row?.active?.id !== binding) throw new CatalogInputError("ხიდთან კავშირი შეიცვალა. თავიდან შეამოწმეთ კატალოგი.");
+  return row.active;
 }
 
 

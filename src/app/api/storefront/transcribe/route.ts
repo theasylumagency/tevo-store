@@ -1,3 +1,4 @@
+import { getStorefrontPresentation } from "@/config/presentation";
 import { storeSpeech, transcribeGeorgian } from "@/lib/catalog/store-speech";
 import { MAX_QUERY } from "@/lib/catalog/search-intent";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
@@ -31,22 +32,24 @@ export async function POST(req: Request) {
   const mime = req.headers.get("content-type")?.split(";")[0] ?? "";
   if (!Object.hasOwn(formats, mime)) return new Response(null, { status: 415 });
   const speech = storeSpeech();
-  if (req.headers.get("x-voice-purpose")==="plot") return new Response(null,{status:400});
+  const plot = req.headers.get("x-voice-purpose")==="plot";
+  if (plot && getStorefrontPresentation() !== "agrotrade") return new Response(null,{status:400});
   const key = process.env.RODO_OPENAI_API_KEY;
   if (speech ? !speech.configured : !key) return new Response(null, {status:503});
   if (!withinLimit("voice-search", 30) || !withinLimit("voice-search-day", 1000, 86400000)) return new Response(null, { status: 429 });
   try {
-    const bytes = await readBounded(req, 512 * 1024);
+    const bytes = await readBounded(req, plot ? 960 * 1024 : 512 * 1024);
     if (!bytes?.size) return new Response(null, { status: 413 });
     const file = new Blob([bytes], {type:mime});
-    const filename = "search." + formats[mime];
-    const signal = AbortSignal.any([req.signal,AbortSignal.timeout(17000)]);
+    const filename = (plot ? "plot." : "search.") + formats[mime];
+    const signal = AbortSignal.any([req.signal,AbortSignal.timeout(plot ? 30000 : 17000)]);
     const response = await (speech
       ? transcribeGeorgian(file,filename,speech.model!,signal)
       : openAI(file,filename,key!,signal));
     if (!response.ok) return new Response(null, { status: response.status===429 ? 429 : 502 });
     const { text } = await response.json();
     if (typeof text !== "string" || !text.trim()) return new Response(null, { status: 422 });
-    return Response.json({ text: text.trim().slice(0, MAX_QUERY) }, { headers: { "Cache-Control": "no-store" } });
+    if (plot && text.trim().length>1600) return new Response(null,{status:413});
+    return Response.json({ text: plot ? text.trim() : text.trim().slice(0, MAX_QUERY) }, { headers: { "Cache-Control": "no-store" } });
   } catch { return new Response(null, { status: 503 }); }
 }

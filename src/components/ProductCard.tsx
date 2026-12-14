@@ -47,7 +47,8 @@ export function ProductCard({ p, brand, available, review, badge, facts }: {
         </div>
         <div className={css.cardCommerce} data-card-zone="commerce">
         <div className={css.cardFoot}><Price price={p.price} />
-          <span className={css.availability} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</span>
+          {p.availability.source !== "preview" &&
+            <span className={css.availability} data-status={p.availability.status}>{t(`product.availability.${p.availability.status}`)}</span>}
         </div>
         {review && (
           <span className={css.review}>

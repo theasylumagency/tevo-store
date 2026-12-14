@@ -45,7 +45,7 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
     if (!request || request.revision !== revision) return "conflict";
     if (request.status === "closed" || request.convertedOrderId || request.offers.length >= 30) return "invalid";
     const publication = await lockedPublication(tx, store.id);
-    if (!publication || isShowcaseCatalog(publication)) return "unavailable";
+    if (!publication || store.id === "agrotrade" || isShowcaseCatalog(publication)) return "unavailable";
     const lines = offerLines(publication, request.lines, v.prices, store.maxQuantityPerLine);
     if (!lines) return "unavailable";
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -128,7 +128,7 @@ export async function decideOffer(input: CustomerOfferInput): Promise<{ result: 
     if (input.termsVersion !== offer.termsVersion || store.termsVersion !== offer.termsVersion) return { result: "terms_changed" as const };
     if (!store.paymentMethods.includes("cash") || !store.deliveryMethods.includes(offer.deliveryMethod)) return { result: "unavailable" as const };
     const publication = await lockedPublication(tx, store.id);
-    if (!publication || isShowcaseCatalog(publication) || !offerStockStillValid(offer, publication, store.maxQuantityPerLine)) return { result: "unavailable" as const };
+    if (!publication || store.id === "agrotrade" || isShowcaseCatalog(publication) || !offerStockStillValid(offer, publication, store.maxQuantityPerLine)) return { result: "unavailable" as const };
     if (!activeOffer(offer)) return { result: "expired" as const };
     const order = await insertValidatedOrder(tx, store, {
       pickupId:offer.pickupId, name: request.customerName, phone: request.customerPhone, paymentMethod: "cash", deliveryMethod: offer.deliveryMethod,

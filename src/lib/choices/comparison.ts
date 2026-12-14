@@ -31,7 +31,7 @@ export function buildComparisonRows(products: readonly ChoiceProduct[]): Compari
   add("brand", "ბრენდი", products.map((p) => p.brand), "identity");
   add("model", "მოდელი", products.map((p) => p.model), "identity");
   add("price", "ფასი", products.map((p) => p.price.base === null ? null : formatPrice(p.price.promo ?? p.price.base)), "price");
-  add("availability", "ხელმისაწვდომობა", products.map((p) => t(`product.availability.${p.availability}`)), "availability");
+  if (products.every(p => !p.hideAvailability)) add("availability", "ხელმისაწვდომობა", products.map((p) => t(`product.availability.${p.availability}`)), "availability");
 
   const attributes = new Map(products.flatMap((p) => p.attributes.map((a) => [a.key, a.label] as const)));
   for (const [key, label] of attributes) {

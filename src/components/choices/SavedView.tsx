@@ -102,7 +102,7 @@ export function SavedView() {
               {(product.brand || product.model) && <p>{[product.brand, product.model].filter(Boolean).join(" · ")}</p>}
             </div>
             <div className={css.price}><Price price={product.price} />
-              <p className={css.availability} data-status={product.availability}>{t(`product.availability.${product.availability}`)}</p>
+              {!product.hideAvailability && <p className={css.availability} data-status={product.availability}>{t(`product.availability.${product.availability}`)}</p>}
             </div>
             <div className={css.itemActions}>
               <ProductChoiceActions productId={product.id} productName={product.name} showSave={false} />

@@ -84,7 +84,7 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const catalog = await lockedPublication(tx, store.id);
     if (!catalog) throw new CheckoutError("empty_cart");
     const manual = hasStaffReservations(catalog);
-    if (isShowcaseCatalog(catalog) && !manual) throw new CheckoutError("stock_unconfirmed");
+    if ((store.id === "agrotrade" || isShowcaseCatalog(catalog)) && !manual) throw new CheckoutError("stock_unconfirmed");
     if (manual && online && !bankCard) throw new CheckoutError("method_unavailable");
     const quote = quotePublication(input.items, catalog, await currentTariff(tx));
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);

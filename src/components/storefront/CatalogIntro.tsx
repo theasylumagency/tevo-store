@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AgrotradeCatalogIntro } from "@/presentations/agrotrade/CatalogIntro";
 import type { StorefrontPresentation } from "@/config/presentation";
 import type { CatalogIntroModel } from "@/lib/catalog/intro";
 import { ChevronIcon } from "@/components/StoreIcons";
@@ -13,6 +14,7 @@ export type CatalogIntroProps = CatalogIntroModel & { presentation: StorefrontPr
 
 /** Visual composition only: both presentations receive the same category, types and links. */
 export function CatalogIntro({ presentation, kind, title, lead, count, links }: CatalogIntroProps) {
+  if (presentation === "agrotrade") return <AgrotradeCatalogIntro {...{ kind, title, lead, count, links }}/>;
   if (presentation === "standard") return <>
     <header className={standard.pageHead} data-catalog-presentation="standard" data-catalog-kind={kind}>
       <h1 className={ui.pageTitle}>{title}</h1>

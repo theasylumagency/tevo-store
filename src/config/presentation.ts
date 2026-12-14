@@ -1,11 +1,11 @@
 /** Presentation is deliberately independent of STORE_ID and operational/demo mode. */
-export const STOREFRONT_PRESENTATIONS = ["standard", "asylum-lab", "rodo"] as const;
+export const STOREFRONT_PRESENTATIONS = ["standard", "asylum-lab", "rodo", "agrotrade"] as const;
 export type StorefrontPresentation = (typeof STOREFRONT_PRESENTATIONS)[number];
 
 /** Absent configuration preserves the reference storefront. A typo must not select a different skin. */
 export function resolveStorefrontPresentation(value: string | undefined): StorefrontPresentation {
   if (value === undefined || value === "standard") return "standard";
-  if (value === "asylum-lab" || value === "rodo") return value;
+  if (value === "asylum-lab" || value === "rodo" || value === "agrotrade") return value;
   throw new Error(`Unknown STOREFRONT_PRESENTATION: ${value}`);
 }
 

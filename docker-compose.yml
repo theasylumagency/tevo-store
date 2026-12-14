@@ -51,6 +51,7 @@ services:
     env_file: .env.production
     environment:
       ELEVENLABS_API_KEY: "" # only the storefront app transcribes audio
+      AGROTRADE_OPENAI_API_KEY: "" # only the storefront app interprets searches
     depends_on: [app]
     entrypoint: ["/bin/sh", "-c"]
     command:

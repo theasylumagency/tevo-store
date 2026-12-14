@@ -1,6 +1,6 @@
-import type { Catalog, Product, RelationType } from "../catalog/types";
+import { isShowcaseCatalog, hasStaffReservations, type Catalog, type Product, type RelationType } from "../catalog/types";
 import type { CatalogSearchIndex, SearchDocument } from "../catalog/search";
-import { DECISION_TASKS, type DecisionTask } from "./tasks";
+import { decisionTasks, type DecisionTask } from "./tasks";
 
 export type PanelView = "categories" | "work" | "equipment";
 export const PANEL_VIEWS: readonly PanelView[] = ["categories", "work", "equipment"];
@@ -15,12 +15,13 @@ const secondary: Record<string, Partial<Record<WorkRole, readonly string[]>>> = 
   water: { attachments: ["IRRIGATION_ACCESSORY"] },
   parts: { attachments: ["AGRI_ATTACHMENT", "IRRIGATION_ACCESSORY", "ACCESSORY"], maintenance: ["SPARE_PART", "TIRE", "TUBE", "WHEEL_RIM", "ENGINE", "CONSUMABLE"] },
 };
-export function machineTypes() {
-  return new Set(DECISION_TASKS.filter(task => task.id !== "parts").flatMap(task => task.types));
+export function machineTypes(agrotrade = false) {
+  return new Set(decisionTasks(agrotrade).filter(task => task.id !== "parts").flatMap(task => task.types));
 }
-export function equipmentOptions(index: CatalogSearchIndex): SearchDocument[] {
-  const types = machineTypes();
-  return index.products.filter(p => p.brandId && p.model?.trim() && types.has(p.typeId)).sort((a,b)=>a.name.localeCompare(b.name,"ka"));
+export function equipmentOptions(index: CatalogSearchIndex, agrotrade = false): SearchDocument[] {
+  const types = machineTypes(agrotrade);
+  return index.products.filter(p => p.brandId && p.model?.trim() && types.has(p.typeId))
+    .map(p => p.variantLabel ? { ...p, name: p.variantLabel } : p).sort((a,b)=>a.name.localeCompare(b.name,"ka"));
 }
 export function workGroups(task: DecisionTask, index: CatalogSearchIndex, need: WorkNeed, budget: number | null) {
   const roles: { role: WorkRole; types: readonly string[] }[] = [
@@ -62,6 +63,8 @@ export function readBudget(raw: string): number | null | undefined {
 export type EquipmentEvidence = "fits" | "same_size" | "parameter" | "related";
 export interface EquipmentCandidate {
   id: string; name: string; href: string; type: string;
+  browseOnly?: boolean;
+  hideAvailability?: boolean;
   evidence: EquipmentEvidence; relation: RelationType | "parameter"; reason: string | null;
   slug: string; price: number | null; image: string | null; availability: Product["availability"]["status"];
 }
@@ -80,8 +83,8 @@ const cleanReason = (reason?: string) => reason?.trim() || null;
 /** Only explicit published relations. An accessory's fits -> exact machine ID
  * is direct catalog evidence; a machine's accessory/spare_part/consumable is
  * related but not proof of fit. same_size is never fit. No brand/type inference. */
-export function equipmentResult(catalog: Catalog, id: string, availableMedia: ReadonlySet<string> = new Set()): EquipmentResult | null {
-  const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes().has(p.product_type));
+export function equipmentResult(catalog: Catalog, id: string, availableMedia: ReadonlySet<string> = new Set(), agrotrade = false): EquipmentResult | null {
+  const machine = catalog.products.find(p => p.id === id && p.visible && p.brand && p.model?.trim() && machineTypes(agrotrade).has(p.product_type));
   if (!machine || !machine.model || !machine.brand) return null;
   const candidates = new Map<string, EquipmentCandidate>();
   const rank: Record<EquipmentEvidence, number> = { fits: 4, same_size: 3, parameter: 2, related: 1 };
@@ -94,6 +97,8 @@ export function equipmentResult(catalog: Catalog, id: string, availableMedia: Re
       evidence, relation, reason: cleanReason(reason), slug:p.slug,
       price:p.price.base !== null ? p.price.promo ?? p.price.base : null,
       image:(()=>{const m=p.media.find(m=>m.role==="main"&&availableMedia.has(m.file))??p.media.find(m=>availableMedia.has(m.file));return m?"/media/"+m.file:null;})(),
+      ...(isShowcaseCatalog(catalog) && !hasStaffReservations(catalog) ? { browseOnly: true } : {}),
+      ...(p.availability.source === "preview" ? { hideAvailability: true } : {}),
       availability:p.availability.status });
   };
   for (const p of catalog.products) {

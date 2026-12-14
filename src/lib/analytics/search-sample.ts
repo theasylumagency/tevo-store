@@ -23,3 +23,12 @@ export function searchOrigin(path: string): typeof searchOrigins[number] {
   if (part === "catalog" || part === "search" || part === "compare") return part;
   return "other";
 }
+
+// Keep agricultural units and price ranges intact. Never log this description.
+export function scrubPlot(text:string) {
+  return text.slice(0,1600).normalize("NFC")
+    .replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+|@[\p{L}\w.]+/giu,"[…]")
+    .replace(/(?<!\d)\+?(?:\d[\s().-]*){9,}(?!\d)/gu,"[…]")
+    .replace(/(?:მე მქვია|ჩემი (?:სახელი|გვარი|მისამართი|ნომერი)(?:ა| არის)?|ვცხოვრობ|my (?:name|address) is)\s+[^,.!?\n]+/giu,"[…]")
+    .replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim();
+}
