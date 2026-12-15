@@ -1,6 +1,7 @@
 import type { ComparisonRow } from "../../../lib/choices/comparison";
 import type { ChoiceProduct } from "../../../lib/choices/types";
 import { formatTetri, toTetri } from "../../../lib/money";
+import { readingOf } from "./measurement";
 
 type Products = readonly ChoiceProduct[];
 type Rows = readonly ComparisonRow[];
@@ -65,16 +66,14 @@ const criteria: Criterion[] = [
 function measurements(products: Products, row: ComparisonRow, unit: string): number[] | null {
   if (row.kind !== "spec" || !documented(row) || row.values.length !== products.length) return null;
   const values: number[] = [];
+  let rpm: string | undefined;
   for (const p of products) {
     const specs = p.specs.filter(s => "spec:" + s.key === row.key);
-    const s = specs[0];
-    if (specs.length !== 1 || s.num_max != null || s.unit?.trim() !== unit) return null;
-    const text = s.value.trim();
-    const raw = text.endsWith(unit) ? text.slice(0, -unit.length).trim() : text;
-    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n <= 0 || (s.num != null && s.num !== n)) return null;
-    values.push(n);
+    if (specs.length !== 1) return null;
+    const reading = readingOf(specs[0], unit);
+    if (!reading || (values.length > 0 && reading.rpm !== rpm)) return null;
+    rpm = reading.rpm;
+    values.push(reading.value);
   }
   return values;
 }
@@ -133,6 +132,13 @@ function priceReading(products: Products, rows: Rows, priority: string): Reading
   const gap = Math.max(...known) - Math.min(...known);
   const title = gap === 0 ? "ფასი ერთია" : products.length === 2
     ? `ფასში სხვაობა — ${formatTetri(gap)}` : `ყველაზე იაფსა და ძვირს შორის სხვაობა — ${formatTetri(gap)}`;
+  const unavailable = products.filter(p => p.availability === "out_of_stock");
+  if (unavailable.length) {
+    const note = unavailable.length === products.length
+      ? "ამ მოდელებიდან ახლა არცერთი არ გვაქვს მარაგში. მახასიათებლები შეგვიძლია შევადაროთ."
+      : "ყველა მოდელი არ გვაქვს მარაგში. არჩევამდე იმასაც გავარკვევდი, როდის დაგჭირდება.";
+    return { title, note, facts: [...priceRows, ...facts], priorities };
+  }
   // When each model has a distinct advantage, show both before asking for a priority.
   const other = options.find(o => o.best !== options[0].best);
   const summary = other ? [options[0], other] : options.slice(0, 2);
@@ -197,6 +203,16 @@ export function readComparison(question: string, products: Products, rows: Rows,
   if (/მოჰყვ|მოყვ|კომპლექტ|შედის/.test(q)) return field("რა შედის ფასში",
     "რაც აქ არ წერია, ცალკე დააზუსტე. შეიძლება მოჰყვებოდეს და ჩამონათვალში აკლდეს.",
     rows.filter(r => r.key === "spec:included" || /კომპლექტ/.test(r.label)));
+  // For an explicit priority the table can compute both differences exactly.
+  // A request with competing needs or a negation stays open for a free-form answer.
+  if (/რომელ|ავირჩი|მირჩევ|გადახდა/.test(q) && !/(?:^|\s)(?:არ|ვერ|ნუ|არა)(?:\s|[.,?!]|$)/.test(q)) {
+    const carry = /გადასატან|გადატანა მიწევ|ხშირად გადამაქვს/.test(q);
+    const strength = /მეტი სიმძლავრ|სიმძლავრეა გადამწყვეტი|უფრო მძლავრ/.test(q);
+    if (carry !== strength && !/ბიუჯეტ|ლარ|₾|შევძლებ|კომპლექტ/.test(q)) {
+      const choice = priceReading(products, rows, priority || (carry ? "weight_kg" : "power_hp"));
+      if (choice.recommendedId) return choice;
+    }
+  }
   if (/სიმძლავრ|ძლიერ|ცხენის ძალ|მძლავრ/.test(q)) {
     const powers = rows.filter(power);
     const note = powers.length > 1 ? "ერთეულს დახედე. ცხენის ძალასა და კილოვატში ჩაწერილ რიცხვებს პირდაპირ ვერ შეადარებ."

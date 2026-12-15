@@ -27,6 +27,8 @@ test("home, direct entry, previous job and turning room have distinct questions"
 });
 
 test("an ambiguous weight and a numeric field with a conflicting value stay out of the opener", () => {
+  const published = {...machine, specs:[{key:"weight_kg",label:"წონა",value:"139 კგ"}]};
+  assert.equal(productContext(published)?.weight, "139");
   for (const change of [{num_max:129}, {unit:"გ"}, {value:"115–125"}, {num:90}]) {
     const product = {...machine, specs:[{key:"weight_kg",label:"წონა",value:"128",unit:"კგ", ...change}]};
     assert.equal(productContext(product)?.weight,undefined);

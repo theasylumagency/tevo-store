@@ -1,5 +1,6 @@
 import { scrubPhrase } from "../../../lib/analytics/search-sample";
 import type { Product } from "../../../lib/catalog/types";
+import { readingOf } from "./measurement";
 
 export type Turn = { user: string; answer: string; scope: string };
 export type PageProduct = { id: string; type: string; weight?: string; size?: string; plough?: boolean };
@@ -14,13 +15,8 @@ export function productContext(p: Product): PageProduct | undefined {
   const base = { type, id: p.id };
   if (type === "MOTOBLOCK") {
     const matches = p.specs.filter(s => s.key === "weight_kg");
-    const s = matches[0];
-    const raw = s?.value.trim().replace(/\s*კგ$/u, "");
-    if (matches.length === 1 && s.unit?.trim() === "კგ" && s.num_max == null &&
-      /^\d+(\.\d{1,2})?$/.test(raw) && Number(raw) > 0 && (s.num == null || s.num === Number(raw))) {
-      return { ...base, weight: raw.replace(".", ",") };
-    }
-    return base;
+    const weight = matches.length === 1 && readingOf(matches[0], "კგ");
+    return weight ? { ...base, weight: String(weight.value).replace(".", ",") } : base;
   }
   if (type === "TIRE") {
     const size = p.reviewed_fitment?.tire || p.specs.find(s => s.key === "dimensions")?.value;

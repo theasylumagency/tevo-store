@@ -19,6 +19,50 @@ function product(id: string, weight: string, base: number | null = 110): ChoiceP
 const pair = [product("X", "128"), product("Y", "120", 115)];
 const ask = (q: string, items = pair, priority = "") => readComparison(q, items, buildComparisonRows(items), priority);
 
+function publishedPair() {
+  const items = [product("170F", "85", 1723.5), product("177C-M", "114", 2400)];
+  items.forEach((p, i) => {
+    p.availability = "in_stock";
+    p.specs = [
+      { key: "weight_kg", label: "წონა", value: i ? "114 კგ" : "85 კგ" },
+      { key: "power_hp", label: "სიმძლავრე", value: (i ? "9" : "7") + " ცხ.ძ., 3600 ბრ/წთ" },
+      { key: "working_width_cm", label: "დამუშავების სიგანე", value: "120 სმ" },
+    ];
+  });
+  return items;
+}
+
+test("published inline units and matching engine speeds support opposite choices", () => {
+  const items = publishedPair();
+  const question = "ღირს მეტის გადახდა?";
+  const neutral = ask(question, items)!;
+  assert.equal(neutral.recommendedId, undefined);
+  assert.deepEqual(neutral.priorities?.map(o => o.key), ["weight_kg", "power_hp"]);
+  assert.match(ask(question, items, "weight_kg")!.note, /29 კგ.*676,50 ₾-ით ნაკლები/);
+  assert.match(ask(question, items, "power_hp")!.note, /2 ცხ.ძ.*676,50 ₾-ით მეტი/);
+  assert.equal(ask("ამ ორიდან ხშირად გადასატანად რომელს აირჩევდი და რატომ?", items)?.recommendedId, "170F");
+  assert.equal(ask("მეტი სიმძლავრე მჭირდება, რომელს მირჩევ?", items)?.recommendedId, "177C-M");
+  assert.equal(ask("მეტი სიმძლავრე არ მჭირდება, რომელს მირჩევ?", items)?.recommendedId, undefined);
+  const unavailable = items.map(p => ({ ...p, availability: "out_of_stock" as const }));
+  assert.match(ask(question, unavailable)!.note, /მარაგში/);
+  assert.equal(ask(question, unavailable, "weight_kg")?.recommendedId, undefined);
+});
+
+test("mixed representations agree only on unambiguous values, units and engine speeds", () => {
+  const items = publishedPair();
+  const choose = (key: string) => ask("ფასი", items, key)?.recommendedId;
+  items[0].specs[0] = { ...items[0].specs[0], value: "85", unit: "კგ" };
+  assert.equal(choose("weight_kg"), "170F");
+  for (const value of ["85", "85–90 კგ", "85 კგ + 5 კგ", "85 lb", "85 კგ-მდე"]) {
+    items[0].specs[0] = { key: "weight_kg", label: "წონა", value };
+    assert.equal(choose("weight_kg"), undefined);
+  }
+  for (const value of ["7 ცხ.ძ., 3000 ბრ/წთ", "7/9 ცხ.ძ., 3600 ბრ/წთ", "7 ცხ.ძ.", "7 კვტ, 3600 ბრ/წთ"]) {
+    items[0].specs[1].value = value;
+    assert.equal(choose("power_hp"), undefined);
+  }
+});
+
 test("no unsolicited reading or comparison of missing or unrelated products", () => {
   assert.equal(ask("  "), null);
   assert.equal(ask("ფასი", []), null);
