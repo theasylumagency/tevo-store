@@ -13,6 +13,13 @@ globalThis.fetch = async (resource, options) => {
   if (url !== "https://api.openai.com/v1/responses") return original(resource, options);
   const raw = options?.body != null ? await new Response(options.body).text() : await resource.text();
   const body = JSON.parse(raw);
+  if (body.text?.format?.name === "valiko") {
+    const data = JSON.parse(body.input);
+    const answer = data.visitor === "რატომ მეკითხები?" && data.history.some(t => t.user.includes("ვენახი"))
+      ? "რიგის ბოლოს მოსაბრუნებელი ადგილიც მნიშვნელოვანია." : "ვენახში ბორბლების სიგანესაც შევამოწმებდი.";
+    return Response.json({status:"completed", output:[{type:"message", content:[{type:"output_text",
+      text:JSON.stringify({answer,category:"MOTOBLOCK",product:-1})}]}]});
+  }
   if (body.text?.format?.name === "search_meaning") return Response.json({ status:"completed",
     output:[{ type:"message", content:[{ type:"output_text", text:JSON.stringify({ task:"water", type:"none", brand:"none" }) }] }] });
   const { products } = JSON.parse(body.input);

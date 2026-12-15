@@ -32,6 +32,50 @@ async function comparison(page) {
   return view;
 }
 
+async function checkValiko(page, view, count) {
+  const section = view.locator("[data-valiko-comparison]");
+  if (process.env.STOREFRONT_PRESENTATION !== "rodo" || count < 2) {
+    assert.equal(await section.count(), 0);
+    return;
+  }
+  await section.waitFor();
+  const reading = section.locator("[data-valiko-reading]");
+  assert.equal(await reading.count(), 0);
+  assert.ok(await section.evaluate(s => {
+    const table = s.parentElement.querySelector("table");
+    return Boolean(table.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && !s.closest('[role="region"][aria-label="პროდუქტების მახასიათებლების შედარება"]') && !["fixed", "sticky"].includes(getComputedStyle(s).position);
+  }));
+  await section.getByText("რით განსხვავდება?", { exact: true }).click();
+  await reading.waitFor();
+  const input = section.getByRole("textbox");
+  await input.fill("ღირს მეტის გადახდა?");
+  await input.press("Enter");
+  await reading.waitFor();
+  const priority = reading.getByRole("combobox");
+  // Publication and pricing can change during the storefront tests.
+  if (await priority.count()) {
+    assert.equal(await priority.inputValue(), "");
+    await priority.selectOption({ index: 1 });
+    await reading.getByRole("heading", { level: 3, name: /^ჩემი არჩევანი/ }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await priority.selectOption("");
+    assert.doesNotMatch(await reading.locator("h3").innerText(), /^ჩემი არჩევანი/);
+  }
+  await input.fill("წონა");
+  await input.press("Enter");
+  await reading.waitFor();
+  assert.equal(await priority.count(), 0);
+  assert.equal(await reading.count(), 1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await section.scrollIntoViewIfNeeded();
+  assert.equal(await input.inputValue(), "წონა");
+  assert.equal(await reading.count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await section.getByText("გასუფთავება", { exact: true }).click();
+  await reading.waitFor({ state: "detached" });
+}
+
 async function assertFocused(locator, message) {
   await locator.page().waitForFunction(element => document.activeElement === element, await locator.elementHandle());
   assert.equal(await locator.evaluate(element => document.activeElement === element), true, message);
@@ -151,6 +195,7 @@ export async function testChoices({ browser, base }) {
     let view = await comparison(page);
     assert.equal(await view.locator("thead th").count(), 3, "two selected products have two comparison columns");
     assert.ok(await view.locator('[data-comparison-row^="spec:"]').count() > 0, "real specifications are compared");
+    await checkValiko(page, view, 2);
     const allRowCount = await view.locator("[data-comparison-row]").count();
     await view.getByRole("checkbox", { name: "მხოლოდ განსხვავებები" }).check();
     assert.ok(await view.locator("[data-comparison-row]").count() <= allRowCount);
@@ -161,6 +206,7 @@ export async function testChoices({ browser, base }) {
     assert.equal(await view.getByRole("checkbox", { name: "მხოლოდ განსხვავებები" }).isChecked(), false);
     assert.equal(await view.getByRole("checkbox", { name: "მხოლოდ განსხვავებები" }).isDisabled(), true);
     assert.ok(await view.locator('[data-comparison-row^="spec:"]').count() > 0, "single-product specifications remain visible after filtering and removal");
+    await checkValiko(page, view, 1);
     await assertFocused(view.getByRole("heading", { level: 1 }), "comparison removal focuses the stable heading");
     assert.deepEqual((await selection(page)).comparedIds, [a.id]);
 
@@ -225,6 +271,7 @@ export async function testChoices({ browser, base }) {
       const lastProductLink = view.locator("thead").getByRole("link", { name: products.at(-1).name, exact: true });
       await lastProductLink.focus();
       await assertFocusedColumnVisible(lastProductLink, width);
+      await checkValiko(page, view, products.length);
     }
     console.log("Choices: 390px/340px containment, readable table columns and keyboard focus scrolling verified.");
   } catch (error) {

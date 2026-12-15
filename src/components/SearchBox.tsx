@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import Link from "next/link";
 import { reportDecisionEvent } from "@/lib/analytics/client";
 import { isModelMiss, type ModelMiss } from "@/lib/analytics/search-sample";
+import { remember } from "@/presentations/rodo/valiko/memory";
 import { VoiceSearch } from "./VoiceSearch";
 import { beginSearch, recordResults, screenProducts, searchOutcome } from "@/lib/analytics/search-client";
 import { canAskModel, isIntent, MAX_QUERY } from "@/lib/catalog/search-intent";
@@ -162,6 +163,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
       resolvingRequest.current = null; setResolving(false);
     }
     if (meaning === "compare" && context.length) params.set("scope", context.join(","));
+    if (appearance === "rodo-home") remember({ scope: "search", user: query, answer: "" });
     beginSearch(query, voice?.phrase ?? "", context, started, true, modelMiss);
     const href = "/search?" + params;
     if (location.pathname + location.search === href) window.dispatchEvent(new Event("repeat-search"));
@@ -173,6 +175,7 @@ function SearchBoxControl({ index, initialQuery, initialExact, appearance, input
     setOpen(false); setActive(-1);
     if (item.kind === "all") { void showResults(); return; }
     if (query) {
+      if (appearance === "rodo-home") remember({ scope: "search", user: query, answer: "" });
       beginSearch(query, "", screenProducts());
       recordResults(query, "suggestion", result.total, result.products.map(p => p.item.id));
       searchOutcome(item.kind === "product" ? "opened" : "category", item.item?.id ?? "");

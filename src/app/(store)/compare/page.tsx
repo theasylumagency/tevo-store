@@ -13,8 +13,10 @@ async function ComparisonContent({ searchParams }: PageProps<"/compare">) {
   const params = await searchParams;
   const query = parseComparisonQuery(params.ids);
   const initial = query.shared ? await getChoiceProducts(query.ids) : undefined;
+  const rodo = getStorefrontPresentation() === "rodo";
   return <CompareView key={query.shared ? "shared" : "local"}
-    sharedIds={query.shared ? query.ids : undefined} initial={initial} trimmed={query.trimmed} showRelativeDifferences={getStorefrontPresentation() === "rodo"} />;
+    sharedIds={query.shared ? query.ids : undefined} initial={initial} trimmed={query.trimmed}
+    showRelativeDifferences={rodo} showValiko={rodo} />;
 }
 
 export default function ComparePage(props: PageProps<"/compare">) {

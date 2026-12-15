@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Stage = "idle" | "permission" | "listening" | "transcribing";
 const labels: Record<Stage,string> = { idle: "ხმით ძიება", permission: "მიკროფონი…", listening: "დასრულება", transcribing: "გადაგვაქვს…" };
-export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
+export function VoiceSearch({ onText, onBusy, valiko = false }: { valiko?: boolean; onText: (text: string, started: number) => void; onBusy: (busy: boolean) => void }) {
   const [stage, setStage] = useState<Stage>("idle");
   const [notice, setNotice] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -139,14 +139,15 @@ export function VoiceSearch({ onText, onBusy }: { onText: (text: string, started
 
   return <>
     <button type="button" onClick={() => void toggle()} aria-pressed={stage === "listening"}
-      disabled={stage === "permission" || stage === "transcribing"} data-testid="voice-search"
-      className="mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-sm font-semibold text-accent-ink aria-pressed:bg-ink aria-pressed:text-white lg:bg-accent-soft lg:text-ink">
+      disabled={stage === "permission" || stage === "transcribing"} data-testid={valiko ? "valiko-mic" : "voice-search"}
+      aria-label={valiko && stage === "idle" ? "ვალიკოსთვის ხმით ჩაწერა" : undefined}
+      className={valiko ? undefined : "mx-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-accent px-2 text-sm font-semibold text-accent-ink aria-pressed:bg-ink aria-pressed:text-white lg:bg-accent-soft lg:text-ink"}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/>
-      </svg>{labels[stage]}
+      </svg>{valiko && stage === "idle" ? null : labels[stage]}
     </button>
-    <span className={stage === "listening" || notice ? "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
-      <span role="status">{stage === "listening" ? "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება." : notice}</span>
+    <span className={stage === "listening" || notice ? valiko ? undefined : "absolute inset-x-0 top-full z-[60] rounded-lg bg-surface px-3 py-2 text-sm text-ink shadow" : "sr-only"}>
+      <span role="status">{stage === "listening" ? valiko ? "ნათქვამი ტექსტის ველში გამოჩნდება." : "გისმენ… საუბრის შემდეგ ძიება ავტომატურად დაიწყება." : notice}</span>
       {stage === "listening" && <button type="button" onClick={cancel} className="min-h-11 px-2 font-semibold underline">გაუქმება</button>}
     </span>
   </>;

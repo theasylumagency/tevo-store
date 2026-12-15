@@ -28,6 +28,8 @@ import { breadcrumbLd, productLd } from "@/lib/structured-data";
 import ui from "./storefront/foundation.module.css";
 import styles from "./product.module.css";
 import { getStorefrontPresentation } from "@/config/presentation";
+import { Valiko } from "@/presentations/rodo/valiko/ValikoComparison";
+import { productContext } from "@/presentations/rodo/valiko/visit";
 import rodoTheme from "@/presentations/rodo/theme.module.css";
 
 export async function ProductView({ product: p, preview = false }: { product: Product; preview?: boolean }) {
@@ -51,6 +53,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const showcase = isShowcaseCatalog(catalog);
   const purchaseBlocked = (showcase && (!hasStaffReservations(catalog) || !p.availability.available_to_sell)) || unavailable || stockPending || noPrice;
   const rodo = getStorefrontPresentation() === "rodo";
+  const valiko = rodo && !preview ? productContext(p) : undefined;
   const highlights = productHighlights(p, rodo ? 4 : 2);
   const compatibility = productCompatibility(p, catalog);
   const tasks = tasksForType(p.product_type).filter(task=>task.id!=="parts");
@@ -153,6 +156,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
 
       <EditorialProductInfo product={p} catalog={catalog} />
 
+      {valiko && <Valiko key={p.id} product={valiko}/>}
       {!preview && <section className={ui.panel} data-testid="product-decision-help">
         <h2 className={ui.sectionTitle}>გამოგადგება შენი სამუშაოსთვის?</h2>
         <p className={ui.lead}>შეამოწმე სამუშაოს პირობები, აუცილებელი მახასიათებლები და თავსებადობა. მხოლოდ ფასი ან ერთი ტექნიკური პარამეტრი საკმარისი არ არის.</p>

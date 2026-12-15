@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export async function testValiko(page, base) {
@@ -7,6 +7,8 @@ export async function testValiko(page, base) {
   const video = section.locator("video");
   const cards = section.locator('button[aria-haspopup="dialog"]');
   const seen = [];
+  let questions = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/storefront/valiko")) questions++; });
   page.on("request", request => {
     if (/\/valiko\/v1\//.test(request.url())) seen.push(request.url());
   });
@@ -34,6 +36,13 @@ export async function testValiko(page, base) {
       };
     });
     assert.ok(geometry.overflow <= 1, "homepage fits " + width);
+    const last = page.locator('[data-valiko="home"]:visible');
+    if (process.env.STOREFRONT_PRESENTATION === "rodo") {
+      await last.waitFor();
+      assert.ok(await last.evaluate(el => !el.nextElementSibling && !["fixed","sticky"].includes(getComputedStyle(el).position)));
+      assert.ok(await last.getByText("ერთი გამახსენე, რისთვის შემოვედით მაღაზიაში?", {exact:true}).isVisible());
+      assert.equal(await last.getByTestId("valiko-mic").count(), 1);
+    } else assert.equal(await last.count(), 0);
     if (process.env.STOREFRONT_PRESENTATION === "rodo") assert.ok(geometry.afterIron, "RODO Valiko follows iron and product collections");
     else assert.ok(geometry.afterPaths && geometry.beforeIron, "Lab Valiko appears between paths and iron");
     const mobile = width < 768;
@@ -158,6 +167,30 @@ export async function testValiko(page, base) {
       assert.equal(shareUrl.searchParams.get(param), canonical);
     }
     assert.ok(await actions.getByRole("button", { name: "ბმულის კოპირება" }).isVisible());
+    assert.equal(questions, 0, "no requests on page view or film playback");
+    await page.setViewportSize({width:360,height:820});
+    await page.goto(base);
+    const home = page.locator('[data-valiko="home"]:visible');
+    const input = home.getByRole("textbox");
+    await input.fill("ვენახი მაქვს, რიგებს შორის 2 მეტრია");
+    await input.press("Enter");
+    await home.getByText("ვენახში ბორბლების სიგანესაც შევამოწმებდი.").waitFor();
+    assert.equal(questions, 1);
+    assert.equal(await home.getByRole("link").count(),1);
+    assert.equal(new URL(page.url()).search, "");
+    const cat = JSON.parse(await readFile(new URL("../data/catalog.json",import.meta.url),"utf8"));
+    const machine = cat.products.find(p => p.visible && p.product_type === "MOTOBLOCK");
+    await page.goto(base + "/p/" + machine.slug);
+    const product = page.locator('[data-valiko="product"]:visible');
+    await product.getByText(/რიგის ბოლოში მოსაბრუნებლად/).waitFor();
+    assert.equal(questions, 1);
+    await product.getByRole("textbox").fill("რატომ მეკითხები?");
+    await product.getByRole("textbox").press("Enter");
+    await product.getByText("რიგის ბოლოს მოსაბრუნებელი ადგილიც მნიშვნელოვანია.").waitFor();
+    assert.equal(questions, 2);
+    await product.getByRole("button",{name:"საუბრის გასუფთავება"}).click();
+    await product.getByText(/გადატანა|ადგილზე დატოვებ/).first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
     assert.deepEqual(pageErrors, []);
   }
 }

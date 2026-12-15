@@ -8,6 +8,7 @@ import { DecisionEntry } from "@/components/decisions/DecisionEntry";
 import { SearchBox } from "@/components/SearchBox";
 import type { IronCardModel } from "@/lib/homepage/iron";
 import { ValikoSection } from "@/components/homepage/ValikoSection";
+import { Valiko } from "./valiko/ValikoComparison";
 import { IronInNumbers } from "./IronInNumbers";
 import { HowToBuy } from "./HowToBuy";
 import type { RodoGroupView } from "@/lib/homepage/rodo-groups";
@@ -148,6 +149,7 @@ export function RodoHome({ model, searchIndex, ironCards }: { model: HomePresent
       {model.rodoClosingGroups.map((group,index) => <RodoShelf key={group.id} group={group} model={model} block="rodo-group" index={index + 1}/>)}
       <HomeSections model={{ ...model, sections: extraCollections }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
       <HomeSections model={{ ...model, sections: closingCatalog }} offerIsPageHeading={false} afterPrimaryOffer={null}/>
+      {!previewScreen && <Valiko/>}
     </div>
   </div>;
 }
