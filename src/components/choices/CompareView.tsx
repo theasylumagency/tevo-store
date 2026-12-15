@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
 import { reportDecisionEvent } from "@/lib/analytics/client";
@@ -15,6 +16,8 @@ import { useChoices } from "./ChoiceProvider";
 import { useChoiceProducts } from "./useChoiceProducts";
 import ui from "../storefront/foundation.module.css";
 import css from "./comparison.module.css";
+
+const ValikoComparison = dynamic(() => import("@/presentations/rodo/valiko/ValikoComparison"));
 
 function ComparisonPhoto({ product }: { product: ChoiceProduct }) {
   const [failed, setFailed] = useState(false);
@@ -67,11 +70,12 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
   requestAnimationFrame(reveal);
 }
 
-export function CompareView({ sharedIds, initial, trimmed = false, showRelativeDifferences = false }: {
+export function CompareView({ sharedIds, initial, trimmed = false, showRelativeDifferences = false, showValiko = false }: {
   sharedIds?: string[];
   initial?: ChoiceResult;
   trimmed?: boolean;
   showRelativeDifferences?: boolean;
+  showValiko?: boolean;
 }) {
   const choices = useChoices();
   const router = useRouter();
@@ -215,6 +219,8 @@ export function CompareView({ sharedIds, initial, trimmed = false, showRelativeD
             </>}
           </>}
         </>}
+    {showValiko && ids.length >= 2 && <ValikoComparison key={ids.join("|")}
+      products={comparable ? products : []} rows={rows} />}
     {comparable && <DecisionFeedback area="compare" />}
   </div>;
 }
