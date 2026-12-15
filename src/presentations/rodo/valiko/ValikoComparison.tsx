@@ -9,6 +9,7 @@ import { scrubPhrase } from "../../../lib/analytics/search-sample";
 import { comparisonQuestions, readComparison } from "./comparison";
 import { forget, remember, useGeneration, useVisit } from "./memory";
 import { opening, type Answer, type PageProduct } from "./visit";
+import { VisualChoices } from "./VisualChoices";
 import css from "./comparison.module.css";
 
 type Props = { products: ChoiceProduct[]; rows: ComparisonRow[] };
@@ -35,6 +36,8 @@ function VisitPanel({ product, comparison }: PanelProps) {
   const [voice, setVoice] = useState(false);
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
+  const context = useRef<HTMLDivElement | null>(null);
+  const form = useRef<HTMLFormElement | null>(null);
   const { products, rows } = comparison ?? { products: [], rows: [] };
   const examples = comparison ? comparisonQuestions(products, rows) : [];
   const reading = readComparison(question, products, rows, priority);
@@ -43,6 +46,19 @@ function VisitPanel({ product, comparison }: PanelProps) {
   const scope = location + " " + ids.join(",");
   const line = reply?.text || opening(product, visit);
   const busy = pending || voice;
+  const visuals = reply?.visuals;
+  useEffect(() => {
+    if (!visuals?.length || !context.current || !form.current) return;
+    const box = context.current.getBoundingClientRect();
+    const controls = form.current.getBoundingClientRect();
+    // A reply can arrive after the visitor has scrolled away. Leave them there.
+    if (box.top >= window.innerHeight || controls.bottom < 0) return;
+    if (controls.bottom > window.innerHeight || box.top < 0) {
+      context.current.scrollIntoView({
+        block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    }
+  }, [visuals]);
   useEffect(() => () => {
     active.current?.abort();
     active.current = null;
@@ -85,7 +101,8 @@ function VisitPanel({ product, comparison }: PanelProps) {
         method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(24000)]),
-        body: JSON.stringify({ ids, question: scrubPhrase(text), history: visit, previous: scrubPhrase(previous) }),
+        body: JSON.stringify({ ids, question: scrubPhrase(text), history: visit, previous: scrubPhrase(previous),
+          shown: visuals?.map(item => item.id) }),
       });
       if (controller.signal.aborted) return;
       if (!response.ok) {
@@ -107,17 +124,18 @@ function VisitPanel({ product, comparison }: PanelProps) {
   }
 
   return <section data-valiko-comparison={comparison ? "" : undefined} data-valiko={location} className={css.section} aria-labelledby={id}>
-    <div className={css.print}>
+    <div className={css.print} data-visuals={visuals?.length || undefined}>
       <div className={css.content}>
         {comparison
           ? <h2 id={id} className={css.title}>ვალიკოს თვალით<span>.</span></h2>
           : <h2 id={id} className={css.signature}>ვალიკო <span>· RODO-ს AI ამბასადორი</span></h2>}
-        <div aria-live="polite" aria-atomic="true">
+        <div ref={context} className={css.context} aria-live="polite" aria-atomic="true">
           {(!comparison || reply) && <p className={reply ? css.answer : css.opener}>{line}</p>}
+          {!!visuals?.length && <VisualChoices items={visuals} busy={busy} choose={label=>void ask(label)} />}
           {reply && reply.links.map(link =>
             <Link className={css.browse} key={link.href} href={link.href}>{link.label} <span aria-hidden="true">→</span></Link>)}
         </div>
-        <form className={css.form} autoComplete="off" onSubmit={event => {
+        <form ref={form} className={css.form} autoComplete="off" onSubmit={event => {
           event.preventDefault();
           void ask(draft);
         }}>

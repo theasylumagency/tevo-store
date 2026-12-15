@@ -191,6 +191,37 @@ export async function testValiko(page, base) {
     await product.getByRole("button",{name:"საუბრის გასუფთავება"}).click();
     await product.getByText(/გადატანა|ადგილზე დატოვებ/).first().waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
+    await page.goto(base);
+    async function askValiko(text) {
+      await input.fill(text);
+      await input.press("Enter");
+      await home.getByRole("button", { name: "გაგრძელება", exact: true }).waitFor();
+    }
+    await askValiko("ტრაქტორივით როა პატარა ის მინდოდა");
+    await home.getByText(/ალბათ მოტობლოკს გულისხმობ/).waitFor();
+    await home.getByRole("link", { name: /მოტობლოკები/ }).waitFor();
+    await askValiko("არა კაცო, ზედ რო ჯდები, იმას ვამბობ.");
+    await home.getByText(/ააა, მივხვდი/).waitFor();
+    const options = home.getByRole("group", { name:"ტექნიკის ტიპები" });
+    const figures = options.getByRole("button");
+    assert.deepEqual(await figures.allTextContents(), ["მინიტრაქტორი","კვადროციკლი","დასაჯდომი სათიბი"]);
+    for (const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:900});
+      const positions = await figures.evaluateAll(buttons => buttons.map(b=>b.getBoundingClientRect().x));
+      assert.ok(positions[0]<positions[1] && positions[1]<positions[2]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
+      if (process.env.HOMEPAGE_QA_DIR && [390,1440].includes(width)) {
+        await home.screenshot({path:join(process.env.HOMEPAGE_QA_DIR, "valiko-choices-"+width+".png")});
+      }
+    }
+    assert.doesNotMatch(await home.innerText(),/ბიჭო|ძმაო|გასაგებია|₾|კალათაში/);
+    await askValiko("აი, შუაში როა, ეგ!");
+    await home.getByText("ჰო, ეს კვადროციკლია.",{exact:true}).waitFor();
+    assert.ok((await home.getByRole("link",{name:/კვადროციკლები/}).getAttribute("href")).endsWith("/atv"));
+    assert.equal(new URL(page.url()).search, "");
+    await home.getByRole("button",{name:"საუბრის გასუფთავება"}).click();
+    await home.getByText("ერთი გამახსენე, რისთვის შემოვედით მაღაზიაში?").waitFor();
+    assert.equal(await home.getByRole("group").count(),0);
     assert.deepEqual(pageErrors, []);
   }
 }

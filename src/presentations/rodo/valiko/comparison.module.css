@@ -158,3 +158,56 @@
   }
   .section[data-valiko="home"] .content { padding-top: 10.5rem; }
 }
+
+.context { scroll-margin-top: 6rem; }
+.gallery {
+  margin: 1.2rem 0 .35rem;
+  border-radius: var(--rodo-button-radius);
+  background: var(--rodo-paper-raised);
+  color: var(--rodo-charcoal);
+  overflow: clip;
+}
+.visuals { display:grid; min-width:0; align-items:stretch; }
+.sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: clamp(.5rem, 1.25cqi, 1rem) .35rem;
+  text-align: center;
+  font-size: clamp(.8rem, 1.2cqi, 1rem);
+  line-height: 1.45;
+  color: inherit;
+  font-weight: 650;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-decoration: none;
+}
+.sample + .sample { border-left: 1px solid #ded9cf; }
+.sample > span { max-width:100%; }
+.sample > span > span { color:var(--rodo-orange-action); }
+.sample:is(:hover,:focus-visible) { background:#fff; box-shadow:inset 0 -3px 0 var(--rodo-orange); }
+.print .sample:focus-visible { outline: 3px solid var(--rodo-orange-action); outline-offset:-3px; }
+.profile, .samplePhoto { width:100%; max-width:17rem; height:auto; aspect-ratio: 200/126; object-fit:contain; }
+.samplePhoto { mix-blend-mode:multiply; }
+.print[data-visuals] .content { padding-block: clamp(1.25rem, 3.5cqi, 2.5rem); }
+.print[data-visuals] .form { margin-top:.65rem; }
+.print[data-visuals] .browse { font-size:.94rem; margin-top:0; }
+@container (max-width: 46rem) {
+  .section[data-valiko] .print[data-visuals] {
+    background-image: none;
+    position:relative;
+  }
+  .section[data-valiko] .print[data-visuals] .content { padding:1.2rem 1rem .85rem; }
+  .sample { font-size: clamp(.73rem,2.7cqi,.9rem); padding:.65rem .2rem; }
+  .visuals { align-items:stretch; }
+  .sample:has(.profile,.samplePhoto) { justify-content:flex-start; }
+  .print[data-visuals] .answer { margin-top:.6rem; }
+}
+@container (max-width: 24rem) {
+  .section[data-valiko] .print[data-visuals] .content { padding-inline:.7rem; }
+  .gallery { margin-inline:-.4rem; }
+  .sample { font-size:clamp(.66rem, 3.3cqi, .76rem); }
+}

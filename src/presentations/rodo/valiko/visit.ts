@@ -4,7 +4,11 @@ import { readingOf } from "./measurement";
 
 export type Turn = { user: string; answer: string; scope: string };
 export type PageProduct = { id: string; type: string; weight?: string; size?: string; plough?: boolean };
-export type Answer = { text: string; links: { label: string; href: string }[]; limited?: boolean };
+export type Example = "tractor" | "quad" | "rider" | "walk";
+export type Visual =
+  | { kind: "example"; id: Example; label: string }
+  | { kind: "product"; id: string; label: string; href: string; image: string | null };
+export type Answer = { text: string; links: { label: string; href: string }[]; visuals?: Visual[]; limited?: boolean };
 export const homeQuestion = "ერთი გამახსენე, რისთვის შემოვედით მაღაზიაში?";
 export const maxTurns = 6;
 export const lifetime = 30 * 60 * 1000;
