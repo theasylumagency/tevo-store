@@ -14,9 +14,11 @@ export default function ValikoComparison({ products, rows }: Props) {
   const id = useId();
   const [draft, setDraft] = useState("");
   const [question, setQuestion] = useState("");
+  const [priority, setPriority] = useState("");
   if (products.length < 2 || !rows.length) return null;
-  const reading = readComparison(question, products, rows);
+  const reading = readComparison(question, products, rows, priority);
   function ask(text: string) {
+    setPriority("");
     setDraft(text);
     setQuestion(text.trim());
   }
@@ -40,11 +42,20 @@ export default function ValikoComparison({ products, rows }: Props) {
         </div>
       </div>
     </div>
-    <div aria-live="polite" aria-atomic="true">
+    <div aria-live="polite">
       {reading && <div className={css.reading} data-valiko-reading>
         <div className={css.comment}>
-          <h3>{reading.title}</h3>
-          <p>{reading.note}</p>
+          {!!reading.priorities?.length && <label className={css.priority}>
+            ჩემთვის გადამწყვეტია
+            <select value={reading.recommendedId ? priority : ""} onChange={e => setPriority(e.target.value)}>
+              <option value="">ჯერ არ ამირჩევია</option>
+              {reading.priorities.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+          </label>}
+          <div aria-atomic="true">
+            <h3>{reading.title}</h3>
+            <p>{reading.note}</p>
+          </div>
           <button type="button" className={css.clear} onClick={() => ask("")}>გასუფთავება</button>
         </div>
         {reading.facts.length > 0 && <div className={css.facts}>

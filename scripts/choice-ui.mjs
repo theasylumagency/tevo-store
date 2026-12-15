@@ -49,9 +49,23 @@ async function checkValiko(page, view, count) {
   await section.getByText("რით განსხვავდება?", { exact: true }).click();
   await reading.waitFor();
   const input = section.getByRole("textbox");
+  await input.fill("ღირს მეტის გადახდა?");
+  await input.press("Enter");
+  await reading.waitFor();
+  const priority = reading.getByRole("combobox");
+  // Publication and pricing can change during the storefront tests.
+  if (await priority.count()) {
+    assert.equal(await priority.inputValue(), "");
+    await priority.selectOption({ index: 1 });
+    await reading.getByRole("heading", { level: 3, name: /^ჩემი არჩევანი/ }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await priority.selectOption("");
+    assert.doesNotMatch(await reading.locator("h3").innerText(), /^ჩემი არჩევანი/);
+  }
   await input.fill("წონა");
   await input.press("Enter");
   await reading.waitFor();
+  assert.equal(await priority.count(), 0);
   assert.equal(await reading.count(), 1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await section.scrollIntoViewIfNeeded();
