@@ -1,5 +1,8 @@
 import { getStorefrontPresentation } from "@/config/presentation";
 import { getIndex } from "@/lib/catalog";
+import { getAvailableMedia } from "@/lib/media";
+import { illustrate, visualAnswer } from "@/presentations/rodo/valiko/pointing";
+import type { Answer } from "@/presentations/rodo/valiko/visit";
 import { readBounded, sameStore, withinLimit } from "@/lib/catalog/search-request";
 import { checkAnswer, localAnswer, modelBody, prepareAdvice, requestData } from "@/presentations/rodo/valiko/advice";
 
@@ -17,7 +20,11 @@ export async function POST(req: Request) {
   const { catalog } = await getIndex();
   const ctx = prepareAdvice(parsed.data, catalog);
   if (!ctx) return error(404);
-  const fallback = () => Response.json(localAnswer(ctx, catalog), { headers });
+  const media = new Set<string>(ctx.current.length ? [] : await getAvailableMedia().catch(() => []));
+  const respond = (answer: Answer) => Response.json(illustrate(answer, ctx, catalog, media), { headers });
+  const visual = visualAnswer(ctx, catalog, media);
+  if (visual) return respond(visual);
+  const fallback = () => respond(localAnswer(ctx, catalog));
   const key = process.env.RODO_OPENAI_API_KEY?.trim();
   const model = process.env.RODO_VALIKO_MODEL?.trim() || "gpt-6.2-sol";
   if (!key || model === "off" || !withinLimit("valiko-paid", 30) || !withinLimit("valiko-day", 600, 86400000)) return fallback();
@@ -40,6 +47,6 @@ export async function POST(req: Request) {
     // Aggregate billing data only. No shopper text, product IDs or transcripts.
     console.info("valiko: usage", { model, input: data.usage?.input_tokens, output: data.usage?.output_tokens,
       cached: data.usage?.input_tokens_details?.cached_tokens, accepted: Boolean(reply) });
-    return reply ? Response.json(reply, { headers }) : fallback();
+    return reply ? respond(reply) : fallback();
   } catch { return fallback(); }
 }
