@@ -30,6 +30,7 @@ async function connection(tx: Tx, storeId: string) {
 export function checkoutFingerprint(input: Input) {
   return createHash("sha256").update(JSON.stringify([...(input.bankProvider ? [input.bankProvider] : []), ...(input.walletKind ? [input.walletKind,input.walletBank,input.sheetTotal] : []), ...(input.loan ? [input.loan.month,input.loan.type,input.sheetTotal] : []), input.name, input.phone, input.email ?? "",
     ...(input.pickupId ? [input.pickupId] : []), ...(input.deliveryMethod==="delivery" && input.displayedTariffRevision!==undefined ? [input.displayedTariffRevision,input.displayedDeliveryFee] : []),
+    ...(input.destinationId ? [input.destinationId,input.postalCode ?? ""] : []),
     input.deliveryMethod, input.region ?? "", input.city ?? "", input.address ?? "", input.comment ?? "",
     input.paymentMethod, input.termsVersion, input.items.map(i => [i.productId, i.qty]).sort(),
     Object.entries(input.displayedPrices ?? {}).sort()])).digest("hex");
@@ -90,7 +91,8 @@ export async function finishAttempt(id: string) {
     let confirmBy = a.confirmBy;
     try {
       const receipt = receiptSchema.parse(await showcaseCommand(tx, a, { action: "reserve", delivery: frozen.input.deliveryMethod,
-        ...(frozen.quote.tariff ? {tariff:{revision:frozen.quote.tariff.revision,feeMinor:frozen.deliveryFee,pickupId:frozen.input.pickupId}} : {}),
+        ...(frozen.quote.tariff ? {tariff:{revision:frozen.quote.tariff.revision,feeMinor:frozen.deliveryFee,
+          pickupId:frozen.input.pickupId,destinationId:frozen.quote.tariff.destination?.id}} : {}),
         ...(a.paymentDeclared ? { payment: frozen.input.paymentMethod } : {}), confirmBy: a.confirmBy.toISOString(), items: frozen.quote.lines.map(line => ({
           productId: line.productId, quantity: line.qty, unitPrice: line.unitPrice })) }));
       if (a.paymentDeclared && frozen.input.paymentMethod === "card") {

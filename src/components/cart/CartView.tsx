@@ -13,6 +13,8 @@ import type { Quote } from "@/lib/orders/quote";
 import { formatTetri, toTetri } from "@/lib/money";
 import { t, type MessageKey } from "@/i18n";
 import { useCart, type CartItem } from "./CartProvider";
+import { deliveryCharge } from "@/lib/delivery/tariff";
+import { DestinationPicker, useDestination } from "./DestinationPicker";
 import { cartCopy } from "./cartCopy";
 import { EmptyCart, PurchaseLoading } from "./PurchaseStates";
 import styles from "./purchase.module.css";
@@ -97,7 +99,7 @@ export function useQuote(checkoutQuote?: Quote) {
 }
 
 export function Totals({ quote, delivery }: { quote: Quote; delivery?: "pickup" | "delivery" }) {
-  return <><OrderTotals subtotal={quote.subtotal} deliveryFee={quote.deliveryFee} deliveryMethod={delivery} presentation="storefront" />
+  return <><OrderTotals subtotal={quote.subtotal} deliveryFee={quote.deliveryFee} deliveryMethod={delivery} destinationPricing={Boolean(quote.tariff?.zonal)} presentation="storefront" />
     {delivery!=="pickup" && quote.tariff && quote.deliveryFee!==null && quote.deliveryFee>0 &&
       <p>უფასო მიწოდებამდე დარჩა {formatTetri(quote.tariff.thresholdMinor-quote.subtotal)}.</p>}</>;
 }
@@ -124,7 +126,12 @@ export function CartThumbnail({ image, sizes = "88px" }: { image: string | null;
 
 export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
   const cart = useCart();
-  const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote();
+  const { quote:rawQuote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote();
+  const tariff = rawQuote?.tariff;
+  const directory = useDestination(tariff?.zonal && canCheckout && !cart.checkoutId ? tariff.revision : undefined,cart);
+  const quote = rawQuote && tariff?.zonal
+    ? {...rawQuote, deliveryFee:deliveryCharge(tariff,rawQuote.subtotal,"delivery",directory.selected?.zone)}
+    : rawQuote;
   const [removed, setRemoved] = useState<{ item: CartItem; index: number } | null>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const productLinks = useRef(new Map<string, HTMLAnchorElement>());
@@ -196,7 +203,9 @@ export function CartView({ maxQuantity = 20 }: { maxQuantity?: number }) {
         <aside className={styles.summary} aria-labelledby="cart-summary-heading">
           <h2 id="cart-summary-heading" className={styles.summaryTitle}>შეკვეთის შეჯამება</h2>
           <QuoteFeedback loading={loading} failed={failed} retry={retry} />
-          {quote && !pricePending && <Totals quote={quote} />}
+          {tariff?.zonal && canCheckout && !cart.checkoutId &&
+            <DestinationPicker directory={directory} optional recheck={retry}/>}
+          {quote && !pricePending && <div aria-live="polite"><Totals quote={quote} /></div>}
           {pricePending && <p className={`${ui.notice} ${styles.warning}`}>ერთ ან რამდენიმე პროდუქტს ფასი დასაზუსტებელი აქვს. გადაამოწმეთ მონიშნული პროდუქტები.</p>}
           {stockPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="stock-pending">მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. არჩევანი კალათაში შენახულია. <Link href="/request" className="underline underline-offset-4">ხელმისაწვდომობის დაზუსტება</Link></p>}
           {(canCheckout || cart.checkoutId) ? <Link href="/checkout" data-testid="go-checkout" className={`${ui.primaryAction} ${styles.summaryAction}`}>

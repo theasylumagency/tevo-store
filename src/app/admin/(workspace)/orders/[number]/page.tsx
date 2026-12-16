@@ -101,7 +101,8 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         </details>}
       </section>
 
-      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} staff/>}
+      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!}
+        locality={order.deliveryTariff.destination && order.region && order.city ? {region:order.region,city:order.city} : undefined} staff/>}
       <OrderSchedules order={order} items={items} staff bankPending={payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} />
 

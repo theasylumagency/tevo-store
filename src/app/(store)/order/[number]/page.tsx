@@ -77,7 +77,8 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         )}
         {awaiting && <Link className={ui.quietAction} href="/checkout">შეკვეთის ფორმაში დაბრუნება</Link>}
       </section>
-      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
+      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!}
+        locality={order.deliveryTariff.destination && order.region && order.city ? {region:order.region,city:order.city} : undefined} token={token}/>}
       <OrderSchedules order={order} items={items} token={token} bankPending={data.payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} presentation="storefront" />
       <div className={styles.receiptFooter}>

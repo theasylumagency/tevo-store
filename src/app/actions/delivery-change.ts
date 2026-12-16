@@ -29,7 +29,12 @@ export async function submitDeliveryChange(source:"staff"|"customer",token:strin
       const event="delivery_change_"+id;
       const [existing]=await tx.select().from(orderEvents).where(and(eq(orderEvents.orderId,order.id),eq(orderEvents.type,event)));
       if(existing)return "თქვენი მოთხოვნა მიღებულია.";
-      const result=await deliveryResource(new URLSearchParams(),binding.storeKey,tx,{action:"request_change",id,request:binding.fulfillmentId,kind,number,source:actor?"staff":"customer"});
+      const destination = order.deliveryTariff?.destination;
+      if (kind==="address" && order.deliveryTariff?.zonal &&
+          (!destination || !proposed?.success || proposed.data.city!==order.city || proposed.data.region!==order.region))
+        return "სხვა დასახლებაში მიწოდებისთვის ჯერ მაღაზიას დაუკავშირდით პირობების შესათანხმებლად.";
+      const result=await deliveryResource(new URLSearchParams(),binding.storeKey,tx,{action:"request_change",id,request:binding.fulfillmentId,
+        kind,number,source:actor?"staff":"customer",destinationId:kind==="address" ? destination?.id : undefined});
       if(!z.object({id:z.literal(id)}).safeParse(result).success)throw new Error("Change not acknowledged");
       await tx.insert(orderEvents).values({orderId:order.id,type:event,actor:actor?.label??"customer",deliveryAddressChange:proposed?.data??null,
         note:[changeKindText[kind],note,proposed?.data && [proposed.data.region,proposed.data.city,proposed.data.address].join(", ")].filter(Boolean).join(" · ")});

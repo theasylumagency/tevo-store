@@ -32,13 +32,14 @@ export function AddToCart({ item, disabled, disabledDescriptionId, maxQuantity =
   const previewItems = items.filter(line => line.productId !== item.productId).map(({productId,qty}) => ({productId,qty}));
   previewItems.push({ productId:item.productId, qty:inCart + quantity });
   const signature = JSON.stringify(previewItems);
-  const [preview,setPreview] = useState<{signature:string;fee:number} | null>(null);
+  const [preview,setPreview] = useState<{signature:string;fee:number | null} | null>(null);
   useEffect(() => {
     if (blocked) return;
     let active = true;
     const timer = window.setTimeout(() => {
       quoteAction(JSON.parse(signature)).then(quote => {
-        if (active && !quote.problems.length && quote.deliveryFee !== null) setPreview({signature,fee:quote.deliveryFee});
+        if (active) setPreview(!quote.problems.length && (quote.deliveryFee !== null || quote.tariff?.zonal)
+          ? {signature,fee:quote.deliveryFee} : null);
       }).catch(() => {});
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
@@ -75,7 +76,9 @@ export function AddToCart({ item, disabled, disabledDescriptionId, maxQuantity =
         }}>
         {t("product.buy")}
       </button>
-      {!blocked && preview?.signature === signature && <p role="status">კალათაში დამატების შემდეგ მიწოდება — {formatTetri(preview.fee)}{preview.fee===0?" · უფასო":""}</p>}
+      {!blocked && preview?.signature === signature && <p role="status">{preview.fee === null
+        ? "მიწოდების საფასურს კალათაში ნახავთ დასახლების არჩევისას."
+        : <>კალათაში დამატების შემდეგ მიწოდება — {formatTetri(preview.fee)}{preview.fee===0?" · უფასო":""}</>}</p>}
       {remaining === 0 && !disabled && <p id={capacityId} className={styles.capacity} role="status">{productCopy.quantityLimit}</p>}
       <div className={styles.addFeedback} role="status" aria-atomic="true">
         {added > 0 && inCart > 0 ? <p><span aria-hidden="true">✓ </span>{productCopy.cartAdded} · {added} ც.<br />

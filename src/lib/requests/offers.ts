@@ -1,6 +1,6 @@
 import { isShowcaseCatalog } from "@/lib/catalog/types";
-import { currentTariff } from "@/lib/delivery/remote";
-import { deliveryCharge } from "@/lib/delivery/tariff";
+import { destinationId, postalCode, resolveTariff } from "@/lib/delivery/destinations";
+import { deliveryCharge, localityLabel } from "@/lib/delivery/tariff";
 import { lockedPublication } from "@/lib/catalog/published";
 import "server-only";
 import { and, eq } from "drizzle-orm";
@@ -18,6 +18,8 @@ const inputSchema = z.object({
   prices: z.record(z.string(), z.number().int().positive().max(2_147_483_647)),
   deliveryMethod: z.enum(["pickup", "delivery"]),
   pickupId:z.string().uuid().optional(),
+  destinationId:destinationId.optional(), postalCode:postalCode.optional(),
+  displayedTariffRevision:z.number().int().positive().optional(),
   region: z.string().trim().max(80),
   city: z.string().trim().max(120),
   address: z.string().trim().min(3).max(300),
@@ -49,8 +51,10 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
     const lines = offerLines(publication, request.lines, v.prices, store.maxQuantityPerLine);
     if (!lines) return "unavailable";
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-    const tariff=await currentTariff(tx);
-    const pickup=tariff?.pickupPoints?.find(p=>p.id===v.pickupId);
+    const resolved=await resolveTariff(tx,v);
+    if ("error" in resolved) return resolved.error==="cart_changed" ? "invalid" : "unavailable";
+    const {tariff}=resolved;
+    const pickup=v.deliveryMethod==="pickup" ? tariff?.pickupPoints?.find(p=>p.id===v.pickupId) : undefined;
     if(deliveryCharge(tariff,subtotal,v.deliveryMethod)!==v.deliveryFee || (v.deliveryMethod==="pickup" && tariff && !pickup)) return "invalid";
     const total = subtotal + v.deliveryFee;
     if (!Number.isSafeInteger(total) || total > 2_147_483_647) return "invalid";
@@ -60,7 +64,8 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
     const offer: OfferVersion = {
       version: (previous.at(-1)?.version ?? 0) + 1, state: "issued", lines, subtotal, total,
       tariff,pickupId:pickup?.id,deliveryMethod: v.deliveryMethod, deliveryFee: v.deliveryFee,
-      region: v.deliveryMethod === "delivery" ? v.region : null, city: v.deliveryMethod === "delivery" ? v.city : null,
+      region: v.deliveryMethod === "delivery" ? v.region : null, city: v.deliveryMethod === "delivery"
+        ? (tariff?.destination ? localityLabel(tariff.destination) : v.city) : null,
       address: pickup?.address ?? v.address, fulfilment: v.fulfilment, paymentMethod: "cash",
       issuedAt: stamp, expiresAt: new Date(now.getTime() + v.expiresHours * 3600000).toISOString(),
       catalogVersion: publication.generated_at, termsVersion: store.termsVersion, stockEvidence: v.stockEvidence,
