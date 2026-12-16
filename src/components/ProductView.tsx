@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ProductAlertOptions } from "./ProductAlertOptions";
 import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
@@ -104,6 +106,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
               productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
               image: images[0]?.src ?? null,
             }} />}
+          {!preview && <Suspense fallback={null}><ProductAlertOptions product={p}/></Suspense>}
           {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
           {purchaseBlocked && <div className={styles.purchaseRecovery}>
             <p id={`purchase-reason-${p.id}`}>{unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>

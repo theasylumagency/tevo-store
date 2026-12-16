@@ -1,6 +1,6 @@
 // End-to-end check of the order flow against a running store (PAYMENTS_MODE=test).
 // E2E_PRODUCT must be a test SKU with confirmed stock.
-//   (start the mocks with SMS_FAIL_CALL=2 to exercise the retry check)
+//   (start the mocks with SMS_FAIL_CALL=1 to exercise the retry check)
 //   BASE_URL=http://localhost:3000 ADMIN_PASSWORD=… OUTBOX_TOKEN=… CHROME_PATH=/usr/bin/google-chrome npm run test:e2e
 import { chromium } from "playwright-core";
 
@@ -37,6 +37,13 @@ try {
   await ap.fill("input[name=password]", process.env.ADMIN_PASSWORD ?? "");
   await av("button:has-text('შესვლა')").click();
   await ap.waitForSelector("[data-testid=settings-form]");
+  if (MOCKS && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
+    await ap.goto(BASE + "/admin/settings/sms");
+    await ap.check('input[name="enabled"]');
+    await ap.locator('[data-testid="sms-settings"] button[type="submit"], [data-testid="sms-settings"] button:not([type])').last().click();
+    await ap.waitForSelector("[role=status]:has-text('შენახულია')");
+    await ap.goto(BASE + "/admin/settings");
+  }
   await ap.fill("input[name='legal.name']", "შპს „ტესტ ტრეიდი“");
   await ap.fill("input[name='legal.idCode']", "123");
   await av("[data-testid=settings-form] button:has-text('შენახვა')").click();
@@ -226,14 +233,14 @@ try {
     const paidSms = toBuyer.filter((m) => m.text.includes("გადახდილია"));
     check("paid order: SMS with number and short link", okTexts.some((x) => x.includes(number1) && x.includes("გადახდილია") && /\/o\/[0-9A-Za-z]{8}/.test(x)));
     check("gateway error is retried by the cron runner", paidSms.length === 2 && !paidSms[0].ok && paidSms[1].ok);
-    check("declined payment: exactly one SMS", okTexts.filter((x) => x.includes("ვერ შესრულდა")).length === 1);
-    check("status SMS for confirmed and shipped, silence on completed",
-          okTexts.some((x) => x.includes("დადასტურდა")) && okTexts.some((x) => x.includes("გამოგზავნილია")) && !okTexts.some((x) => x.includes("დასრულ")));
+    check("declined payment: no SMS", okTexts.filter((x) => x.includes("ვერ შესრულდა")).length === 0);
+    check("only dispatch sends status SMS",
+          !okTexts.some((x) => x.includes("დადასტურდა")) && okTexts.some((x) => x.includes("გზაშია")) && !okTexts.some((x) => x.includes("დასრულ")));
     check("SMS are sent as transactional (urgent)", log.sms.every((m) => m.urgent === "true"));
     const staff = log.email.filter((m) => m.to.includes("staff@example.com"));
     check("staff e-mail for the paid and the cash order", staff.length === 2 && staff.every((m) => m.subject.includes("ახალი შეკვეთა")));
     const buyerMail = log.email.filter((m) => m.to.includes("buyer@example.com"));
-    check("customer e-mails: paid + confirmed + shipped, HTML", buyerMail.length === 3 && buyerMail.every((m) => m.hasHtml));
+    check("customer e-mails: paid + confirmed + shipped + completed, HTML", buyerMail.length === 4 && buyerMail.every((m) => m.hasHtml));
     const code = /\/o\/([0-9A-Za-z]{8})/.exec(okTexts.find((x) => x.includes(number1)) ?? "")?.[1];
     const r = await fetch(`${BASE}/o/${code}`, { redirect: "manual" });
     check("short link leads to the order page", [302, 303, 307, 308].includes(r.status) && /\/order\/.+\?t=/.test(r.headers.get("location") ?? ""));

@@ -37,7 +37,7 @@ test("BOG basket includes delivery and checks receipt amounts in tetri", () => {
 
 test("RODO checkout, bank return, retry and duplicate submission keep one paid operational order", async t => {
   Object.assign(process.env, { STORE_ID: "rodo", DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file", SESSION_SECRET: "local-bog-sandbox-fixture-secret",
-    PAYMENTS_MODE: "bog-sandbox", PUBLIC_BASE_URL: "https://rodo.ge",
+    EMAIL_TRANSPORT: "off", PAYMENTS_MODE: "bog-sandbox", PUBLIC_BASE_URL: "https://rodo.ge",
     BOG_SANDBOX_CLIENT_ID_RODO: "fixture", BOG_SANDBOX_CLIENT_SECRET_RODO: "fixture" });
   const db = await getDb();
   const catalog = await readPublication();
@@ -47,7 +47,7 @@ test("RODO checkout, bank return, retry and duplicate submission keep one paid o
   product.availability.status = "in_stock";
   product.availability.available_to_sell = 4;
   await db.update(schema.storeCatalogs).set({ published: catalog }).where(eq(schema.storeCatalogs.storeId, "rodo"));
-  const input = { name: "ტესტი", phone: "+995599000000", termsVersion: "fixture", checkoutId: randomUUID(),
+  const input = { name: "ტესტი", email: "test@example.invalid", phone: "+995599000000", termsVersion: "fixture", checkoutId: randomUUID(),
     items: [{ productId: product.id, qty: 2 }], displayedPrices: { [product.id]: 12345 },
     paymentMethod: "card" as const, deliveryMethod: "pickup" as const };
   const refs = new Map<string, string>();

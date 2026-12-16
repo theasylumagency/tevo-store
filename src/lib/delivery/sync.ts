@@ -5,8 +5,11 @@ import { getDb, schema } from "@/db";
 import type { Tx } from "@/lib/catalog/lock";
 import { storeProfileFromSettings } from "@/lib/settings";
 import { deliveryMailHtml } from "@/lib/messaging/templates";
+import { enqueueOrderSms } from "@/lib/messaging/order-sms";
+import { invalidateDeliveryDate } from "@/lib/messaging/schedules";
 import { siteUrl } from "@/lib/site";
 import { deliveryResource } from "./remote";
+import { shipmentSmsEvents } from "./shipment-sms";
 import { changeKindText,changeStateText,deliverySnapshot, issueText, refundText, stateText, type ShipmentSnapshot } from "./shipment";
 
 const {orders,orderItems,showcaseCheckouts:attempts,notifications,staffAccounts:staff,storeCatalogs}=schema;
@@ -54,10 +57,17 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   const wasCancelled=order.status==="cancelled";
   const status=wasCancelled || snapshot.summary==="cancelled" ? "cancelled" : final?"completed":snapshot.summary==="ready"?"ready_for_pickup":snapshot.summary==="transit"?"shipped":order.status;
   await tx.update(orders).set({shipmentSnapshot:snapshot,status,updatedAt:new Date()}).where(eq(orders.id,id));
+  if (status === "cancelled" || changed.some(s => s.issue || s.status === "cancelled") ||
+      changedRequests.some(c => ["address","pickup"].includes(c.kind) && ["approved","applied"].includes(c.state))) {
+    await invalidateDeliveryDate(tx, order);
+  }
+  for (const {kind, ...detail} of shipmentSmsEvents(order, snapshot)) {
+    await enqueueOrderSms(tx, {...order, status, shipmentSnapshot:snapshot}, kind, detail);
+  }
   if(status==="cancelled" && !wasCancelled) {
     const staff=await deliveryRecipients(tx,store.id,true);
     const targets:{account?:string;email:string}[]=staff.length?[...staff]:[{account:"responsible",email:""}];
-    if(order.customerEmail)targets.push({email:order.customerEmail});
+    if(order.customerEmail && order.status!=="pending_payment")targets.push({email:order.customerEmail});
     for(const target of targets) {
       const subject=store.name+" · "+order.number+" · შეკვეთა გაუქმდა";
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
@@ -116,11 +126,13 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   }
   const detail=(s:Shipment)=>s.items.map(i=>(names.get(i.product??"")??"ნივთი")+" × "+i.quantity).join("\n");
   const completed=changed.filter(s=>["delivered","collected"].includes(s.status));
+  const preparing = snapshot.summary === "preparing" && before?.summary !== "preparing" &&
+    order.status !== "pending_payment" && !wasCancelled ? changed.find(s => s.status === "preparing") : undefined;
   for(const s of changed) {
     const exception=Boolean(s.issue) || ["returning","returned","cancelled"].includes(s.status);
     const recipients=await deliveryRecipients(tx,store.id,exception);
     const old=before?.shipments.find(p=>p.id===s.id);
-    const customerEvent=(!["preparing","cancelled"].includes(s.status) && old?.status!==s.status)||s.issue!==null;
+    const customerEvent=s===preparing || (!["preparing","cancelled"].includes(s.status) && old?.status!==s.status)||s.issue!==null;
     const sendFinal=final && s.id===completed.at(-1)?.id;
     const audience:{email:string;account?:string}[]=[...recipients];
     if(!recipients.length && exception) audience.push({email:"",account:"responsible"});
@@ -169,7 +181,7 @@ export async function syncDeliveries() {
           sent:sql<number>`count(*) filter (where ${notifications.status}='sent')::int`,
           failed:sql<number>`count(*) filter (where ${notifications.status}='failed')::int`,
           skipped:sql<number>`count(*) filter (where ${notifications.status}='skipped')::int`
-        }).from(notifications).where(and(eq(notifications.orderId,row.order!),isNotNull(notifications.shipmentMeta)));
+        }).from(notifications).where(and(eq(notifications.orderId,row.order!),eq(notifications.channel,"email"),isNotNull(notifications.shipmentMeta)));
         await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"delivery_receipt",request:row.request,
           ...receipt,observed:new Date(receipt.observed).toISOString()});
       }
