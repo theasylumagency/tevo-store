@@ -1,3 +1,4 @@
+import { OrderSchedules } from "@/components/cart/OrderSchedules";
 import { DeliveryChangeForm } from "@/components/cart/DeliveryChangeForm";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -77,6 +78,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         {awaiting && <Link className={ui.quietAction} href="/checkout">შეკვეთის ფორმაში დაბრუნება</Link>}
       </section>
       {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
+      <OrderSchedules order={order} items={items} token={token} bankPending={data.payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} presentation="storefront" />
       <div className={styles.receiptFooter}>
         {purchaseDocument && <a download={`order-${order.number}.txt`} className={ui.secondaryAction}

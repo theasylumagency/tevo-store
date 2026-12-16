@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
+import { getDb,schema } from "../../src/db";
+import { saveSmsPreferences } from "../../src/lib/messaging/preferences";
+import { addDays,localDay } from "../../src/lib/messaging/schedule-rules";
+import { enqueueOrderSms,prepareOrderSms,markDateIncluded } from "../../src/lib/messaging/order-sms";
+import { invalidateDeliveryDate, isScheduleCurrent, processReminders, readDeliveryDate, saveSchedule,
+  schedulesForOrder } from "../../src/lib/messaging/schedules";
+
+test("delivery dates supersede stale SMS and email, reminders require private customer consent and a confirmed date",async () => {
+  Object.assign(process.env,{STORE_ID:"rodo",DATABASE_URL:"pglite:memory",CATALOG_SOURCE:"file",SMS_PROVIDER:"console"});
+  const db=await getDb();
+  await saveSmsPreferences({enabled:true},"");
+  const number="R-880045", token="test-private-order";
+  const [order]=await db.insert(schema.orders).values({storeId:"rodo",number,accessToken:token,shortCode:"ABCD9988",status:"confirmed",
+    paymentMethod:"card",paymentStatus:"paid",deliveryMethod:"delivery",customerName:"test",customerPhone:"+995599000000",
+    customerEmail:"test@example.invalid",subtotal:800,total:800}).returning();
+  const [line]=await db.insert(schema.orderItems).values({orderId:order.id,productId:"p1",slug:"p1",name:"პირველი",quantity:1,unitPrice:800,lineTotal:800}).returning();
+  const today=localDay(),tomorrow=addDays(today,1),due=addDays(today,5);
+  const dateForm={number,kind:"date" as const,item:0,revision:0,action:"confirm" as const,actor:"test",day:tomorrow};
+  const notices=()=>db.select().from(schema.notifications).where(eq(schema.notifications.orderId,order.id));
+  await saveSchedule(dateForm);
+  await saveSchedule(dateForm);
+  assert.equal((await notices()).length,2);
+  assert.equal((await readDeliveryDate(db,order))?.day,tomorrow);
+  const first=await notices();
+  for(const notice of first)assert.equal(await isScheduleCurrent(notice,order),true);
+  await saveSchedule({...dateForm,revision:1,day:due});
+  assert.equal((await notices()).length,4);
+  for(const notice of first)assert.equal(await isScheduleCurrent(notice,order),false);
+  const [shipped]=await db.update(schema.orders).set({status:"shipped"}).where(eq(schema.orders.id,order.id)).returning();
+  await enqueueOrderSms(db,shipped,"transit",{dedupe:"full"});
+  const transit=(await notices()).find(n=>n.event==="sms_transit")!;
+  const body=await prepareOrderSms(transit);
+  assert.ok(body?.combined);
+  assert.ok(body.body.includes((await readDeliveryDate(db,shipped))!.formatted));
+  await markDateIncluded(body.combined);
+  assert.equal((await notices()).find(n=>n.dedupeKey===body.combined)?.status,"skipped");
+  await invalidateDeliveryDate(db,shipped);
+  assert.equal(await readDeliveryDate(db,shipped),null);
+  assert.equal((await prepareOrderSms(transit))?.combined,undefined);
+  const sub={number,token,item:line.id,kind:"service" as const,revision:0,action:"subscribe" as const};
+  await saveSchedule({...sub,token:"wrong"});
+  assert.equal((await schedulesForOrder(db,order)).length,1);
+  await saveSchedule(sub);
+  const admin={number,item:line.id,kind:"service" as const,revision:1,action:"confirm" as const,actor:"test",day:due};
+  await saveSchedule(admin);
+  await saveSchedule({...admin,kind:"warranty",revision:0});
+  const morning=new Date(today+"T08:00:00Z");
+  await processReminders(morning);
+  assert.equal((await notices()).some(n=>n.event==="sms_service"),false);
+  const [completed]=await db.update(schema.orders).set({status:"completed"}).where(eq(schema.orders.id,order.id)).returning();
+  await processReminders(new Date(today+"T04:00:00Z"));
+  assert.equal((await notices()).some(n=>n.event==="sms_service"),false);
+  await processReminders(morning);
+  await processReminders(morning);
+  const reminders=(await notices()).filter(n=>n.event==="sms_service" || n.event==="sms_warranty");
+  assert.equal(reminders.length,1);
+  assert.equal(reminders[0].event,"sms_service");
+  assert.equal(await isScheduleCurrent(reminders[0],completed),true);
+  assert.equal(await isScheduleCurrent(reminders[0],{...completed,paymentStatus:"refunded"}),false);
+  process.env.STORE_ID="agrotrade";
+  assert.equal(await isScheduleCurrent(reminders[0],completed),false);
+  process.env.STORE_ID="rodo";
+  await saveSchedule({...sub,action:"withdraw",revision:2});
+  assert.equal(await isScheduleCurrent(reminders[0],completed),false);
+});
