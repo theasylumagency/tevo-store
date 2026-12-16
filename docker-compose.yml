@@ -50,6 +50,7 @@ services:
     restart: unless-stopped
     env_file: .env.production
     environment:
+      SMTP_PASS: "" # only the storefront app delivers mail
       SMSOFFICE_API_KEY: "" # SMS is dispatched only by the storefront app
       ELEVENLABS_API_KEY: "" # only the storefront app transcribes audio
       AGROTRADE_OPENAI_API_KEY: "" # only the storefront app interprets searches
