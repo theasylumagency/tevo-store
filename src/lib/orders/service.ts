@@ -1,6 +1,8 @@
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
 import { currentTariff } from "@/lib/delivery/remote";
+import { allowsLocalPickup } from "@/lib/delivery/local-pickup";
+import { publishedPickupPoints } from "@/lib/delivery/pickup";
 import { siteUrl } from "@/lib/site";
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
@@ -94,12 +96,15 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const deliveryFee = input.deliveryMethod === "delivery" ? quote.deliveryFee : 0;
     // Unknown delivery is not free; an ordinary order requires complete terms.
     if (deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
-    if(input.deliveryMethod==="pickup" && !quote.tariff) {
-      const [binding]=await tx.select({active:schema.khidiConnections.active}).from(schema.khidiConnections).where(eq(schema.khidiConnections.storeId,store.id));
-      if(binding?.active) throw new CheckoutError("delivery_unconfirmed");
+    if (input.deliveryMethod === "pickup") {
+      if (!quote.tariff) {
+        if (manual || !await allowsLocalPickup(tx)) throw new CheckoutError("delivery_unconfirmed");
+        if (input.pickupId) throw new CheckoutError("cart_changed");
+      } else if (!publishedPickupPoints(quote.tariff).some(p => p.id === input.pickupId)
+        || (input.displayedTariffRevision !== undefined && input.displayedTariffRevision !== quote.tariff.revision)) {
+        throw new CheckoutError("cart_changed");
+      }
     }
-    if(input.deliveryMethod === "pickup" && (input.pickupId || quote.tariff) && !quote.tariff?.pickupPoints?.some(p=>p.id===input.pickupId))
-      throw new CheckoutError("cart_changed");
     if (input.deliveryMethod === "delivery" && (input.displayedTariffRevision !== quote.tariff?.revision ||
         input.displayedDeliveryFee !== deliveryFee)) throw new CheckoutError("cart_changed");
     if ((input.walletKind || input.loan) && quote.subtotal + deliveryFee !== input.sheetTotal) throw new CheckoutError("cart_changed");
@@ -149,7 +154,7 @@ export async function startPayment(order: Order, method: OnlineMethod, retryId?:
   const db = await getDb();
   const pay = await db.transaction(async tx => {
     const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for("update");
-    if (current.status !== "pending_payment" || current.paymentStatus === "paid") return;
+    if (current.status !== "pending_payment" || ["paid","refunded"].includes(current.paymentStatus)) return;
     const [last] = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)).limit(1);
     if (last && (last.id !== retryId || !["failed","cancelled"].includes(last.status))) return;
     const [next] = await tx.insert(payments).values({orderId:order.id, provider:provider.id, method,
@@ -186,6 +191,14 @@ export async function applyPaymentResult(paymentId: string, outcome: PaymentOutc
     if (expected && (pay.provider !== expected.provider || (pay.providerRef && expected.bankId && pay.providerRef !== expected.bankId)))
       throw new Error("Payment reference mismatch");
     const [order] = await tx.select().from(orders).where(eq(orders.id, pay.orderId)).for("update");
+    // An old bank attempt must not reopen a settled refund or initiate another stock commit.
+    if (order.paymentStatus === "refunded") {
+      await tx.update(payments).set({status:outcome,raw:(raw ?? pay.raw) as never,hubPending:false,updatedAt:new Date()})
+        .where(eq(payments.id,pay.id));
+      await tx.insert(orderEvents).values({orderId:order.id,type:"late_bank_result",actor:"payment",
+        note:"დაბრუნების შემდეგ მიღებული ბანკის პასუხი · "+pay.provider+" · "+outcome+" · გადაამოწმეთ ოპერაცია."});
+      return null;
+    }
     await tx.update(payments).set({ status: outcome, raw: (raw ?? pay.raw) as never, updatedAt: new Date(),
       hubPending: Boolean(order.bankStoreKey && externalBank(pay.provider) && pay.holdUntil) }).where(eq(payments.id, pay.id));
     if (outcome === "succeeded") {
@@ -357,7 +370,7 @@ export async function changeStatus(number: string, to: OrderStatus, note: string
       if (bank) throw new Error("bad_transition");
     }
     if (o.deliveryTariff || o.shipmentSnapshot) {
-      if (["ready_for_pickup","shipped","completed"].includes(to) || (to==="cancelled" && o.paymentStatus==="paid")) throw new Error("bad_transition");
+      if (["ready_for_pickup","shipped","completed"].includes(to) || (to==="cancelled" && ["paid","refunded"].includes(o.paymentStatus))) throw new Error("bad_transition");
       if(to==="cancelled" && o.status==="pending_payment") {
         const [open]=await tx.select({id:payments.id}).from(payments).where(and(eq(payments.orderId,o.id),
           inArray(payments.status,["created","opening","pending"]))).limit(1);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatTetri, toTetri } from "@/lib/money";
 import { currentTariff } from "@/lib/delivery/remote";
+import { publishedPickupPoints } from "@/lib/delivery/pickup";
 import { deliveryCharge, type DeliveryTariff } from "@/lib/delivery/tariff";
 import { checkoutRouting, bankName } from "@/lib/payments/routing";
 import { paymentsMode } from "@/lib/payments/providers";
@@ -31,7 +32,7 @@ export async function ProductTerms({ product, sample, orderable, machine }: {
     </div>
     {tariff && <p>{sample && "სატესტო ტარიფი · "}{tariff.feeMinor && tariff.thresholdMinor
       ? <>უფასო მიწოდება <span>{formatTetri(tariff.thresholdMinor)}-დან</span></> : "უფასო მიწოდება"}</p>}
-    {!!tariff?.pickupPoints?.length && <p>საწყობიდან გატანა უფასოა</p>}
+    {publishedPickupPoints(tariff).length > 0 && <p>საწყობიდან გატანა უფასოა</p>}
     {!!installments.length && <p>განვადება · {installments.join(" ან ")}</p>}
     <nav aria-label="კითხვები ამ პროდუქტზე">
       {ask("delivery", fee === null || sample ? "იკითხე მიწოდების ფასი და ვადა" : "იკითხე მიწოდების ვადა")}

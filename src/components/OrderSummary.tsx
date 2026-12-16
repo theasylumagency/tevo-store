@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Order, OrderItem } from "@/db/schema";
+import { paymentLabel, refundedTetri } from "@/lib/orders/settlement";
 import { formatTetri } from "@/lib/money";
 import { changeKindText,changeStateText,stateText,issueText,refundText } from "@/lib/delivery/shipment";
 import { formatPhone } from "@/lib/phone";
@@ -21,6 +22,8 @@ export function PayBadge({ status, storefront = false }: { status: string; store
 }
 
 export function OrderSummary({ order, items, presentation }: { order: Order; items: OrderItem[]; presentation?: "storefront" }) {
+  const label = paymentLabel(order);
+  const returned = refundedTetri(order.shipmentSnapshot?.refunds ?? []);
   const storefront = presentation === "storefront";
   return (
     <div className={storefront ? styles.receiptGrid : "grid gap-6 lg:grid-cols-[1fr_320px]"}>
@@ -65,7 +68,8 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
         </div>
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>
           <h3 className="mb-1 font-semibold">{t("order.payment")}</h3>
-          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)} <PayBadge status={order.paymentStatus} storefront={storefront} /></p>
+          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)} <PayBadge status={label} storefront={storefront} /></p>
+          {label === "partially_refunded" && <p>დაბრუნებულია {formatTetri(returned)} · გადახდილი დარჩა {formatTetri(order.total - returned)}</p>}
           {order.paymentStatus === "paid" && order.deliveryMethod === "delivery" && order.deliveryFee === null && <p className="mt-2 leading-relaxed text-ink-2">{cartCopy.paidProductsOnly}</p>}
         </div>
       </aside>

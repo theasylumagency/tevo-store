@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import type { Tx } from "@/lib/catalog/lock";
 import { storeProfileFromSettings } from "@/lib/settings";
 import { deliveryMailHtml, emailBrand } from "@/lib/messaging/templates";
+import { validRefundUpdate, refundedTetri } from "@/lib/orders/settlement";
 import { formatTetri } from "@/lib/money";
 import { enqueueOrderSms } from "@/lib/messaging/order-sms";
 import { invalidateDeliveryDate } from "@/lib/messaging/schedules";
@@ -40,12 +41,21 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   const before=order.shipmentSnapshot;
   if(before?.shipments.some(old=>!snapshot.shipments.some(s=>s.id===old.id && s.revision>=old.revision))) return;
   const refunds=snapshot.refunds??[];
-  if(before?.refunds?.some(old=>!refunds.some(r=>r.id===old.id && r.revision>=old.revision))) return;
+  if (!validRefundUpdate(before?.refunds ?? [], refunds, order.total)) return;
   const cancellations=snapshot.cancellations??[];
   if(before?.cancellations?.some(old=>!cancellations.some(c=>c.id===old.id)))return;
   const newCancellations=cancellations.filter(c=>!before?.cancellations?.some(old=>old.id===c.id));
   const changes=snapshot.changes??[];
   if(before?.changes?.some(old=>!changes.some(c=>c.id===old.id && c.revision>=old.revision))) return;
+  // The order lock also protects the transition for an already-synced refund from an older release.
+  // Preserve the original bank payment and never generate a second refund notification during repair.
+  if (order.paymentStatus === "paid" && ["card","installment"].includes(order.paymentMethod) &&
+      order.total > 0 && refundedTetri(refunds) === order.total) {
+    await tx.update(orders).set({paymentStatus:"refunded",updatedAt:new Date()}).where(eq(orders.id,id));
+    await tx.insert(schema.orderEvents).values({orderId:id,type:"refund_completed",actor:"system",
+      note:"ხიდმა დაადასტურა თანხის სრულად დაბრუნება · "+formatTetri(order.total)});
+    order.paymentStatus="refunded";
+  }
   const changedRequests=changes.filter(c=>!before?.changes?.some(old=>old.id===c.id && old.revision===c.revision));
   const changedRefunds=refunds.filter(r=>!before?.refunds?.some(old=>old.id===r.id && old.revision===r.revision));
   const unchanged=before?.summary===snapshot.summary && before.shipments.length===snapshot.shipments.length &&
@@ -157,16 +167,52 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   }
 }
 
+/** Khidi's receipt describes the whole order. Never enqueue or resend mail to reconcile this count. */
+async function syncEmailReceipt(
+  row: { id:string; order:string; request:string; store:string },
+  claim: { checked:string; received:typeof attempts.$inferSelect["emailReceipt"] },
+) {
+  const db=await getDb();
+  const [{observed,...counts}]=await db.select({
+    observed:sql<string>`statement_timestamp()::text`,
+    queued:sql<number>`count(*) filter (where ${notifications.status} in ('queued','sending'))::int`,
+    sent:sql<number>`count(*) filter (where ${notifications.status}='sent')::int`,
+    failed:sql<number>`count(*) filter (where ${notifications.status}='failed')::int`,
+    skipped:sql<number>`count(*) filter (where ${notifications.status}='skipped')::int`
+  }).from(notifications).where(and(eq(notifications.orderId,row.order),eq(notifications.channel,"email")));
+  const prior=claim.received;
+  if(prior && prior.queued===counts.queued && prior.sent===counts.sent &&
+    prior.failed===counts.failed && prior.skipped===counts.skipped) return;
+
+  // A retry may return to the previous totals after Khidi accepted a POST but its response was lost.
+  // Forget the previous acknowledgement first. A slow worker cannot overwrite a newer poll's result.
+  const ownsClaim=and(eq(attempts.id,row.id),eq(attempts.storeId,getStore().id),
+    sql`${attempts.deliveryCheckedAt}=${claim.checked}::timestamptz`);
+  const [active]=await db.update(attempts).set({emailReceipt:null}).where(ownsClaim).returning({id:attempts.id});
+  if(!active) return;
+  const ack=await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"delivery_receipt",
+    request:row.request,...counts,observed:new Date(observed).toISOString()});
+  if(!ack || typeof ack!=="object" || !("received" in ack) || ack.received!==true)
+    throw new Error("Email receipt not acknowledged");
+  await db.update(attempts).set({emailReceipt:counts}).where(ownsClaim);
+}
+
 /** Fetch outside the transaction. Atomic projection + outbox and revision checks make concurrent retries safe. */
 export async function syncDeliveries() {
   const db=await getDb(),storeId=getStore().id;
+  const due=sql`(${attempts.deliveryCheckedAt} is null or ${attempts.deliveryCheckedAt} < now()-interval '45 seconds')`;
   const batch=await db.select({id:attempts.id,order:attempts.orderId,request:attempts.fulfillmentId,store:attempts.storeKey}).from(attempts)
     .innerJoin(orders,eq(orders.id,attempts.orderId)).where(and(eq(attempts.storeId,storeId),eq(orders.storeId,storeId),
-      eq(attempts.state,"accepted"),isNotNull(attempts.fulfillmentId),
-      sql`(${attempts.deliveryCheckedAt} is null or ${attempts.deliveryCheckedAt} < now()-interval '45 seconds')`))
+      eq(attempts.state,"accepted"),isNotNull(attempts.fulfillmentId),due))
     .orderBy(sql`${attempts.deliveryCheckedAt} asc nulls first`,asc(attempts.id)).limit(30);
   // Bound simultaneous pressure on the Hub and touch failures too so one unavailable order cannot starve the queue.
   for(let start=0;start<batch.length;start+=5) await Promise.all(batch.slice(start,start+5).map(async row=>{
+    if(!row.order || !row.request) return;
+    const [claim]=await db.update(attempts).set({deliveryCheckedAt:sql`statement_timestamp()`})
+      .where(and(eq(attempts.id,row.id),eq(attempts.storeId,storeId),eq(attempts.state,"accepted"),
+        eq(attempts.orderId,row.order),eq(attempts.fulfillmentId,row.request),due))
+      .returning({checked:sql<string>`${attempts.deliveryCheckedAt}::text`,received:attempts.emailReceipt});
+    if(!claim) return;
     try {
       const snapshot=deliverySnapshot.parse(await deliveryResource(new URLSearchParams({shipments:row.request!}),row.store));
       await db.transaction(tx=>project(tx,row.order!,snapshot));
@@ -176,19 +222,10 @@ export async function syncDeliveries() {
           eq(schema.orderEvents.type,"delivery_address_applied_"+change.id)));
         if(applied)await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"address_applied",request:row.request,id:change.id,revision:change.revision});
       }
-      if (snapshot.summary==="cancelled" || snapshot.shipments.length || snapshot.refunds?.length || snapshot.changes?.length || snapshot.cancellations?.length) {
-        const [receipt]=await db.select({
-          observed:sql<string>`statement_timestamp()`,
-          queued:sql<number>`count(*) filter (where ${notifications.status} in ('queued','sending'))::int`,
-          sent:sql<number>`count(*) filter (where ${notifications.status}='sent')::int`,
-          failed:sql<number>`count(*) filter (where ${notifications.status}='failed')::int`,
-          skipped:sql<number>`count(*) filter (where ${notifications.status}='skipped')::int`
-        }).from(notifications).where(and(eq(notifications.orderId,row.order!),eq(notifications.channel,"email"),isNotNull(notifications.shipmentMeta)));
-        await deliveryResource(new URLSearchParams(),row.store,undefined,{action:"delivery_receipt",request:row.request,
-          ...receipt,observed:new Date(receipt.observed).toISOString()});
-      }
     } catch { console.warn("Shipment refresh deferred",row.id); }
-    finally { await db.update(attempts).set({deliveryCheckedAt:new Date()}).where(eq(attempts.id,row.id)); }
+    // Acceptance, payment and status emails can precede the first shipment, or outlive its cancellation.
+    try { await syncEmailReceipt({...row,order:row.order,request:row.request},claim); }
+    catch { console.warn("Order email receipt deferred",row.id); }
   }));
 }
 

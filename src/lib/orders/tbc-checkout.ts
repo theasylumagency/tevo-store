@@ -29,7 +29,7 @@ export async function beginTbcCheckout(order: Order, provider: PaymentProvider, 
   const db = await getDb();
   const attempt = await db.transaction(async tx => {
     const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for("update");
-    if (current.status !== "pending_payment" || current.paymentStatus === "paid" || current.bankProvider !== provider.id) return;
+    if (current.status !== "pending_payment" || ["paid","refunded"].includes(current.paymentStatus) || current.bankProvider !== provider.id) return;
     const [last] = await tx.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)).limit(1);
     if (last && !terminal.includes(last.status)) return last;
     if (last && (last.hubPending || last.id !== retryId || last.status === "succeeded")) return;
@@ -163,7 +163,7 @@ export async function reconcileTbcPayment(order: Order, pay: Payment) {
 /** A local QA decision can only affect a specifically simulated attempt. */
 export async function recordInstallmentSimulation(order: Order, pay: Payment, outcome: "succeeded" | "failed" | "cancelled", actor: string) {
   if (order.storeId !== getStore().id || !installmentSimulationEnabled(order.storeId) || order.bankProvider !== "installment-simulation"
-    || order.status !== "pending_payment" || order.paymentStatus === "paid" || pay.provider !== order.bankProvider
+    || order.status !== "pending_payment" || ["paid","refunded"].includes(order.paymentStatus) || pay.provider !== order.bankProvider
     || pay.orderId !== order.id || pay.providerRef !== pay.id || pay.status !== "pending") return;
   const db = await getDb();
   if (outcome === "succeeded" && order.bankStoreKey) {
@@ -177,7 +177,7 @@ export async function recordInstallmentSimulation(order: Order, pay: Payment, ou
 
 export async function cancelCustomerInstallment(order: Order, pay: Payment) {
   if (pay.provider === "installment-simulation") return recordInstallmentSimulation(order, pay, "cancelled", "customer");
-  if (order.storeId !== getStore().id || order.status !== "pending_payment" || order.paymentStatus === "paid"
+  if (order.storeId !== getStore().id || order.status !== "pending_payment" || ["paid","refunded"].includes(order.paymentStatus)
     || pay.orderId !== order.id || !["tbc-installment-sandbox","tbc-installment"].includes(pay.provider) || pay.status !== "pending" || !pay.providerRef) return;
   const status = await installmentState(order.storeId, pay.providerRef, order.total, pay.provider === "tbc-installment");
   if ([0, 1, 2, 5, 10, 11].includes(status)) await decideInstallment(order.storeId, pay.providerRef, "cancel", pay.provider === "tbc-installment");
