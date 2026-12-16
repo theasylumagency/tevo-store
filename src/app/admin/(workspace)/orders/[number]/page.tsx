@@ -1,3 +1,4 @@
+import { OrderSchedules } from "@/components/cart/OrderSchedules";
 import { DeliveryChangeForm } from "@/components/cart/DeliveryChangeForm";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -101,6 +102,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
       </section>
 
       {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} staff/>}
+      <OrderSchedules order={order} items={items} staff bankPending={payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} />
 
       <div className="grid gap-6 lg:grid-cols-2">

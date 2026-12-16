@@ -1,3 +1,5 @@
+import { processProductAlerts } from "@/lib/messaging/alerts";
+import { processReminders } from "@/lib/messaging/schedules";
 import { automaticCatalog, pollAgrotrade } from "@/lib/khidi/agrotrade";
 import { syncDeliveries } from "@/lib/delivery/sync";
 import { reconcilePendingBankPayments } from "@/lib/orders/service";
@@ -75,6 +77,10 @@ async function refreshCanonicalPhotos() {
  */
 export async function POST(req: Request) {
   if (!hasBearer(req, "CRON_TOKEN")) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const [result] = await Promise.all([syncDeliveries().catch(() => console.error("Shipment refresh unavailable")).then(()=>dispatch(undefined,100)), refreshActiveShowcase(), refreshCanonicalPhotos(), reconcilePendingBankPayments().catch(() => console.error("BOG payment reconciliation unavailable")), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable")), purgeKhidiWebhookReceipts().catch(() => console.error("webhook receipt retention unavailable"))]);
-  return Response.json(result);
+  await Promise.all([syncDeliveries().catch(() => console.error("Shipment refresh unavailable")), refreshActiveShowcase(), refreshCanonicalPhotos(), reconcilePendingBankPayments().catch(() => console.error("BOG payment reconciliation unavailable")), reconcileShowcase().catch(() => console.error("Showcase reservation reconciliation unavailable")), purgeSearchSamples().catch(() => console.error("search retention unavailable")), purgeKhidiWebhookReceipts().catch(() => console.error("webhook receipt retention unavailable"))]);
+  await Promise.all([
+    processProductAlerts().catch(()=>console.error("Product alert check unavailable")),
+    processReminders().catch(()=>console.error("Reminder check unavailable")),
+  ]);
+  return Response.json(await dispatch(undefined,100));
 }

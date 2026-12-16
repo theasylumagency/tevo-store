@@ -1,3 +1,4 @@
+import { ProductAlertOptions } from "./ProductAlertOptions";
 import { Suspense } from "react";
 import { ProductTerms } from "@/presentations/agrotrade/ProductTerms";
 import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
@@ -108,6 +109,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
               productId: p.id, slug: p.slug, name: p.name, price: p.price.promo ?? p.price.base,
               image: images[0]?.src ?? null,
             }} />}
+          {!preview && <Suspense fallback={null}><ProductAlertOptions product={p}/></Suspense>}
           {!preview && <ProductChoiceActions productId={p.id} productName={p.name} />}
           {purchaseBlocked && <div className={styles.purchaseRecovery}>
             <p id={`purchase-reason-${p.id}`}>{browsing ? "ონლაინ შეკვეთა დროებით გამორთულია. პროდუქტის შესახებ შეგიძლია მოგვწერო." : unavailable ? productCopy.soldOut : stockPending ? productCopy.confirmStock : productCopy.askPrice}</p>

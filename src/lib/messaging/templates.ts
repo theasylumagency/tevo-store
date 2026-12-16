@@ -8,7 +8,7 @@ import { t, type MessageKey } from "@/i18n";
 export type MessageEvent = "order_created" | "payment_succeeded" | "payment_failed" | "status_changed";
 
 export interface OutgoingMessage {
-  channel: "sms" | "email" | "telegram";
+  channel: "email" | "telegram";
   audience: "customer" | "staff";
   recipient: string;
   subject?: string;
@@ -33,12 +33,13 @@ export function shortLink(o: Order) {
   return url.replace(/^https:\/\//, "");
 }
 
-/** Statuses the customer hears about. "completed" is silent on purpose. */
+/** Customer email statuses. SMS has a separate allowlist. */
 const STATUS_TEXT: Partial<Record<string, MessageKey>> = {
   confirmed: "msg.status.confirmed",
   ready_for_pickup: "msg.status.ready_for_pickup",
   shipped: "msg.status.shipped",
   cancelled: "msg.status.cancelled",
+  completed: "msg.status.completed",
 };
 
 function itemsTable(items: OrderItem[], o: Order) {
@@ -77,9 +78,6 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
                  phone: store.contact.phone ?? "", status: t(`status.${o.status}` as MessageKey) };
   const orderLink = `${baseUrl()}/o/${o.shortCode}`;
   const key = (suffix: string, ch: string, to: string) => `${o.id}:${suffix}:${ch}:${to}`;
-  const customerSms = (suffix: string, textKey: MessageKey) =>
-    out.push({ channel: "sms", audience: "customer", recipient: o.customerPhone,
-               body: `${store.shortName}: ${t(textKey, vars)} ${vars.link}`, dedupe: key(suffix, "sms", o.customerPhone) });
   const customerEmail = (suffix: string, subjectKey: MessageKey, leadKey: MessageKey) => {
     if (!o.customerEmail) return;
     const subject = t(subjectKey, vars), lead = t(leadKey, vars);
@@ -126,22 +124,16 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
   };
 
   if (event === "order_created" && o.status === "new") {           // cash: confirmed right away
-    customerSms("created", "msg.sms.created");
     customerEmail("created", "msg.email.created.subject", "msg.email.created.lead");
     staffNew();
   }
-  if (event === "payment_succeeded") {
-    customerSms("paid", "msg.sms.paid");
+  if (event === "payment_succeeded" && o.paymentStatus==="paid" && o.status!=="cancelled") {
     customerEmail("paid", "msg.email.paid.subject", "msg.email.paid.lead");
     staffNew();
   }
-  if (event === "payment_failed" && o.paymentStatus === "failed") {
-    customerSms("payment_failed", "msg.sms.payment_failed");
-  }
-  if (event === "status_changed") {
+  if (event === "status_changed" && (o.paymentMethod==="cash" || ["paid","refunded"].includes(o.paymentStatus))) {
     const k = STATUS_TEXT[o.status];
     if (k) {
-      customerSms(`status_${o.status}`, k);
       customerEmail(`status_${o.status}`, "msg.email.status.subject", k);
     }
   }
