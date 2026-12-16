@@ -1,3 +1,6 @@
+import type { ShipmentSnapshot } from "@/lib/delivery/shipment";
+import { paymentLabel } from "./settlement";
+
 /** Customer-facing copy only. Order and payment transitions remain server-owned. */
 export interface CustomerOrderPresentation {
   tone: "neutral" | "success" | "warning";
@@ -13,13 +16,24 @@ export function customerOrderPresentation(order: {
   paymentMethod: string;
   deliveryMethod?: string;
   deliveryFee?: number | null;
+  total?: number;
+  shipmentSnapshot?: ShipmentSnapshot | null;
 }): CustomerOrderPresentation {
   const base = { canRetryPayment: false, received: false };
+  const label = paymentLabel({...order, total: order.total ?? 0, shipmentSnapshot: order.shipmentSnapshot ?? null});
+  if (label === "refunded" || label === "partially_refunded") {
+    const full = label === "refunded";
+    return {...base, tone:"neutral", title: order.status === "cancelled" ? "შეკვეთა გაუქმებულია."
+      : full ? "თანხა სრულად დაბრუნდა." : "თანხა ნაწილობრივ დაბრუნდა.",
+      detail:full ? "თანხის დაბრუნება შესრულებულია. შეკვეთის დეტალები ქვემოთ არის შენახული."
+        : "თანხის ნაწილი დაბრუნდა. დაბრუნებული თანხა და გადახდის დეტალები ქვემოთაა."};
+  }
+  if (label === "awaiting_receipt") return {...base,tone:"neutral",title:order.deliveryMethod === "pickup" ? "შეკვეთა გატანილია." : "შეკვეთა ჩაბარებულია.",
+    detail:"მაღაზია თანხის მიღებას ცალკე ადასტურებს. თუ უკვე გადაიხადეთ, მეორედ გადახდა საჭირო არ არის."};
   switch (order.status) {
     case "cancelled":
       return { ...base, tone: "neutral", title: "შეკვეთა გაუქმებულია.",
-        detail: order.paymentStatus === "refunded" ? "თანხის დაბრუნება შესრულებულია. შეკვეთის დეტალები ქვემოთ არის შენახული."
-          : order.paymentStatus === "paid" ? "გადახდისა და თანხის დაბრუნების დეტალებისთვის დაგვიკავშირდით და მიუთითეთ შეკვეთის ნომერი."
+        detail: order.paymentStatus === "paid" ? "გადახდისა და თანხის დაბრუნების დეტალებისთვის დაგვიკავშირდით და მიუთითეთ შეკვეთის ნომერი."
           : "ამ შეკვეთის შესრულება შეჩერებულია. ახალი შეკვეთისთვის შეგიძლიათ კატალოგში დაბრუნდეთ." };
     case "completed":
       return { ...base, tone: "success", title: "შეკვეთა დასრულებულია.", detail: "შეკვეთა შესრულებულია. პროდუქტებისა და გადახდის დეტალები ამ გვერდზეა შენახული." };

@@ -10,6 +10,7 @@ import { hasStaff, authenticateStaff } from "@/lib/auth/staff";
 import { ReservationFailure } from "@/lib/orders/showcase";
 import { recordInstallmentSimulation } from "@/lib/orders/tbc-checkout";
 import { addNote, changeStatus, getOrderAdmin } from "@/lib/orders/service";
+import { confirmOnsitePayment } from "@/lib/orders/onsite";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/orders/status";
 
 export async function loginAction(_prev: { error?: boolean; locked?: boolean }, form: FormData): Promise<{ error?: boolean; locked?: boolean }> {
@@ -51,6 +52,22 @@ export async function changeStatusAction(form: FormData) {
   }
   updateTag("home-sales");
   redirect(`/admin/orders/${number}`);
+}
+
+export async function onsitePaymentAction(form: FormData) {
+  const actor = await requireAdmin();
+  const number = String(form.get("number") ?? "");
+  if (!/^[A-Z]+-[0-9]+$/.test(number)) redirect("/admin/orders");
+  const result = actor.id ? await confirmOnsitePayment(actor, {
+    number,
+    orderId: String(form.get("orderId") ?? ""),
+    amount: String(form.get("amount") ?? ""),
+    instrument: String(form.get("instrument") ?? ""),
+    reference: String(form.get("reference") ?? ""),
+    confirmed: form.get("confirmed") === "yes",
+  }) : "rejected";
+  if (result === "recorded") updateTag("home-sales");
+  redirect(`/admin/orders/${number}?receipt=${result}`);
 }
 
 export async function installmentSimulationAction(form: FormData) {
