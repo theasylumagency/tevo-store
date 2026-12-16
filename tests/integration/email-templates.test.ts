@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { eq } from "drizzle-orm";
+import { getStore } from "../../src/config/store";
+import { getDb, schema } from "../../src/db";
+import { addDays, localDay } from "../../src/lib/messaging/schedule-rules";
+import { saveSchedule } from "../../src/lib/messaging/schedules";
+import { buildMessages } from "../../src/lib/messaging/templates";
+
+test("order emails distinguish final installments, card payments and pickup, using each store's own contacts", async () => {
+  Object.assign(process.env, { DATABASE_URL: "pglite:memory", CATALOG_SOURCE: "file", SMS_PROVIDER: "off", EMAIL_TRANSPORT: "off" });
+  const db = await getDb();
+  const staff = { emails: ["staff@example.test"], telegram: [] };
+  for (const [id, brand] of [["rodo", "RODO"], ["agrotrade", "აგროთრეიდი"]]) {
+    const url = "https://" + id + ".example";
+    Object.assign(process.env, { STORE_ID: id, PUBLIC_BASE_URL: url });
+    const store = getStore(), number = store.orderPrefix + "-912345";
+    const contact = { email: id + "@example.test", phone: id === "rodo" ? "000001" : "000002" };
+    await db.insert(schema.storeSettings).values({ storeId: id, data: { contact } });
+    const [order] = await db.insert(schema.orders).values({
+      storeId: id, number, status: "new", paymentMethod: "installment", paymentStatus: "paid",
+      deliveryMethod: "delivery", subtotal: 12045, deliveryFee: 1500, total: 13545,
+      customerName: "Customer", customerPhone: "+995599000000", customerEmail: "customer@example.test",
+      accessToken: id + "-private-token", shortCode: id + "1234",
+    }).returning();
+    const [item] = await db.insert(schema.orderItems).values({
+      orderId: order.id, productId: "model", slug: "model", name: "A & B", quantity: 1, unitPrice: 12045, lineTotal: 12045,
+    }).returning();
+    const [customer, team] = buildMessages("payment_succeeded", order, [item], store, staff, "შეძენის პირობები");
+    assert.match(customer.subject!, /განვადება დადასტურდა/);
+    assert.ok(customer.body.includes("შეძენის პირობები"));
+    assert.ok(customer.html?.includes("A &amp; B"));
+    assert.ok(customer.body.includes(url + "/o/" + order.shortCode));
+    assert.match(customer.body, /მიწოდება: 15 ₾/);
+    assert.match(team.body, /განვადება დადასტურდა/);
+    for (const m of [customer, team]) {
+      assert.ok(m.subject?.startsWith(brand + " · "));
+      assert.ok(m.html?.includes(brand));
+      for (const content of [m.body, m.html!]) {
+        assert.match(content, /135,45 ₾/);
+        assert.doesNotMatch(content, /გადახდილი|გადახდა მიღებულია|გადახდა წარმატებით/);
+      }
+    }
+    assert.deepEqual(buildMessages("payment_succeeded", { ...order, paymentStatus: "pending" }, [item], store, staff), []);
+    const [card] = buildMessages("payment_succeeded", { ...order, paymentMethod: "card" }, [item], store, staff);
+    assert.match(card.subject!, /გადახდა მიღებულია/);
+    const [pickup] = buildMessages("status_changed", { ...order, deliveryMethod: "pickup", deliveryFee: 0,
+      total: order.subtotal, status: "completed" }, [item], store, staff);
+    assert.match(pickup.body, /გატანილია/);
+    assert.match(pickup.body, /თვითგატანა: უფასო/);
+    assert.doesNotMatch(pickup.html!, /მიწოდება|ჩაბარებულია/);
+
+    await saveSchedule({ action: "confirm", actor: "test", kind: "date", item: 0, number, revision: 0, day: addDays(localDay(), 1) });
+    const [notice] = await db.select().from(schema.notifications).where(eq(schema.notifications.orderId, order.id));
+    assert.equal(notice.event, "delivery_date");
+    assert.ok(notice.subject?.startsWith(brand + " · "));
+    assert.ok(notice.html?.includes(contact.email));
+    assert.ok(notice.html?.includes(contact.phone));
+    assert.ok(notice.html?.includes(url + "/order/" + number));
+  }
+});

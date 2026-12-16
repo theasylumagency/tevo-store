@@ -4,8 +4,9 @@ import { getDb, schema, type StoreDatabase } from "@/db";
 import type { Order } from "@/db/schema";
 import type { Tx } from "@/lib/catalog/lock";
 import { getStore } from "@/config/store";
+import { storeProfileFromSettings } from "@/lib/settings";
 import { siteUrl } from "@/lib/site";
-import { deliveryMailHtml } from "./templates";
+import { deliveryMailHtml, emailBrand } from "./templates";
 import { isSmsEnabled } from "./policy";
 import { readSmsPreferences } from "./preferences";
 import { getSmsSender } from "./sms";
@@ -39,11 +40,15 @@ export async function invalidateDeliveryDate(tx: Reader, order: Order) {
 }
 
 async function queueDay(tx: Tx, order: Order, day: string, revision: number, correction: boolean) {
-  const store = getStore(), date = dayLabel(day);
+  const date = dayLabel(day);
   await enqueueOrderSms(tx, order, "date", { dedupe: "0:" + revision, values: { date } });
   if (!order.customerEmail) return;
+  const base = getStore();
+  const [settings] = await tx.select({ data: schema.storeSettings.data }).from(schema.storeSettings)
+    .where(eq(schema.storeSettings.storeId, base.id));
+  const store = storeProfileFromSettings(base, settings?.data);
   const link = siteUrl() + "/order/" + order.number + "?t=" + encodeURIComponent(order.accessToken);
-  const subject = [store.name, order.number, correction ? "მიწოდების დღე შეიცვალა" : "მიწოდების დღე დადასტურდა"].join(" · ");
+  const subject = [emailBrand(store), order.number, correction ? "მიწოდების დღე შეიცვალა" : "მიწოდების დღე დადასტურდა"].join(" · ");
   const body = "მიწოდების დღეა " + date + ".";
   await tx.insert(notifications).values({ orderId:order.id, event:"delivery_date", channel:"email", audience:"customer",
     recipient:order.customerEmail, subject, body:body+"\n"+link, html:deliveryMailHtml(store,subject,body,link),

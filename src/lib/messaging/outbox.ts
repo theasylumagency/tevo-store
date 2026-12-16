@@ -11,7 +11,7 @@ import { getSmsSender, type SendResult } from "./sms";
 import { markDateIncluded, enqueueOrderSms, prepareOrderSms } from "./order-sms";
 import { orderSmsKind } from "./policy";
 import { isScheduleCurrent } from "./schedules";
-import { getEmailSender } from "./email";
+import { emailEligible, getEmailSender } from "./email";
 
 const { notifications, orderItems, orders } = schema;
 const MAX_ATTEMPTS = 6;
@@ -104,6 +104,11 @@ export async function dispatch(ids?: number[], limit = 50) {
         combined=prepared.combined;
         result=await sms.send(n.recipient,prepared.body,{optional:prepared.optional,reference:getStore().id+"-"+n.id});
       } else {
+        if (!emailEligible(n.createdAt)) {
+          await db.update(notifications).set({status:"skipped", lastError:"Before email activation or invalid cutoff"})
+            .where(eq(notifications.id,n.id));
+          continue;
+        }
         if(n.event==="delivery_date" && n.orderId) {
           const [order]=await db.select().from(orders).where(eq(orders.id,n.orderId));
           if(!order || !await isScheduleCurrent(n,order)){
@@ -121,7 +126,7 @@ export async function dispatch(ids?: number[], limit = 50) {
                       : { ok: true, provider: "off", error: "e-mail not configured" };
       }
     } catch (e) {
-      result = { ok: false, provider: "config", error: n.channel==="sms"?"SMS configuration error":String(e) };
+      result = { ok: false, provider: "config", error: n.channel==="sms"?"SMS configuration error":n.channel==="email"?"Email configuration error":String(e) };
     }
     const attempts = n.attempts + 1;
     if (result.ok) {

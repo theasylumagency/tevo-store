@@ -87,8 +87,9 @@ test("discounted cart totals, frozen charges and branded delivery updates are is
     await syncDeliveries();
     const notices=await db.select().from(schema.notifications).where(and(eq(schema.notifications.orderId,order.id),eq(schema.notifications.event,"shipment")));
     assert.equal(notices.length,1);
-    assert.ok(notices[0].subject?.includes(store.name));
+    assert.ok(notices[0].subject?.startsWith((brand==="rodo"?"RODO":"აგროთრეიდი")+" · "));
     assert.ok(notices[0].html?.includes(brand+".example"));
+    assert.equal(notices[0].html?.split(order.accessToken).length,2);
     assert.equal((await getOrderForCustomer(order.number!,order.accessToken,false))?.order.status,"completed");
   }
   assert.equal(await getOrderForCustomer(firstOrders[0].number,firstOrders[0].token,false),null);
