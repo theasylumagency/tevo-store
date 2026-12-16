@@ -4,7 +4,8 @@ import { getStore } from "@/config/store";
 import { getDb, schema } from "@/db";
 import type { Tx } from "@/lib/catalog/lock";
 import { storeProfileFromSettings } from "@/lib/settings";
-import { deliveryMailHtml } from "@/lib/messaging/templates";
+import { deliveryMailHtml, emailBrand } from "@/lib/messaging/templates";
+import { formatTetri } from "@/lib/money";
 import { enqueueOrderSms } from "@/lib/messaging/order-sms";
 import { invalidateDeliveryDate } from "@/lib/messaging/schedules";
 import { siteUrl } from "@/lib/site";
@@ -33,6 +34,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   const base=getStore();
   const [settings]=await tx.select({data:schema.storeSettings.data}).from(schema.storeSettings).where(eq(schema.storeSettings.storeId,base.id));
   const store=storeProfileFromSettings(base,settings?.data);
+  const brand=emailBrand(store);
   const [order]=await tx.select().from(orders).where(and(eq(orders.id,id),eq(orders.storeId,store.id))).for("update");
   if(!order) return;
   const before=order.shipmentSnapshot;
@@ -69,7 +71,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     const targets:{account?:string;email:string}[]=staff.length?[...staff]:[{account:"responsible",email:""}];
     if(order.customerEmail && order.status!=="pending_payment")targets.push({email:order.customerEmail});
     for(const target of targets) {
-      const subject=store.name+" · "+order.number+" · შეკვეთა გაუქმდა";
+      const subject=brand+" · "+order.number+" · შეკვეთა გაუქმდა";
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
       await tx.insert(notifications).values({orderId:id,event:"order_cancelled",channel:"email",audience:target.account?"staff":"customer",
         recipient:target.email,subject,body:subject+"\n"+link,html:deliveryMailHtml(store,subject,subject,link),status:"queued",
@@ -91,7 +93,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     const targets:{account?:string;email:string}[]=recipients.length?[...recipients]:[{account:"responsible",email:""}];
     if(order.customerEmail) targets.push({email:order.customerEmail});
     for(const target of targets) {
-      const subject=store.name+" · "+order.number+" · "+changeStateText[change.state];
+      const subject=brand+" · "+order.number+" · "+changeStateText[change.state];
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
       const body=[subject,changeKindText[change.kind],link].join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"order_change",channel:"email",audience:target.account?"staff":"customer",
@@ -102,9 +104,9 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   }
   for(const refund of changedRefunds){
     if(!order.customerEmail) continue;
-    const subject=store.name+" · "+order.number+" · "+refundText[refund.state];
+    const subject=brand+" · "+order.number+" · "+refundText[refund.state];
     const link=siteUrl()+"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken);
-    const body=subject+" · "+refund.amount/100+" ₾\n"+link;
+    const body=subject+" · "+formatTetri(refund.amount)+"\n"+link;
     await tx.insert(notifications).values({orderId:id,event:"refund",channel:"email",audience:"customer",recipient:order.customerEmail,subject,body,html:deliveryMailHtml(store,subject,body,link),
       dedupeKey:[id,"refund",refund.id,refund.revision].join(":"),status:"queued",shipmentMeta:{shipment:refund.id,revision:refund.revision,exception:false}}).onConflictDoNothing();
   }
@@ -116,8 +118,8 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     if(order.customerEmail)targets.push({email:order.customerEmail});
     for(const target of targets) {
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
-      const subject=store.name+" · "+order.number+" · ნივთი გაუქმდა";
-      const body=[subject,(names.get(entry.product??"")??"ნივთი")+" × "+entry.quantity,"თანხა შემცირდა "+entry.amount/100+" ₾",link].join("\n\n");
+      const subject=brand+" · "+order.number+" · ნივთი გაუქმდა";
+      const body=[subject,(names.get(entry.product??"")??"ნივთი")+" × "+entry.quantity,"თანხა შემცირდა "+formatTetri(entry.amount)+"-ით",link].join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"item_cancelled",channel:"email",audience:target.account?"staff":"customer",
         recipient:target.email,subject,body,html:deliveryMailHtml(store,subject,body,link),status:"queued",
         dedupeKey:[id,"item_cancelled",entry.id,target.account??"customer"].join(":"),
@@ -140,7 +142,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     for(const destination of audience) {
       const summary=sendFinal ? stateText[snapshot.summary] : stateText[s.status];
       const heading=s.issue ? "მიწოდება შეფერხდა" : s.status==="cancelled" ? "გზავნილი გაუქმდა" : !sendFinal && ["delivered","collected","ready","transit"].includes(s.status) ? "გზავნილი · "+summary : summary;
-      const subject=store.name+" · "+order.number+" · "+heading;
+      const subject=brand+" · "+order.number+" · "+heading;
       const link=siteUrl()+(destination.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
       const body=[subject,s.issue?issueText[s.issue]:null,sendFinal?items.flatMap(i=>{
           const quantity=i.quantity-cancellations.filter(c=>c.product===i.productId).reduce((sum,c)=>sum+c.quantity,0);

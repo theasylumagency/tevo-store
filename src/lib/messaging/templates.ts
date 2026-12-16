@@ -42,31 +42,48 @@ const STATUS_TEXT: Partial<Record<string, MessageKey>> = {
   completed: "msg.status.completed",
 };
 
+export function emailBrand(store: StoreConfig) {
+  return store.id === "rodo" ? "RODO" : store.name;
+}
+
+function deliveryLine(o: Order) {
+  const label = o.deliveryMethod === "pickup" ? t("msg.email.pickup") : t("cart.delivery");
+  const fee = o.deliveryFee === null ? t("cart.delivery.by_phone") : o.deliveryFee === 0 ? t("cart.delivery.free") : formatTetri(o.deliveryFee);
+  return { label, fee };
+}
+
 function itemsTable(items: OrderItem[], o: Order) {
   const rows = items.map((i) => `<tr><td style="padding:6px 0">${esc(i.name)} × ${i.quantity}</td>
     <td style="padding:6px 0;text-align:right;white-space:nowrap">${formatTetri(i.lineTotal)}</td></tr>`).join("");
-  const fee = o.deliveryFee === null ? t("cart.delivery.by_phone") : o.deliveryFee === 0 ? t("cart.delivery.free") : formatTetri(o.deliveryFee);
+  const { label, fee } = deliveryLine(o);
   return `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows}
-    <tr><td style="padding:6px 0;border-top:1px solid #ddd;color:#666">${t("cart.delivery")}</td>
+    <tr><td style="padding:6px 0;border-top:1px solid #ddd;color:#666">${label}</td>
         <td style="padding:6px 0;border-top:1px solid #ddd;text-align:right">${esc(fee)}</td></tr>
     <tr><td style="padding:6px 0;font-weight:bold">${t("cart.total")}</td>
         <td style="padding:6px 0;text-align:right;font-weight:bold">${formatTetri(o.total)}</td></tr></table>`;
 }
 
 export function deliveryMailHtml(store:StoreConfig,title:string,body:string,link:string) {
-  return emailShell(store,title,`<div style="white-space:pre-line">${esc(body)}</div><p><a href="${esc(link)}">შეკვეთის ნახვა</a></p>`);
+  // The plain-text version already includes the URL. Show the private link only as a button in HTML.
+  const details = body.endsWith("\n" + link) ? body.slice(0, -link.length).trimEnd() : body;
+  const content = details.startsWith(title) ? details.slice(title.length).replace(/^\s*·?\s*/, "") : details;
+  return emailShell(store,title,`<div style="white-space:pre-line">${esc(content)}</div><p><a href="${esc(link)}">${t("msg.email.link")}</a></p>`);
 }
 
 function emailShell(store: StoreConfig, title: string, inner: string) {
+  const brand = emailBrand(store);
+  const heading = title.startsWith(brand + " · ") ? title.slice(brand.length + 3) : title;
   return `<!doctype html><html lang="ka"><body style="margin:0;background:#f6f5f2;font-family:Arial,sans-serif;color:#1d1f1c">
 <div style="max-width:560px;margin:0 auto;padding:24px"><div style="background:#fff;border:1px solid #e3e1db;border-radius:10px;padding:24px">
-<p style="margin:0 0 4px;color:#5a5f57;font-size:13px">${esc(store.name)}</p>
-<h1 style="margin:0 0 16px;font-size:20px">${esc(title)}</h1>${inner}</div>
+<p style="margin:0 0 4px;color:#5a5f57;font-size:13px">${esc(brand)}</p>
+<h1 style="margin:0 0 16px;font-size:20px">${esc(heading)}</h1>${inner}</div>
 <p style="color:#5a5f57;font-size:12px;margin-top:12px">${esc(store.contact.phone ?? "")} ${esc(store.contact.email ?? "")}</p></div></body></html>`;
 }
 
 function textItems(items: OrderItem[], o: Order) {
-  return items.map((i) => `- ${i.name} × ${i.quantity}: ${formatTetri(i.lineTotal)}`).join("\n") + `\n${t("cart.total")}: ${formatTetri(o.total)}`;
+  const { label, fee } = deliveryLine(o);
+  return [...items.map((i) => `- ${i.name} × ${i.quantity}: ${formatTetri(i.lineTotal)}`),
+    `${label}: ${fee}`, `${t("cart.total")}: ${formatTetri(o.total)}`].join("\n");
 }
 
 /** All messages an event produces. Pure function: easy to read, easy to test. */
@@ -80,12 +97,12 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
   const key = (suffix: string, ch: string, to: string) => `${o.id}:${suffix}:${ch}:${to}`;
   const customerEmail = (suffix: string, subjectKey: MessageKey, leadKey: MessageKey) => {
     if (!o.customerEmail) return;
-    const subject = t(subjectKey, vars), lead = t(leadKey, vars);
+    const subject = emailBrand(store) + " · " + t(subjectKey, vars), lead = t(leadKey, vars);
     const copy = purchaseDocument && (event === "order_created" || event === "payment_succeeded" || (event === "status_changed" && o.status === "confirmed")) ? purchaseDocument : "";
     out.push({ channel: "email", audience: "customer", recipient: o.customerEmail, subject,
       body: `${lead}\n\n${textItems(items, o)}\n\n${t("msg.email.link")}: ${orderLink}${copy ? "\n\n" + copy : ""}`,
       html: emailShell(store, subject, `<p style="margin:0 0 16px">${esc(lead)}</p>${itemsTable(items, o)}
-        <p style="margin:20px 0 0"><a href="${orderLink}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
+        <p style="margin:20px 0 0"><a href="${esc(orderLink)}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
       dedupe: key(suffix, "email", o.customerEmail) });
   };
   const staffNew = () => {
@@ -94,13 +111,15 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
     const who = `${o.customerName}, ${formatPhone(o.customerPhone)}`;
     const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ") : t("checkout.delivery.pickup");
     const pay = `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
+    const emailPay = o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
+    const emailSubject = emailBrand(store) + " · " + subject;
     for (const to of staff.emails) {
-      out.push({ channel: "email", audience: "staff", recipient: to, subject,
-        body: `${who}\n${where}\n${pay}\n\n${textItems(items, o)}${o.comment ? `\n\n„${o.comment}“` : ""}\n\n${admin}`,
-        html: emailShell(store, subject, `<p style="margin:0 0 4px"><b>${esc(o.customerName)}</b>, ${esc(formatPhone(o.customerPhone))}</p>
-          <p style="margin:0 0 4px;color:#5a5f57">${esc(where)}</p><p style="margin:0 0 16px;color:#5a5f57">${esc(pay)}</p>
+      out.push({ channel: "email", audience: "staff", recipient: to, subject: emailSubject,
+        body: `${who}\n${where}\n${emailPay}\n\n${textItems(items, o)}${o.comment ? `\n\n„${o.comment}“` : ""}\n\n${admin}`,
+        html: emailShell(store, emailSubject, `<p style="margin:0 0 4px"><b>${esc(o.customerName)}</b>, ${esc(formatPhone(o.customerPhone))}</p>
+          <p style="margin:0 0 4px;color:#5a5f57">${esc(where)}</p><p style="margin:0 0 16px;color:#5a5f57">${esc(emailPay)}</p>
           ${itemsTable(items, o)}${o.comment ? `<p style="font-style:italic">„${esc(o.comment)}“</p>` : ""}
-          <p style="margin:20px 0 0"><a href="${admin}">${admin}</a></p>`),
+          <p style="margin:20px 0 0"><a href="${esc(admin)}">${esc(admin)}</a></p>`),
         dedupe: key("staff_new", "email", to) });
     }
     if (staff.telegram.length) {
@@ -128,11 +147,12 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
     staffNew();
   }
   if (event === "payment_succeeded" && o.paymentStatus==="paid" && o.status!=="cancelled") {
-    customerEmail("paid", "msg.email.paid.subject", "msg.email.paid.lead");
+    if (o.paymentMethod === "installment") customerEmail("paid", "msg.email.installment.subject", "msg.email.installment.lead");
+    else customerEmail("paid", "msg.email.paid.subject", "msg.email.paid.lead");
     staffNew();
   }
   if (event === "status_changed" && (o.paymentMethod==="cash" || ["paid","refunded"].includes(o.paymentStatus))) {
-    const k = STATUS_TEXT[o.status];
+    const k = o.status === "completed" && o.deliveryMethod === "pickup" ? "msg.email.collected" : STATUS_TEXT[o.status];
     if (k) {
       customerEmail(`status_${o.status}`, "msg.email.status.subject", k);
     }
