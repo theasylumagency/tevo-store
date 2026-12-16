@@ -1,5 +1,5 @@
 /** Keep only editable checkout fields in the current tab. Wallet tokens never enter this draft. */
-const fields = ["name","phone","email","comment","deliveryMethod","region","city","address","pickupId","paymentChoice","loanMonth","loanType","sheetTotal","terms","termsVersion"] as const;
+const fields = ["name","phone","email","comment","deliveryMethod","region","city","destinationId","postalCode","address","pickupId","paymentChoice","loanMonth","loanType","sheetTotal","terms","termsVersion"] as const;
 export type CheckoutDraft = Partial<Record<typeof fields[number],string>>;
 
 export function readDraft(key:string, attempt:string | null): CheckoutDraft {
@@ -10,9 +10,20 @@ export function readDraft(key:string, attempt:string | null): CheckoutDraft {
   } catch { return {}; }
 }
 
+// A choice can be made in the cart, before the checkout form exists.
+export function saveDestination(key:string, attempt:string | null, destinationId:string, postalCode:string) {
+  const fields = {...readDraft(key,attempt), destinationId, postalCode};
+  try { sessionStorage.setItem(key,JSON.stringify({attempt,fields})); } catch { /* private storage */ }
+}
+
 export function saveDraft(key:string, attempt:string | null, form:HTMLFormElement) {
+  const previous = readDraft(key,attempt);
   const values = Object.fromEntries(fields.map(name => {
     const control = form.elements.namedItem(name) as HTMLInputElement | RadioNodeList | null;
+    // Re-quoting temporarily unmounts dependent controls. Keep the confirmed choice.
+    if (!control && (name === "destinationId" || name === "postalCode" || name === "region" || name === "city")) {
+      return [name, previous[name] ?? ""];
+    }
     const value = name === "terms" ? ((control as HTMLInputElement)?.checked ? "on" : "") : control?.value ?? "";
     return [name,value];
   }));

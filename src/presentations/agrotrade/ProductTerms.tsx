@@ -19,6 +19,8 @@ export async function ProductTerms({ product, sample, orderable, machine }: {
     orderable && paymentsMode() === "live" ? checkoutRouting() : null]);
   const unit = product.price.promo ?? product.price.base;
   const fee = unit === null ? null : deliveryCharge(tariff, toTetri(unit));
+  const freeEverywhere=tariff && (tariff.thresholdMinor===0 || (tariff.zonal
+    ? Object.values(tariff.zonal.fees).every(n=>n===0) : tariff.feeMinor===0));
   const installments = routes?.methods.includes("installment") ? routes.installments.map(p => bankName(p.id))
     .flatMap(bank => bank === "bog" ? ["საქართველოს ბანკი"] : bank === "tbc" ? ["თიბისი"] : []) : [];
   const ask = (topic: keyof typeof productQuestions, label: string) =>
@@ -29,8 +31,9 @@ export async function ProductTerms({ product, sample, orderable, machine }: {
       <strong>{fee === null ? "მიწოდება და მომსახურება" : "ერთი ცალის მიწოდება"}</strong>
       {fee !== null && <b>{fee === 0 ? "უფასო" : formatTetri(fee)}</b>}
     </div>
-    {tariff && <p>{sample && "სატესტო ტარიფი · "}{tariff.feeMinor && tariff.thresholdMinor
+    {tariff && <p>{sample && "სატესტო ტარიფი · "}{!freeEverywhere
       ? <>უფასო მიწოდება <span>{formatTetri(tariff.thresholdMinor)}-დან</span></> : "უფასო მიწოდება"}</p>}
+    {tariff?.zonal && fee===null && unit!==null && <p>ზუსტ თანხას კალათაში ნახავთ დასახლების არჩევისას.</p>}
     {!!tariff?.pickupPoints?.length && <p>საწყობიდან გატანა უფასოა</p>}
     {!!installments.length && <p>განვადება · {installments.join(" ან ")}</p>}
     <nav aria-label="კითხვები ამ პროდუქტზე">
