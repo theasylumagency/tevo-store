@@ -28,3 +28,27 @@ export const deliverySnapshot = z.object({
     items:z.array(z.object({product:z.string().nullable(),quantity:z.number().int().positive()}))}))
 });
 export type ShipmentSnapshot = z.infer<typeof deliverySnapshot>;
+
+type DeliveryOrder = { status: string; shipmentSnapshot: ShipmentSnapshot | null };
+
+// A local cancellation takes effect before the next Khidi poll, including for forms already open.
+export function deliveryCancelled(order: DeliveryOrder) {
+  return order.status === "cancelled" || order.shipmentSnapshot?.summary === "cancelled";
+}
+
+/** Presentation only. Keep the original snapshot for financial history and the next sync. */
+export function shipmentTracking(order: DeliveryOrder) {
+  const snapshot = order.shipmentSnapshot;
+  if (!snapshot || !deliveryCancelled(order)) return snapshot;
+  return {
+    ...snapshot,
+    summary: "cancelled" as const,
+    shipments: snapshot.shipments.map(s => {
+      // Keep item details, handovers and return tracking. A superseded dispatch or pickup
+      // instruction must not send a customer to the warehouse after cancellation.
+      if (s.status === "preparing" || s.status === "transit" || s.status === "ready")
+        return { ...s, status: null, issue: null };
+      return s;
+    }),
+  };
+}

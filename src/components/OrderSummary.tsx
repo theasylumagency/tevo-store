@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Order, OrderItem } from "@/db/schema";
 import { paymentLabel, refundedTetri } from "@/lib/orders/settlement";
 import { formatTetri } from "@/lib/money";
-import { changeKindText,changeStateText,stateText,issueText,refundText } from "@/lib/delivery/shipment";
+import { changeKindText,changeStateText,stateText,issueText,refundText,shipmentTracking } from "@/lib/delivery/shipment";
 import { formatPhone } from "@/lib/phone";
 import { t, type MessageKey } from "@/i18n";
 import { OrderTotals } from "./OrderTotals";
@@ -23,6 +23,7 @@ export function PayBadge({ status, storefront = false }: { status: string; store
 
 export function OrderSummary({ order, items, presentation }: { order: Order; items: OrderItem[]; presentation?: "storefront" }) {
   const label = paymentLabel(order);
+  const tracking = shipmentTracking(order);
   const returned = refundedTetri(order.shipmentSnapshot?.refunds ?? []);
   const storefront = presentation === "storefront";
   return (
@@ -61,8 +62,8 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
           {order.shipmentSnapshot?.changes?.map(c=><p key={c.id}>{changeKindText[c.kind]} · {changeStateText[c.state]}</p>)}
           {order.shipmentSnapshot?.refunds?.map(r=><p key={r.id}>{refundText[r.state]} · {formatTetri(r.amount)}</p>)}
           {order.pickupPoint && <p>{order.pickupPoint.name} · {order.pickupPoint.address} · {order.pickupPoint.hours}</p>}
-          {order.shipmentSnapshot && <section><h4>{stateText[order.shipmentSnapshot.summary]}</h4>{order.shipmentSnapshot.shipments.map((s,index)=>
-            <div key={s.id}><strong>გზავნილი {index+1} · {stateText[s.status]}</strong>{s.issue && <p>{issueText[s.issue]}</p>}
+          {tracking && <section><h4>{stateText[tracking.summary]}</h4>{tracking.shipments.map((s,index)=>
+            <div key={s.id}><strong>გზავნილი {index+1}{s.status && <> · {stateText[s.status]}</>}</strong>{s.issue && <p>{issueText[s.issue]}</p>}
               <ul>{s.items.map((i,k)=><li key={k}>{items.find(l=>l.productId===i.product)?.name??"ნივთი"} × {i.quantity}</li>)}</ul></div>)}</section>}
           {order.comment && <p className="mt-2 italic text-ink-2">„{order.comment}“</p>}
         </div>
