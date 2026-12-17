@@ -36,7 +36,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   const wallet = latest?.raw as {wallet?:string;submitted?:boolean} | null;
   const unsignedApple = latest?.provider === "bog" && latest.status === "pending" && wallet?.wallet === "applePay" && !wallet.submitted;
   const installment = latest && ["tbc-installment-sandbox","tbc-installment"].includes(latest.provider);
-  const awaiting = order.status === "pending_payment" && order.paymentStatus !== "paid";
+  const awaiting = order.status === "pending_payment" && !["paid","refunded"].includes(order.paymentStatus);
   const resume = awaiting && latest?.status === "pending" && latest.redirectUrl &&
     (latest.provider === "mock" || latest.redirectUrl.startsWith("https://"));
   const retry = awaiting && !latest?.hubPending && (!latest || ["created","cancelled","failed"].includes(latest.status));

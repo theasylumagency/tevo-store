@@ -129,7 +129,8 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
         resetAttempt: e.reason === "declined", values };
     }
     if (e instanceof CheckoutError) {
-      const quote = e.code === "cart_changed" || e.code === "stock_unconfirmed" ? await quoteCart(cart.data) : undefined;
+      const quote = e.code === "cart_changed" || e.code === "stock_unconfirmed" || e.code === "delivery_unconfirmed"
+        ? await quoteCart(cart.data) : undefined;
       return { formError: `checkout.error.${e.code}` as MessageKey, quote, values };
     }
     console.error("checkout failed", e);
@@ -152,7 +153,7 @@ export async function retryPaymentAction(form: FormData) {
   const number = String(form.get("number") ?? ""), token = String(form.get("t") ?? "");
   const local = "/order/" + encodeURIComponent(number) + "?t=" + encodeURIComponent(token);
   const data = await getOrderForCustomer(number, token, "strict").catch(() => null);
-  if (!data || data.order.status !== "pending_payment" || data.order.paymentStatus === "paid") redirect(local);
+  if (!data || data.order.status !== "pending_payment" || ["paid","refunded"].includes(data.order.paymentStatus)) redirect(local);
   const {order} = data, latest = data.payments[0], expected = String(form.get("attempt") ?? "");
   if ((latest?.id ?? "") !== expected || latest?.hubPending || order.paymentMethod === "cash") redirect(local);
   if (latest && latest.status === "pending") {
