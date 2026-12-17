@@ -10,7 +10,7 @@ export type SmsPreferences = {
 export const smsLabels: Record<SmsKind,string> = {
   paid:"გადახდა ან განვადება დადასტურდა", cash:"შეკვეთა მიღებულია ადგილზე გადახდით",
   transit:"გზავნილი გზაშია", date:"მიწოდების დღე დაზუსტდა ან შეიცვალა", ready:"მზადაა გასატანად",
-  issue:"მიწოდება შეფერხდა", cancelled:"შეკვეთა ან მისი ნაწილი გაუქმდა", refund:"თანხის დაბრუნება დადასტურდა",
+  issue:"შეკვეთის შესრულება შეფერხდა", cancelled:"შეკვეთა ან მისი ნაწილი გაუქმდა", refund:"თანხის დაბრუნება დადასტურდა",
   stock:"პროდუქტი ისევ მარაგშია", price:"პროდუქტი გაიაფდა", service:"ტექნიკური მომსახურების შეხსენება", warranty:"გარანტიის ვადის შეხსენება",
 };
 const orderFields = ["number","link"];
@@ -21,32 +21,38 @@ export const smsPlaceholders: Record<SmsKind,string[]> = {
   stock:["product","link"], price:["product","price","link"],
   service:[...orderFields,"product","date"], warranty:[...orderFields,"product","date"],
 };
+// Keep the original required fields so previously saved copy still passes validation.
+export const optionalSmsFields: Partial<Record<SmsKind,string[]>> = {
+  cash:["due","next"], paid:["next"], ready:["warehouse"], date:["change"],
+};
 const messages: Record<SmsKind,string> = {
-  paid:"№{number} მივიღეთ. {payment} {amount}. {link}",
-  cash:"№{number} მივიღეთ. გადახდა ადგილზე. {link}",
+  paid:"№{number} მივიღეთ. {payment} {amount}. {next} {link}",
+  cash:"№{number} მივიღეთ. {due} {next} {link}",
   transit:"№{number} — {part} გზაშია.{date} {link}",
-  date:"№{number} — მიწოდების დღეა {date}. {link}",
-  ready:"№{number} — {part} მზადაა გასატანად. {link}",
-  issue:"№{number} — {part}. მიწოდება შეფერხდა. {issue} {link}",
-  cancelled:"№{number} — {part} გაუქმდა. {link}",
+  date:"№{number} — მიწოდების {change} დღეა {date}. {link}",
+  ready:"№{number} {part} მზადაა გასატანად. {warehouse} მოსვლამდე შეგვითანხმეთ დრო. {link}",
+  issue:"№{number} — {part} შეფერხდა. {issue} {link}",
+  cancelled:"№{number} {part} გაუქმდა. {link}",
   refund:"№{number} — თანხის დაბრუნება დადასტურდა ({amount}). {link}",
   stock:"{product} ისევ მარაგშია. {link}",
-  price:"{product} გაიაფდა. ახალი ფასი {price}. {link}",
-  service:"{product} — ტექნიკური მომსახურების თარიღია {date}. №{number} {link}",
-  warranty:"{product} — გარანტიის ვადა იწურება {date}. №{number} {link}",
+  price:"{product} გაიაფდა. ახლა {price}. {link}",
+  service:"№{number} · {product} · ტექნიკური მომსახურება — {date}. {link}",
+  warranty:"№{number} · {product} · გარანტიის ბოლო დღეა {date}. {link}",
 };
 export function defaultSmsText(kind:SmsKind,storeId:string) {
   const brand=storeId==="agrotrade"?"აგროთრეიდი":storeId==="rodo"?"RODO":"მაღაზია";
-  const body=storeId==="agrotrade" && (kind==="paid" || kind==="cash")
-    ? messages[kind].replace("№{number} მივიღეთ", "თქვენი შეკვეთა №{number} მიღებულია") : messages[kind];
-  return brand+" · "+body;
+  // SMSOffice already identifies the sender. Keep a typical RODO pickup receipt within 70 characters.
+  if((storeId==="rodo" && kind==="cash") || kind==="stock" || kind==="price")return messages[kind];
+  if(storeId==="agrotrade" && kind==="cash")return "აგროთრეიდი · №{number} მიღებულია. {due} {next} {link}";
+  if(storeId==="agrotrade" && kind==="paid")return "აგროთრეიდი · №{number} მიღებულია. {payment} {amount}. {next} {link}";
+  return brand+" · "+messages[kind];
 }
 export function validSmsTemplate(kind:SmsKind,template:string) {
   if(!template.trim() || template.length>320 || /\p{Cc}|https?:|www\.|[a-z0-9-]+\.[a-z]{2,}/iu.test(template))return false;
   const fields=smsPlaceholders[kind];
   const seen=new Set<string>();
   const rest=template.replace(/\{([a-z]+)\}/g,(token,field:string)=>{
-    if(!fields.includes(field)||seen.has(field))return token;
+    if(seen.has(field) || (!fields.includes(field) && !optionalSmsFields[kind]?.includes(field)))return token;
     seen.add(field);return "";
   });
   return !/[{}]/.test(rest) && fields.every(f=>seen.has(f));

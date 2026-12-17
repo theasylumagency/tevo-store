@@ -63,7 +63,12 @@ export function shipmentSmsEvents(order: Projection, next: ShipmentSnapshot): Sh
 
   // Several parcels may depart in the same poll. Only announce the whole order if all are ready or moving.
   for (const kind of ["transit", "ready"] as const) {
-    const changed = next.shipments.find(s => s.status === kind && !s.issue && previous.get(s.id)?.status !== kind);
+    // A warehouse can report ready with an unresolved issue. The buyer may
+    // only travel once it clears. The same full/part key still prevents repeats.
+    const changed = next.shipments.find(s => {
+      const prior = previous.get(s.id);
+      return s.status === kind && !s.issue && (prior?.status !== kind || (kind === "ready" && prior.issue));
+    });
     if (!changed) continue;
     const full = next.summary === kind && !next.shipments.some(s => s.status === kind && s.issue);
     result.push({ kind, dedupe: full ? "full" : "part:" + changed.id, values: { part: full ? whole : part },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { defaultSmsText, smsKinds, smsLabels, smsPlaceholders, validSmsTemplate, type SmsKind, type SmsPreferences } from "@/lib/messaging/policy";
+import { defaultSmsText, optionalSmsFields, smsKinds, smsLabels, smsPlaceholders, validSmsTemplate, type SmsKind, type SmsPreferences } from "@/lib/messaging/policy";
 import { saveSmsAction, type SmsState } from "./actions";
 
 const optIn = new Set<SmsKind>(["stock", "price", "service", "warranty"]);
@@ -14,6 +14,10 @@ const fieldLabels: Record<string, string> = {
   number: "შეკვეთის ნომერი",
   payment: "გადახდის ან განვადების დადასტურება",
   amount: "გადახდილი თანხა",
+  due: "როდის და რამდენია გადასახდელი მიტანის საფასურის ჩათვლით, სრული წინადადებით",
+  next: "შემდეგი ნაბიჯი თვითგატანის ან მიტანის მიხედვით, სრული წინადადებით",
+  warehouse: "შერჩეული საწყობის სახელი წერტილით, თუ ცნობილია",
+  change: "„ახალი“ მხოლოდ თარიღის შეცვლისას",
   part: "„შეკვეთა“ ან „შეკვეთის ნაწილი“",
   issue: "შეფერხების მიზეზი ან შემდეგი ნაბიჯი",
   date: "დადასტურებული თარიღი",
@@ -61,6 +65,7 @@ export function SmsForm({ storeId, initial, revision }: {
                 const original = defaultSmsText(kind, storeId);
                 const value = draft.templates?.[kind] ?? original;
                 const valid = validSmsTemplate(kind, value.trim());
+                const optional = optionalSmsFields[kind] ?? [];
                 const setText = (text: string) => update({ templates: { ...draft.templates, [kind]: text } });
                 return (
                   <div key={kind} className="space-y-2 p-4 text-sm">
@@ -76,12 +81,12 @@ export function SmsForm({ storeId, initial, revision }: {
                       <textarea className="mt-2 block w-full rounded-card border border-line p-3" rows={3}
                         aria-label={smsLabels[kind]} aria-invalid={!valid} name={`text.${kind}`} maxLength={320} value={value}
                         onChange={e => setText(e.target.value)} />
-                      {!valid && <p className="text-xs text-warn">გამოიყენეთ ყველა მითითებული ველი მხოლოდ ერთხელ. ნუ დაამატებთ სხვა ბმულს ან ახალ ხაზს.</p>}
-                      <p className="mt-2 text-xs text-ink-2">თითოეული ველი ერთხელ დატოვეთ. გაგზავნისას მაღაზია ველებს შეავსებს.</p>
+                      {!valid && <p className="text-xs text-warn">შეამოწმეთ სავალდებულო ველები. ნუ გაიმეორებთ ველს და ნუ დაამატებთ სხვა ბმულს ან ახალ ხაზს.</p>}
+                      <p className="mt-2 text-xs text-ink-2">თითოეული სავალდებულო ველი ერთხელ დატოვეთ. გაგზავნისას მაღაზია ველებს შეავსებს.</p>
                       <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-ink-2">
-                        {smsPlaceholders[kind].map(name => (
+                        {[...smsPlaceholders[kind], ...optional].map(name => (
                           <div key={name} className="contents">
-                            <dt className="font-mono">{`{${name}}`}</dt><dd>{fieldLabel(kind, name)}</dd>
+                            <dt className="font-mono">{`{${name}}`}</dt><dd>{fieldLabel(kind, name)}{optional.includes(name) && " (არასავალდებულო)"}</dd>
                           </div>
                         ))}
                       </dl>
