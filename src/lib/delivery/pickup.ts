@@ -1,5 +1,9 @@
 import type { DeliveryMethod } from "@/config/store";
-import type { DeliveryTariff } from "./tariff";
+import type { DeliveryTariff, PickupPoint } from "./tariff";
+
+export function pickupDetails(point: PickupPoint) {
+  return [point.name, point.address, point.hours].filter(Boolean).join(" · ");
+}
 
 export interface PickupPolicy {
   tariff?: DeliveryTariff | null;

@@ -1,5 +1,6 @@
 import { OrderSchedules } from "@/components/cart/OrderSchedules";
 import { DeliveryChangeForm } from "@/components/cart/DeliveryChangeForm";
+import { deliveryCancelled } from "@/lib/delivery/shipment";
 import { Suspense } from "react";
 import Link from "next/link";
 import { StoreCatalogLink } from "@/components/storefront/StoreCatalogLink";
@@ -55,15 +56,15 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         data-testid={presentation.received ? "order-thanks" : "order-feedback"} aria-labelledby="order-feedback-heading">
         <h2 id="order-feedback-heading">{presentation.title}</h2>
         <p>{presentation.detail}</p>
-        {sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
+        {awaiting && sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
         <BankPaymentRefresh paymentStatus={order.paymentStatus} watchBank={Boolean(awaiting && latest && (externalBank(latest.provider) || latest.provider === "bog-sandbox") && ["opening","pending"].includes(latest.status))}/>
-        {unsignedApple && <form action={cancelApplePaymentAction}>
+        {awaiting && unsignedApple && <form action={cancelApplePaymentAction}>
           <input type="hidden" name="number" value={number}/><input type="hidden" name="t" value={token}/>
           <input type="hidden" name="attempt" value={latest.id}/>
           <button className={ui.quietAction}>Apple Pay-ის გაუქმება</button>
         </form>}
-        {latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
-        {((installment || latest?.provider === "installment-simulation") && latest?.status === "pending") && <form action={cancelInstallmentAction}>
+        {awaiting && latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
+        {awaiting && (installment || latest?.provider === "installment-simulation") && latest?.status === "pending" && <form action={cancelInstallmentAction}>
           <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
           <input type="hidden" name="attempt" value={latest.id} />
           <button className={ui.quietAction}>განვადების განაცხადის გაუქმება</button>
@@ -77,7 +78,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         )}
         {awaiting && <Link className={ui.quietAction} href="/checkout">შეკვეთის ფორმაში დაბრუნება</Link>}
       </section>
-      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
+      {order.deliveryTariff && order.khidiSyncedAt && !deliveryCancelled(order) && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
       <OrderSchedules order={order} items={items} token={token} bankPending={data.payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} presentation="storefront" />
       <div className={styles.receiptFooter}>
