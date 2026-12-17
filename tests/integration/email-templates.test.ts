@@ -50,6 +50,20 @@ test("order emails distinguish final installments, card payments and pickup, usi
     assert.match(pickup.body, /თვითგატანა: უფასო/);
     assert.doesNotMatch(pickup.html!, /მიწოდება|ჩაბარებულია/);
 
+    const point = { id:"test", name:"<საწყობი>", address:"ქუჩა & 1", hours:"10–18" };
+    const collection = { ...order, deliveryMethod:"pickup" as const, deliveryFee:0, total:order.subtotal, pickupPoint:point };
+    const [paid, office, telegram] = buildMessages("payment_succeeded", collection, [item], store,
+      { ...staff, telegram:["test"] });
+    const [ready] = buildMessages("status_changed", { ...collection, status:"ready_for_pickup" }, [item], store, staff);
+    for (const message of [paid, office, ready]) {
+      assert.match(message.body, /<საწყობი> · ქუჩა & 1 · 10–18/);
+      assert.match(message.html!, /&lt;საწყობი&gt; · ქუჩა &amp; 1 · 10–18/);
+      assert.doesNotMatch(message.html!, /<საწყობი>/);
+    }
+    assert.match(telegram.body, /&lt;საწყობი&gt; · ქუჩა &amp; 1 · 10–18/);
+    const [cancelled] = buildMessages("status_changed", { ...collection, status:"cancelled" }, [item], store, staff);
+    assert.doesNotMatch(cancelled.body, /<საწყობი>/);
+
     await saveSchedule({ action: "confirm", actor: "test", kind: "date", item: 0, number, revision: 0, day: addDays(localDay(), 1) });
     const [notice] = await db.select().from(schema.notifications).where(eq(schema.notifications.orderId, order.id));
     assert.equal(notice.event, "delivery_date");

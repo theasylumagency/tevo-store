@@ -11,8 +11,37 @@ import { seal } from "../../src/lib/khidi/credentials";
 import { quotePublication } from "../../src/lib/orders/quote";
 import { createOrder,getOrderForCustomer } from "../../src/lib/orders/service";
 import { deliveryCharge } from "../../src/lib/delivery/tariff";
+import { deliveryCancelled, shipmentTracking, type ShipmentSnapshot } from "../../src/lib/delivery/shipment";
 import { syncDeliveries } from "../../src/lib/delivery/sync";
 import { tariffFixture } from "../fixtures/delivery-tariff";
+
+test("local cancellation immediately supersedes stale pickup instructions without changing shipping or refund history",()=>{
+  const received: ShipmentSnapshot = {summary:"received",shipments:[]};
+  const cancelled = {status:"cancelled",shipmentSnapshot:received};
+  assert.equal(shipmentTracking(cancelled)?.summary,"cancelled");
+  assert.equal(received.summary,"received");
+  assert.equal(shipmentTracking({...cancelled,shipmentSnapshot:null}),null);
+  assert.equal(deliveryCancelled({status:"new",shipmentSnapshot:{summary:"cancelled",shipments:[]}}),true);
+
+  const states = ["preparing","transit","ready","delivered","collected","returning","returned","cancelled"] as const;
+  const snapshot: ShipmentSnapshot = {summary:"part_ready",
+    shipments:states.map(status=>({id:randomUUID(),revision:1,updated:new Date().toISOString(),status,
+      issue:status==="transit"?"road":null,items:[{product:null,quantity:1}]})),
+    refunds:[{id:randomUUID(),revision:1,amount:15000,state:"processing"}],
+    cancellations:[{id:randomUUID(),product:null,quantity:1,amount:15000}]};
+  const original = structuredClone(snapshot);
+  const active = {status:"confirmed",shipmentSnapshot:snapshot};
+  assert.equal(deliveryCancelled(active),false);
+  assert.equal(shipmentTracking(active),snapshot);
+  const view = shipmentTracking({...cancelled,shipmentSnapshot:snapshot})!;
+  assert.equal(view.summary,"cancelled");
+  assert.deepEqual(view.shipments.map(s=>s.status),[null,null,null,...states.slice(3)]);
+  assert.equal(view.shipments[1].issue,null);
+  assert.deepEqual(view.shipments[2].items,original.shipments[2].items);
+  assert.deepEqual(view.refunds,original.refunds);
+  assert.deepEqual(view.cancellations,original.cancellations);
+  assert.deepEqual(snapshot,original);
+});
 
 test("discounted cart totals, frozen charges and branded delivery updates are isolated between the two stores",async t=>{
   Object.assign(process.env,{DATABASE_URL:"pglite:memory",CATALOG_SOURCE:"file",SESSION_SECRET:"test-delivery-order",
@@ -91,6 +120,16 @@ test("discounted cart totals, frozen charges and branded delivery updates are is
     assert.ok(notices[0].html?.includes(brand+".example"));
     assert.equal(notices[0].html?.split(order.accessToken).length,2);
     assert.equal((await getOrderForCustomer(order.number!,order.accessToken,false))?.order.status,"completed");
+
+    // A form opened before cancellation must not reach Khidi, even while the last poll says received.
+    revision=1;completed=false;addressId="";
+    const {order:stale}=await createOrder({...input,checkoutId:randomUUID()});
+    form.set("id",randomUUID());
+    form.set("number",stale.number!);
+    await db.update(schema.orders).set({status:"cancelled",shipmentSnapshot:{summary:"received",shipments:[]}})
+      .where(eq(schema.orders.id,stale.id));
+    assert.equal(await submitDeliveryChange("customer",stale.accessToken,"",form),"გაუქმებული შეკვეთის შეცვლა შეუძლებელია.");
+    assert.equal(addressId,"");
   }
   assert.equal(await getOrderForCustomer(firstOrders[0].number,firstOrders[0].token,false),null);
 });

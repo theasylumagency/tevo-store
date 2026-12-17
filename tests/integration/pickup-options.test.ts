@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { eq } from "drizzle-orm";
+import { getStore } from "../../src/config/store";
+import { purchaseConditions } from "../../src/content/purchase-documents";
 import { getDb, schema } from "../../src/db";
 import { readPublication } from "../../src/lib/catalog/published";
 import { seal } from "../../src/lib/khidi/credentials";
 import { deliveryOptions } from "../../src/lib/delivery/pickup";
 import { quoteCart } from "../../src/lib/orders/quote";
-import { createOrder } from "../../src/lib/orders/service";
+import { createOrder, getOrderDocument } from "../../src/lib/orders/service";
+import { buildMessages } from "../../src/lib/messaging/templates";
 import { tariffFixture, pickupId } from "../fixtures/delivery-tariff";
 
 test("a stale pickup draft cannot select a different warehouse or turn an outage into free collection", () => {
@@ -34,6 +37,11 @@ test("paired checkout rechecks published pickup locations before reserving, stan
   Object.assign(process.env, { STORE_ID:"rodo", DATABASE_URL:"pglite:memory", CATALOG_SOURCE:"file",
     SESSION_SECRET:"local-pickup-fixture-secret", PAYMENTS_MODE:"off", EMAIL_TRANSPORT:"off", SMS_PROVIDER:"off" });
   const db = await getDb();
+  const store = getStore();
+  const contact = { ...store.contact, pickupAddress:"ძველი საწყობი", serviceAddress:"სერვისის მისამართი" };
+  const legal = { ...store.legal, legalAddress:"იურიდიული მისამართი 42" };
+  await db.insert(schema.storeSettings).values({ storeId:store.id, data:{ contact, legal } });
+  assert.match(purchaseConditions({ ...store, contact, legal }, { localPickup:true }), /საწყობი \(თვითგატანა\): ძველი საწყობი/);
   const catalog = await readPublication();
   const item = catalog.products[0];
   item.visible = true;
@@ -58,9 +66,9 @@ test("paired checkout rechecks published pickup locations before reserving, stan
     return Response.json({status:"REQUESTED", fulfillmentRequestId:randomUUID()});
   });
   const submit = (point?:string, revision=1) => createOrder({
-    name:"სატესტო", phone:"+995599000000", termsVersion:"fixture", paymentMethod:"cash",
+    name:"სატესტო", phone:"+995599000000", termsVersion:store.termsVersion, paymentMethod:"cash",
     checkoutId:randomUUID(), items, displayedPrices:{[item.id]:15000}, deliveryMethod:"pickup",
-    pickupId:point, displayedTariffRevision:revision, displayedDeliveryFee:0,
+    pickupId:point, address:"წინა საკურიერო მისამართი", displayedTariffRevision:revision, displayedDeliveryFee:0,
   });
   assert.equal((await quoteCart(items)).localPickup, false);
   await assert.rejects(submit(), /delivery_unconfirmed/);
@@ -72,6 +80,7 @@ test("paired checkout rechecks published pickup locations before reserving, stan
   assert.deepEqual(deliveryOptions(["delivery","pickup"], quote).methods, ["delivery"]);
   await assert.rejects(submit(pickupId), /cart_changed/);
   response = tariffFixture(2);
+  response.pickupPoints.unshift({id:randomUUID(),name:"სხვა საწყობი",address:"სხვა ქუჩა",hours:"10–16"});
   await assert.rejects(submit(pickupId, 1), /cart_changed/);
   await assert.rejects(submit(randomUUID(), 2), /cart_changed/);
   assert.equal(reservations, 0);
@@ -79,4 +88,16 @@ test("paired checkout rechecks published pickup locations before reserving, stan
   assert.equal(reservations, 1);
   assert.equal(order.deliveryFee, 0);
   assert.equal(order.pickupPoint?.id, pickupId);
+  const document = await getOrderDocument(order.id);
+  assert.ok(document);
+  const [email] = buildMessages("order_created", { ...order, customerEmail:"shopper@example.test" }, [],
+    store, { emails:[], telegram:[] }, document);
+  for (const content of [document, email.body, email.html!]) {
+    assert.equal(content.split("სატესტო საწყობი · სატესტო მისამართი · 10–18").length, 2);
+    assert.doesNotMatch(content, /საწყობი \(თვითგატანა\)|სხვა საწყობი|წინა საკურიერო მისამართი|უფასო მიწოდების ზღვარი/);
+    assert.match(content, /იურიდიული მისამართი 42/);
+    assert.match(content, /სერვისის მისამართი/);
+  }
+  await db.update(schema.storeSettings).set({ data:{} }).where(eq(schema.storeSettings.storeId, store.id));
+  assert.equal(await getOrderDocument(order.id), document);
 });

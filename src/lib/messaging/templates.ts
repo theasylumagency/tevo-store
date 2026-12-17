@@ -3,6 +3,7 @@ import type { Order, OrderItem } from "@/db/schema";
 import type { StoreConfig } from "@/config/store";
 import { formatTetri } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { pickupDetails } from "@/lib/delivery/pickup";
 import { t, type MessageKey } from "@/i18n";
 
 export type MessageEvent = "order_created" | "payment_succeeded" | "payment_failed" | "status_changed";
@@ -94,14 +95,17 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
   const vars = { store: store.shortName, n, total: formatTetri(o.total)!, link: shortLink(o),
                  phone: store.contact.phone ?? "", status: t(`status.${o.status}` as MessageKey) };
   const orderLink = `${baseUrl()}/o/${o.shortCode}`;
+  const point = o.deliveryMethod === "pickup" && o.pickupPoint ? pickupDetails(o.pickupPoint) : "";
   const key = (suffix: string, ch: string, to: string) => `${o.id}:${suffix}:${ch}:${to}`;
   const customerEmail = (suffix: string, subjectKey: MessageKey, leadKey: MessageKey) => {
     if (!o.customerEmail) return;
     const subject = emailBrand(store) + " · " + t(subjectKey, vars), lead = t(leadKey, vars);
     const copy = purchaseDocument && (event === "order_created" || event === "payment_succeeded" || (event === "status_changed" && o.status === "confirmed")) ? purchaseDocument : "";
+    const location = !copy && point && ["new", "confirmed", "ready_for_pickup"].includes(o.status) ? point : "";
     out.push({ channel: "email", audience: "customer", recipient: o.customerEmail, subject,
-      body: `${lead}\n\n${textItems(items, o)}\n\n${t("msg.email.link")}: ${orderLink}${copy ? "\n\n" + copy : ""}`,
+      body: `${lead}\n\n${textItems(items, o)}${location ? "\n\n" + location : ""}\n\n${t("msg.email.link")}: ${orderLink}${copy ? "\n\n" + copy : ""}`,
       html: emailShell(store, subject, `<p style="margin:0 0 16px">${esc(lead)}</p>${itemsTable(items, o)}
+        ${location ? `<p>${esc(location)}</p>` : ""}
         <p style="margin:20px 0 0"><a href="${esc(orderLink)}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
       dedupe: key(suffix, "email", o.customerEmail) });
   };
@@ -109,7 +113,8 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
     const subject = t("msg.staff.subject", vars);
     const admin = `${baseUrl()}/admin/orders/${n}`;
     const who = `${o.customerName}, ${formatPhone(o.customerPhone)}`;
-    const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ") : t("checkout.delivery.pickup");
+    const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ")
+      : [t("msg.email.pickup"), point].filter(Boolean).join(" · ");
     const pay = `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
     const emailPay = o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
     const emailSubject = emailBrand(store) + " · " + subject;
@@ -132,7 +137,7 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
         `💳 ${tgEsc(pay)}`,
         "",
         lines,
-        `${tgEsc(t("cart.delivery"))}: ${tgEsc(fee)}`,
+        `${tgEsc(deliveryLine(o).label)}: ${tgEsc(fee)}`,
         `<b>${tgEsc(t("cart.total"))}: ${formatTetri(o.total)}</b>`,
         ...(o.comment ? ["", `💬 <i>${tgEsc(o.comment)}</i>`] : []),
       ].join("\n");
