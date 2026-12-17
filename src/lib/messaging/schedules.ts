@@ -41,7 +41,7 @@ export async function invalidateDeliveryDate(tx: Reader, order: Order) {
 
 async function queueDay(tx: Tx, order: Order, day: string, revision: number, correction: boolean) {
   const date = dayLabel(day);
-  await enqueueOrderSms(tx, order, "date", { dedupe: "0:" + revision, values: { date } });
+  await enqueueOrderSms(tx, order, "date", { dedupe: "0:" + revision, values: { date, change: correction ? "ახალი" : "" } });
   if (!order.customerEmail) return;
   const base = getStore();
   const [settings] = await tx.select({ data: schema.storeSettings.data }).from(schema.storeSettings)
@@ -49,7 +49,9 @@ async function queueDay(tx: Tx, order: Order, day: string, revision: number, cor
   const store = storeProfileFromSettings(base, settings?.data);
   const link = siteUrl() + "/order/" + order.number + "?t=" + encodeURIComponent(order.accessToken);
   const subject = [emailBrand(store), order.number, correction ? "მიწოდების დღე შეიცვალა" : "მიწოდების დღე დადასტურდა"].join(" · ");
-  const body = "მიწოდების დღეა " + date + ".";
+  const body = correction
+    ? "მიწოდების ახალი თარიღია " + date + ". თუ ეს დღე არ გაწყობთ, გთხოვთ, დაგვიკავშირდეთ."
+    : "მიწოდების შეთანხმებული თარიღია " + date + ". თუ მისამართის ან თარიღის შეცვლა გსურთ, გთხოვთ, დაგვიკავშირდეთ.";
   await tx.insert(notifications).values({ orderId:order.id, event:"delivery_date", channel:"email", audience:"customer",
     recipient:order.customerEmail, subject, body:body+"\n"+link, html:deliveryMailHtml(store,subject,body,link),
     status:"queued", dedupeKey:[order.id,"email","date",0,revision].join(":") }).onConflictDoNothing();
