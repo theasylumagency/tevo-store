@@ -62,6 +62,17 @@ test("one warning per active issue, no stale transit or resolved issue SMS", () 
   assert.equal(isShipmentSmsCurrent(notice(events[0]), order(resolved)), false);
 });
 
+test("a pickup initially blocked by an issue can announce readiness when the warehouse clears it", () => {
+  const held = snapshot("ready", parcel("ready", "first", 1, "other"));
+  const clear = snapshot("ready", parcel("ready", "first", 2));
+  assert.deepEqual(shipmentSmsEvents(order(), held).map(e=>e.kind), ["issue"]);
+  const events = shipmentSmsEvents(order(held), clear);
+  assert.deepEqual(events.map(e=>[e.kind,e.dedupe]), [["ready","full"]]);
+  assert.equal(isShipmentSmsCurrent(notice(events[0]), order(held)), false);
+  assert.equal(isShipmentSmsCurrent(notice(events[0]), order(clear)), true);
+  assert.deepEqual(shipmentSmsEvents(order(clear), clear), []);
+});
+
 test("only actual cancellations qualify, with a single message when several items were cancelled", () => {
   const cancelled = snapshot("cancelled");
   const partial = { ...snapshot("received", parcel("cancelled")), cancellations: [

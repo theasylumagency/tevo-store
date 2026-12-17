@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { getStore } from "@/config/store";
 import { getDb, schema } from "@/db";
+import type { Order } from "@/db/schema";
 import type { Tx } from "@/lib/catalog/lock";
 import { storeProfileFromSettings } from "@/lib/settings";
 import { deliveryMailHtml, emailBrand } from "@/lib/messaging/templates";
@@ -11,11 +12,65 @@ import { enqueueOrderSms } from "@/lib/messaging/order-sms";
 import { invalidateDeliveryDate } from "@/lib/messaging/schedules";
 import { siteUrl } from "@/lib/site";
 import { deliveryResource } from "./remote";
+import { pickupDetails } from "./pickup";
 import { shipmentSmsEvents } from "./shipment-sms";
 import { changeKindText,changeStateText,deliverySnapshot, issueText, refundText, stateText, type ShipmentSnapshot } from "./shipment";
 
 const {orders,orderItems,showcaseCheckouts:attempts,notifications,staffAccounts:staff,storeCatalogs}=schema;
 type Shipment=ShipmentSnapshot["shipments"][number];
+
+const changeNext = {
+  submitted:"თქვენი მოთხოვნა მივიღეთ. შეკვეთის პირობები ჯერ უცვლელია. გადაწყვეტილებას ცალკე შეგატყობინებთ.",
+  reviewing:"თქვენს მოთხოვნას განვიხილავთ. გადაწყვეტილებას ცალკე შეგატყობინებთ.",
+  contact:"დეტალების დასაზუსტებლად დაგიკავშირდებით.",
+  replacement:"ამ ცვლილებისთვის ახალი შეკვეთაა საჭირო. ხელახლა შეკვეთამდე გთხოვთ, დაგვიკავშირდეთ.",
+  declined:"შეკვეთის პირობები უცვლელია. თუ კითხვები გაქვთ, დაგვიკავშირდით.",
+  approved:"ცვლილება დავადასტურეთ. გთხოვთ, შეკვეთის გვერდზე გადაამოწმოთ დეტალები.",
+  applied:"განახლებული მონაცემები შეკვეთის გვერდზე შეგიძლიათ გადაამოწმოთ.",
+};
+const refundNext = {
+  requested:"თანხის დაბრუნების მოთხოვნა მიღებულია. შედეგს ცალკე შეგატყობინებთ.",
+  processing:"თანხის დაბრუნება მუშავდება. შედეგს ცალკე შეგატყობინებთ.",
+  completed:"დეტალებს შეკვეთის გვერდზე ნახავთ.",
+  failed:"გთხოვთ, შემდეგი ნაბიჯის შესათანხმებლად დაგვიკავშირდეთ.",
+};
+
+// A second parcel can become ready after the first. A full notice replaces any unsent partial one.
+function wholeShipment(snapshot:ShipmentSnapshot, status:string) {
+  return (status==="ready" || status==="transit") && snapshot.summary===status &&
+    snapshot.shipments.some(s=>s.status===status) &&
+    snapshot.shipments.every(s=>s.status==="cancelled" || (s.status===status && !s.issue));
+}
+
+function customerShipment(order:Order,s:Shipment,whole:boolean) {
+  const pickup=order.deliveryMethod==="pickup";
+  const part=whole ? "შეკვეთა" : "შეკვეთის ნაწილი";
+  if(s.issue) {
+    const heading=pickup ? "თვითგატანა შეფერხდა" : "მიწოდება შეფერხდა";
+    const next=pickup ? "გთხოვთ, საწყობში მისვლამდე დაგვიკავშირდეთ."
+      : s.issue==="address" ? "გთხოვთ, მისამართის დასაზუსტებლად დაგვიკავშირდეთ."
+      : s.issue==="recipient" ? "მიმღებს ვერ დავუკავშირდით. გთხოვთ, დაგვირეკოთ."
+      : issueText[s.issue];
+    return {heading,next};
+  }
+  switch(s.status) {
+    case "preparing":
+      return {heading:"შეკვეთას ვამზადებთ",next:pickup
+        ? "თქვენს შეკვეთას გასატანად ვამზადებთ. მოსვლამდე დაელოდეთ შეტყობინებას „მზადაა გასატანად“."
+        : "თქვენს შეკვეთას გამოსაგზავნად ვამზადებთ. როცა გზაში იქნება, შეგატყობინებთ."};
+    case "ready":
+      return {heading:part+" მზადაა გასატანად",next:"გთხოვთ, მოსვლამდე დაგვიკავშირდეთ და შეგვითანხმოთ გატანის დრო."};
+    case "transit":
+      return {heading:part+" გზაშია",next:"თუ მისამართის დაზუსტება გსურთ, გთხოვთ, დაგვიკავშირდეთ."};
+    case "delivered":
+    case "collected":
+      return {heading:part+" "+stateText[s.status],next:whole
+        ? "გმადლობთ! შეკვეთის დეტალებსა და შეძენის პირობებს ქვემოთ მოცემული ბმულით ნახავთ."
+        : "დანარჩენი ნივთების მდგომარეობას შეკვეთის გვერდზე ნახავთ."};
+    default:
+      return {heading:"გზავნილი "+stateText[s.status],next:"დეტალების დასაზუსტებლად გთხოვთ, დაგვიკავშირდეთ."};
+  }
+}
 export async function deliveryRecipients(tx:Tx,storeId:string,exception:boolean) {
   const members=await tx.select().from(staff).where(and(eq(staff.storeId,storeId),eq(staff.status,"active")));
   let selected=members.filter(m=>m.deliveryMode==="all" || (exception && m.deliveryMode==="exceptions"));
@@ -83,8 +138,11 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     for(const target of targets) {
       const subject=brand+" · "+order.number+" · შეკვეთა გაუქმდა";
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
+      const next=order.deliveryMethod==="pickup" ? "საწყობში მისვლა აღარ არის საჭირო." : "კურიერს აღარ დაელოდოთ.";
+      const body=target.account ? subject+"\n"+link : [subject,next,
+        order.paymentMethod!=="cash" ? "თანხის დაბრუნების სტატუსს შეკვეთის გვერდზე ნახავთ." : null,link].filter(Boolean).join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"order_cancelled",channel:"email",audience:target.account?"staff":"customer",
-        recipient:target.email,subject,body:subject+"\n"+link,html:deliveryMailHtml(store,subject,subject,link),status:"queued",
+        recipient:target.email,subject,body,html:deliveryMailHtml(store,subject,body,link),status:"queued",
         dedupeKey:[id,"delivery_cancelled",target.account??"customer"].join(":"),
         shipmentMeta:{shipment:id,revision:1,account:target.account,exception:true}}).onConflictDoNothing();
     }
@@ -101,11 +159,11 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     }
     const recipients=await deliveryRecipients(tx,store.id,true);
     const targets:{account?:string;email:string}[]=recipients.length?[...recipients]:[{account:"responsible",email:""}];
-    if(order.customerEmail) targets.push({email:order.customerEmail});
+    if(order.customerEmail && status!=="cancelled" && order.status!=="pending_payment")targets.push({email:order.customerEmail});
     for(const target of targets) {
       const subject=brand+" · "+order.number+" · "+changeStateText[change.state];
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
-      const body=[subject,changeKindText[change.kind],link].join("\n\n");
+      const body=[subject,changeKindText[change.kind],target.account ? null : changeNext[change.state],link].filter(Boolean).join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"order_change",channel:"email",audience:target.account?"staff":"customer",
         recipient:target.email,subject,body,html:deliveryMailHtml(store,subject,body,link),status:"queued",
         dedupeKey:[id,"change",change.id,change.revision,target.account??"customer"].join(":"),
@@ -116,7 +174,7 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     if(!order.customerEmail) continue;
     const subject=brand+" · "+order.number+" · "+refundText[refund.state];
     const link=siteUrl()+"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken);
-    const body=subject+" · "+formatTetri(refund.amount)+"\n"+link;
+    const body=[subject+" · "+formatTetri(refund.amount),refundNext[refund.state],link].join("\n\n");
     await tx.insert(notifications).values({orderId:id,event:"refund",channel:"email",audience:"customer",recipient:order.customerEmail,subject,body,html:deliveryMailHtml(store,subject,body,link),
       dedupeKey:[id,"refund",refund.id,refund.revision].join(":"),status:"queued",shipmentMeta:{shipment:refund.id,revision:refund.revision,exception:false}}).onConflictDoNothing();
   }
@@ -125,11 +183,15 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
   for(const entry of newCancellations){
     const recipients=await deliveryRecipients(tx,store.id,true);
     const targets:{email:string;account?:string}[]=recipients.length?[...recipients]:[{account:"responsible",email:""}];
-    if(order.customerEmail)targets.push({email:order.customerEmail});
+    if(order.customerEmail && status!=="cancelled" && order.status!=="pending_payment" && entry===newCancellations[0])
+      targets.push({email:order.customerEmail});
     for(const target of targets) {
       const link=siteUrl()+(target.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
-      const subject=brand+" · "+order.number+" · ნივთი გაუქმდა";
-      const body=[subject,(names.get(entry.product??"")??"ნივთი")+" × "+entry.quantity,"თანხა შემცირდა "+formatTetri(entry.amount)+"-ით",link].join("\n\n");
+      const subject=brand+" · "+order.number+" · "+(target.account?"ნივთი გაუქმდა":"შეკვეთის ნაწილი გაუქმდა");
+      const body=target.account
+        ? [subject,(names.get(entry.product??"")??"ნივთი")+" × "+entry.quantity,"თანხა შემცირდა "+formatTetri(entry.amount)+"-ით",link].join("\n\n")
+        : [subject,newCancellations.map(c=>(names.get(c.product??"")??"ნივთი")+" × "+c.quantity+" · "+formatTetri(c.amount)).join("\n"),
+          "დარჩენილ ნივთებსა და განახლებულ ჯამს შეკვეთის გვერდზე ნახავთ.",link].join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"item_cancelled",channel:"email",audience:target.account?"staff":"customer",
         recipient:target.email,subject,body,html:deliveryMailHtml(store,subject,body,link),status:"queued",
         dedupeKey:[id,"item_cancelled",entry.id,target.account??"customer"].join(":"),
@@ -137,32 +199,45 @@ async function project(tx:Tx,id:string,snapshot:ShipmentSnapshot) {
     }
   }
   const detail=(s:Shipment)=>s.items.map(i=>(names.get(i.product??"")??"ნივთი")+" × "+i.quantity).join("\n");
+  const remaining=items.flatMap(i=>{
+    const quantity=i.quantity-cancellations.filter(c=>c.product===i.productId).reduce((sum,c)=>sum+c.quantity,0);
+    return quantity>0?[i.name+" × "+quantity]:[];
+  }).join("\n");
+  const point=order.deliveryMethod==="pickup" && order.pickupPoint ? pickupDetails(order.pickupPoint) : null;
   const completed=changed.filter(s=>["delivered","collected"].includes(s.status));
   const preparing = snapshot.summary === "preparing" && before?.summary !== "preparing" &&
     order.status !== "pending_payment" && !wasCancelled ? changed.find(s => s.status === "preparing") : undefined;
+  const wholeUpdate=wholeShipment(snapshot,snapshot.summary)
+    ? changed.find(s=>s.status===snapshot.summary) : undefined;
   for(const s of changed) {
     const exception=Boolean(s.issue) || ["returning","returned","cancelled"].includes(s.status);
     const recipients=await deliveryRecipients(tx,store.id,exception);
     const old=before?.shipments.find(p=>p.id===s.id);
-    const customerEvent=s===preparing || (!["preparing","cancelled"].includes(s.status) && old?.status!==s.status)||s.issue!==null;
+    const resumed=!!old?.issue && !s.issue && (s.status==="ready" || s.status==="transit");
+    const customerEvent=s===preparing || (!["preparing","cancelled"].includes(s.status) && old?.status!==s.status) || !!s.issue || resumed;
     const sendFinal=final && s.id===completed.at(-1)?.id;
+    const whole=s===wholeUpdate;
     const audience:{email:string;account?:string}[]=[...recipients];
     if(!recipients.length && exception) audience.push({email:"",account:"responsible"});
-    if(order.customerEmail && customerEvent && (!final || sendFinal)) audience.push({email:order.customerEmail});
+    if(order.customerEmail && customerEvent && (!final || sendFinal) && (!wholeUpdate || whole) &&
+       status!=="cancelled" && order.status!=="pending_payment") audience.push({email:order.customerEmail});
     for(const destination of audience) {
+      const notice=destination.account ? null : customerShipment(order,s,sendFinal || whole);
       const summary=sendFinal ? stateText[snapshot.summary] : stateText[s.status];
-      const heading=s.issue ? "მიწოდება შეფერხდა" : s.status==="cancelled" ? "გზავნილი გაუქმდა" : !sendFinal && ["delivered","collected","ready","transit"].includes(s.status) ? "გზავნილი · "+summary : summary;
+      const heading=notice?.heading ?? (s.issue ? "მიწოდება შეფერხდა" : s.status==="cancelled" ? "გზავნილი გაუქმდა" : !sendFinal && ["delivered","collected","ready","transit"].includes(s.status) ? "გზავნილი · "+summary : summary);
       const subject=brand+" · "+order.number+" · "+heading;
       const link=siteUrl()+(destination.account?"/admin/orders/"+order.number:"/order/"+order.number+"?t="+encodeURIComponent(order.accessToken));
-      const body=[subject,s.issue?issueText[s.issue]:null,sendFinal?items.flatMap(i=>{
-          const quantity=i.quantity-cancellations.filter(c=>c.product===i.productId).reduce((sum,c)=>sum+c.quantity,0);
-          return quantity>0?[i.name+" × "+quantity]:[];
-        }).join("\n"):detail(s),
-        order.deliveryMethod==="pickup" && order.pickupPoint ? [order.pickupPoint.name,order.pickupPoint.address,order.pickupPoint.hours].join(" · "):null,
-        "შეკვეთის მდგომარეობა: "+stateText[snapshot.summary],link].filter(Boolean).join("\n\n");
+      const body=notice
+        ? [subject,notice.next,!s.issue && (s.status==="ready" || s===preparing) ? point : null,
+          sendFinal || whole || s===preparing ? remaining : detail(s),
+          whole && order.paymentMethod==="cash" && order.paymentStatus==="unpaid"
+            ? (s.status==="ready" ? "გადახდა გატანისას." : "გადახდა ჩაბარებისას.") : null,
+          link].filter(Boolean).join("\n\n")
+        : [subject,s.issue?issueText[s.issue]:null,sendFinal?remaining:detail(s),point,
+          "შეკვეთის მდგომარეობა: "+stateText[snapshot.summary],link].filter(Boolean).join("\n\n");
       await tx.insert(notifications).values({orderId:id,event:"shipment",channel:"email",audience:destination.account?"staff":"customer",
         recipient:destination.email,subject,body,html:deliveryMailHtml(store,subject,body,link),status:"queued",dedupeKey:[id,s.id,s.revision,destination.account??"customer"].join(":"),
-        shipmentMeta:{shipment:s.id,revision:s.revision,account:destination.account,exception,status:s.status,issue:s.issue}}).onConflictDoNothing();
+        shipmentMeta:{shipment:notice && whole ? id : s.id,revision:s.revision,account:destination.account,exception,status:s.status,issue:s.issue}}).onConflictDoNothing();
     }
   }
 }
@@ -234,25 +309,54 @@ export async function deliveryDestination(n:typeof notifications.$inferSelect) {
   if(!meta || !n.orderId) return n.recipient;
   const db=await getDb(),storeId=getStore().id;
   const [order]=await db.select().from(orders).where(and(eq(orders.id,n.orderId),eq(orders.storeId,storeId)));
+  if(!meta.account && (!order || order.customerEmail!==n.recipient))return null;
   if(n.event==="refund")return order?.shipmentSnapshot?.refunds?.some(r=>r.id===meta.shipment&&r.revision===meta.revision)?order.customerEmail:null;
   if(n.event==="order_cancelled"){
     if(order?.status!=="cancelled")return null;
     return meta.account?staffDestination(meta.account,true):order.customerEmail;
   }
   if(n.event==="item_cancelled"){
+    if(!meta.account && order?.status==="cancelled")return null;
     if(!order?.shipmentSnapshot?.cancellations?.some(c=>c.id===meta.shipment))return null;
     return meta.account?staffDestination(meta.account,true):order.customerEmail;
   }
   if(n.event==="order_change"){
+    if(!meta.account && order?.status==="cancelled")return null;
     if(!order?.shipmentSnapshot?.changes?.some(c=>c.id===meta.shipment && c.revision===meta.revision))return null;
     if(!meta.account)return order.customerEmail;
     return staffDestination(meta.account,true);
   }
-  const current=order?.shipmentSnapshot?.shipments.find(s=>s.id===meta.shipment);
-  if(!order || !current) return null;
+  const snapshot=order?.shipmentSnapshot;
+  if(!order || !snapshot) return null;
+  if(!meta.account) {
+    if(order.status==="cancelled" || order.status==="pending_payment") return null;
+    if(meta.status==="preparing" && !meta.issue && snapshot.summary!=="preparing")return null;
+    if(meta.status==="delivered" || meta.status==="collected") {
+      if(snapshot.summary===meta.status) {
+        const [later]=await db.select({id:notifications.id}).from(notifications).where(and(
+          eq(notifications.orderId,order.id),eq(notifications.event,"shipment"),eq(notifications.audience,"customer"),
+          gt(notifications.id,n.id),sql`${notifications.shipmentMeta}->>'status'=${meta.status}`)).limit(1);
+        if(later)return null;
+      }
+    }
+    if(meta.status==="ready" || meta.status==="transit"){
+      if(order.status==="completed" || order.paymentStatus==="refunded")return null;
+      const full=wholeShipment(snapshot,meta.status);
+      // An issue may have opened and cleared before a retry. Keep the newest actionable notice,
+      // while a status-neutral reassignment alone must not invalidate an unsent email.
+      const [replacement]=await db.select({id:notifications.id}).from(notifications).where(and(
+        eq(notifications.orderId,order.id),eq(notifications.event,"shipment"),eq(notifications.audience,"customer"),
+        gt(notifications.id,n.id),sql`${notifications.shipmentMeta}->>'status'=${meta.status}`,
+        sql`${notifications.shipmentMeta}->>'shipment' IN (${meta.shipment},${order.id})`)).limit(1);
+      if(replacement)return null;
+      if(meta.shipment===order.id)return full ? order.customerEmail : null;
+    }
+  }
+  const current=snapshot.shipments.find(s=>s.id===meta.shipment);
+  if(!current)return null;
   const superseded = meta.status === undefined ? current.revision !== meta.revision :
     current.status !== meta.status || current.issue !== meta.issue;
-  if(superseded || (order.status==="cancelled" && !meta.account)) return null;
+  if(superseded) return null;
   if(!meta.account) return order.customerEmail;
   return staffDestination(meta.account,meta.exception);
 }

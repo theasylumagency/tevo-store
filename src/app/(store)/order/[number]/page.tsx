@@ -14,7 +14,7 @@ import { BankPaymentRefresh } from "@/components/cart/BankPaymentRefresh";
 import { cancelApplePaymentAction, cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
 import { OrderSummary, StatusBadge } from "@/components/OrderSummary";
 import { RetryPaymentButton } from "@/components/cart/RetryPaymentButton";
-import { customerOrderPresentation } from "@/lib/orders/presentation";
+import { customerOrderPresentation, pickupNotice } from "@/lib/orders/presentation";
 import { t } from "@/i18n";
 import ui from "@/components/storefront/foundation.module.css";
 import styles from "@/components/cart/purchase.module.css";
@@ -48,7 +48,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
       <header className={styles.pageHead}>
         <div className={styles.receiptMeta}>
           <h1 className={ui.pageTitle} data-testid="order-number">{t("order.title", { n: order.number! })}</h1>
-          <span data-testid="order-status"><StatusBadge status={order.status} storefront /></span>
+          <span data-testid="order-status"><StatusBadge status={pickupNotice(order) ?? order.status} storefront /></span>
         </div>
         <p className={styles.summaryHint}>{t("order.keep_link")}</p>
       </header>

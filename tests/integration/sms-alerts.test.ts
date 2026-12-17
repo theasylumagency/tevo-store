@@ -35,6 +35,8 @@ test("one-off product alerts require private confirmation, allow revocation and 
   await requestProductAlert(input);
   await requestProductAlert(input);
   assert.equal(messages.length,1);
+  assert.match(messages[0],/RODO · მარაგი.*15 წუთში ან გააუქმეთ/);
+  assert.ok(messages[0].length<=134);
   const first=messages[0].split("#")[1];
   assert.equal((await manageProductAlert(first,"view")).state,"pending");
   process.env.STORE_ID="agrotrade";
@@ -57,12 +59,14 @@ test("one-off product alerts require private confirmation, allow revocation and 
   await Promise.all([processProductAlerts(day),processProductAlerts(day)]);
   assert.equal(messages.length,5);
   assert.match(messages[4], /მარაგშია/);
+  assert.match(messages[4], /ერთჯერადი SMS$/);
   item.price.promo=90;
   await publish();
   await processProductAlerts(day);
   await processProductAlerts(day);
   assert.equal(messages.length,6);
   assert.match(messages[5], /90 ₾/);
+  assert.match(messages[5], /ერთჯერადი SMS$/);
   const { rows } = await db.execute(sql`select phone from sms_product_alerts where status='sent'`);
   assert.deepEqual(rows,[{phone:null},{phone:null}]);
 });

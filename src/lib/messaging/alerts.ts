@@ -75,7 +75,8 @@ export async function requestProductAlert(input: {
   });
   if (!permitted) return;
   const label = kind === "stock" ? "მარაგი" : "ფასი";
-  const text = `${store.shortName} · ${label}. მოთხოვნის დადასტურება (15 წთ) ან გაუქმება ${siteUrl()}/sms-alert#${token}`;
+  const brand = store.id === "rodo" ? "RODO" : store.shortName;
+  const text = `${brand} · ${label}. დაადასტურეთ მოთხოვნა 15 წუთში ან გააუქმეთ. ${siteUrl()}/sms-alert#${token}`;
   const result = await sender.send(phone, prepareSmsText(text));
   if (!result.ok) await db.execute(sql`update sms_product_alerts set status='failed',phone=null
       where token_hash=${hash} and store_id=${store.id} and status='pending'`);
