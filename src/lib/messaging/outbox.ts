@@ -4,6 +4,7 @@ import { sql, and, asc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { Order } from "@/db/schema";
 import { getStore } from "@/config/store";
+import { pickupNotice } from "@/lib/orders/presentation";
 import { readStoreSettings, storeProfileFromSettings } from "@/lib/settings";
 import { activeChats, sendTelegram, setChatActive, telegramConfigured } from "@/lib/telegram";
 import { buildMessages, type MessageEvent } from "./templates";
@@ -109,10 +110,17 @@ export async function dispatch(ids?: number[], limit = 50) {
             .where(eq(notifications.id,n.id));
           continue;
         }
-        if(n.event==="delivery_date" && n.orderId) {
-          const [order]=await db.select().from(orders).where(eq(orders.id,n.orderId));
-          if(!order || !await isScheduleCurrent(n,order)){
-            await db.update(notifications).set({status:"skipped",lastError:"Delivery day superseded"}).where(eq(notifications.id,n.id));
+        if (n.orderId && n.audience === "customer" && !n.shipmentMeta) {
+          // A retry may outlive a pickup, cancellation or contact correction.
+          // Purchase receipts stay valid when the same buyer's order moves on.
+          const [order] = await db.select().from(orders).where(and(eq(orders.id,n.orderId),eq(orders.storeId,getStore().id)));
+          if (!order || n.recipient !== order.customerEmail ||
+              (n.event === "status_changed" && n.dedupeKey === `${order.id}:status_ready_for_pickup:email:${n.recipient}` && pickupNotice(order)) ||
+              (n.event === "status_changed" && n.dedupeKey !== `${order.id}:status_${order.status}:email:${n.recipient}` &&
+                !(["ready_for_pickup","shipped","completed"].includes(order.status) &&
+                  n.dedupeKey === `${order.id}:status_confirmed:email:${n.recipient}`)) ||
+              (n.event === "delivery_date" && !await isScheduleCurrent(n,order))) {
+            await db.update(notifications).set({status:"skipped",lastError:"Order state or recipient changed"}).where(eq(notifications.id,n.id));
             continue;
           }
         }
