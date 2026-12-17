@@ -10,6 +10,7 @@ import { reportDecisionEvent } from "@/lib/analytics/client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { placeOrderAction, editFailedCheckoutAction, type CheckoutState } from "@/app/actions/checkout";
 import type { DeliveryMethod, PaymentMethod } from "@/config/store";
+import { deliveryOptions } from "@/lib/delivery/pickup";
 import { t, type MessageKey } from "@/i18n";
 import { formatTetri } from "@/lib/money";
 import ui from "@/components/storefront/foundation.module.css";
@@ -59,7 +60,10 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
   }
   const [state, action, pending] = useActionState<CheckoutState, FormData>((_previous,data) => submit(data), {});
   const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
-  const [delivery, setDelivery] = useState<DeliveryMethod>(deliveryMethods.find(m => m === v.deliveryMethod) ?? deliveryMethods[0]);
+  const [preferredDelivery, setDelivery] = useState<DeliveryMethod>(deliveryMethods.find(m => m === v.deliveryMethod) ?? deliveryMethods[0]);
+  const [pickupId, setPickupId] = useState(v.pickupId ?? "");
+  const options = deliveryOptions(deliveryMethods, quote, preferredDelivery, pickupId);
+  const delivery = options.selected;
   const initialInstallment = installments.find(i => i.id === v.paymentChoice);
   const [payment, setPayment] = useState<PaymentMethod>((initialInstallment ? "installment" : paymentMethods.find(m => m === v.paymentChoice)) ?? paymentMethods[0]);
   const [installment,setInstallment] = useState(initialInstallment?.id ?? installments[0]?.id ?? "");
@@ -106,7 +110,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
   const field = styles.field;
   const prior = cart.recovery;
   const reviewing = Boolean(cart.checkoutId && (!prior || prior.state !== "missing"));
-  const blocked = reviewing || walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || (delivery==="pickup" && Boolean(quote?.tariff) && !quote?.tariff?.pickupPoints?.length);
+  const blocked = reviewing || walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || options.needsPoint;
   const fieldsDisabled = reviewing || walletBusy || pending || Boolean(state.ok);
   const total = (quote?.subtotal ?? 0) + (delivery === "delivery" ? quote?.deliveryFee ?? 0 : 0);
   const needsLoan = payment === "installment" && installment === "bog";
@@ -175,7 +179,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
         {state.formError && <p id="checkout-error" role="alert" tabIndex={-1} className={`${ui.notice} ${styles.warning}`}>{t(state.formError)}</p>}
         {state.fieldErrors && <p role="alert" className={`${ui.notice} ${styles.warning}`}>გთხოვთ, შეამოწმოთ მონიშნული ველები. შეყვანილი ინფორმაცია შენარჩუნებულია.</p>}
         {notes.map((n) => <p key={n} className={ui.notice}>{t(n)}</p>)}
-        {(!delivery || !payment) && <p className={ui.notice}>შეკვეთის გაფორმება დროებით მიუწვდომელია. <Link href="/info/contact" className="underline underline-offset-4">დაგვიკავშირდით</Link>.</p>}
+        {((quote && !delivery) || !payment) && <p className={ui.notice}>შეკვეთის გაფორმება დროებით მიუწვდომელია. <Link href="/info/contact" className="underline underline-offset-4">დაგვიკავშირდით</Link>.</p>}
 
         <fieldset className={styles.formSection} disabled={fieldsDisabled}>
           <legend className={styles.sectionLegend}>{t("checkout.contact")}</legend>
@@ -194,7 +198,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
           <legend className={styles.sectionLegend}>{t("checkout.delivery")}</legend>
           <div className={styles.sectionContent}>
             <div className={styles.choices}>
-              {deliveryMethods.map((method) => (
+              {options.methods.map((method) => (
                 <label key={method} className={`${styles.choice} ${delivery === method ? styles.choiceSelected : ""}`}>
                   <input type="radio" name="deliveryMethod" value={method} checked={delivery === method} onChange={() => setDelivery(method)}
                     aria-invalid={Boolean(err("deliveryMethod"))} aria-describedby={err("deliveryMethod") ? "checkout-delivery-error" : undefined} />
@@ -204,10 +208,19 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
               ))}
               <FieldError id="checkout-delivery-error" msg={err("deliveryMethod")} />
             </div>
+            {quote && options.pickupUnavailable && <p role="status" className={styles.fieldHint}>
+              თვითგატანა დროებით მიუწვდომელია.
+              {delivery === "delivery" && !deliveryPending && " შეკვეთის მისაღებად მიუთითეთ მიწოდების მისამართი."}
+              {!delivery && <> <button type="button" className="underline" onClick={retry}>ხელახლა შემოწმება</button></>}
+            </p>}
             {/* Keep the user's address mounted; disable it while hidden so pickup never submits an address. */}
-            {delivery==="pickup" && quote?.tariff && <label>გატანის ადგილი<select name="pickupId" defaultValue={v.pickupId} required>
-              {!quote.tariff.pickupPoints?.length && <option value="">თვითგატანა დროებით მიუწვდომელია</option>}
-              {quote.tariff.pickupPoints?.map(p=><option key={p.id} value={p.id}>{p.name} · {p.address} · {p.hours}</option>)}</select></label>}
+            {delivery === "pickup" && options.points.length > 0 && <label className={styles.label}>გატანის ადგილი
+              <select className={field} name="pickupId" value={options.pointId} required onChange={event=>setPickupId(event.target.value)}>
+                <option value="" disabled>აირჩიეთ გატანის ადგილი</option>
+                {options.points.map(p=><option key={p.id} value={p.id}>{[p.name,p.address,p.hours].filter(Boolean).join(" · ")}</option>)}
+              </select>
+              {pickupId && options.needsPoint && <span role="status" className={styles.fieldHint}>წინა გატანის ადგილი აღარ არის ხელმისაწვდომი. აირჩიეთ სხვა ადგილი.</span>}
+            </label>}
             <fieldset className={styles.addressFields} hidden={delivery !== "delivery"} disabled={delivery !== "delivery" || fieldsDisabled}>
               <legend className="sr-only">მიწოდების მისამართი</legend>
               <label className={styles.label}><span className={styles.labelText}>{t("checkout.region")}</span>
@@ -271,7 +284,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
           ))}
         </ul>
         <Link href="/cart" className={ui.quietAction}>{cartCopy.reviewCart}</Link>
-        {quote && !pricePending && <Totals quote={quote} delivery={delivery} />}
+        {quote && delivery && !pricePending && <Totals quote={quote} delivery={delivery} />}
         {pricePending && <p className={`${ui.notice} ${styles.warning}`}>პროდუქტის ფასი დასაზუსტებელია. შეკვეთის გასაგრძელებლად გადახედეთ კალათას.</p>}
         {stockPending && <p className={`${ui.notice} ${styles.warning}`}>მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. <Link href="/request" className="underline underline-offset-4">მოთხოვნის გაგზავნა</Link>.</p>}
         {deliveryPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="delivery-confirmation-required">მიწოდების ტარიფი დროებით მიუწვდომელია. <button type="button" onClick={retry}>ხელახლა შემოწმება</button></p>}

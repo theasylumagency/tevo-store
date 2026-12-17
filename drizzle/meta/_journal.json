@@ -204,6 +204,13 @@
       "when": 1797397200000,
       "tag": "0028_customer_sms",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797418800000,
+      "tag": "0029_order_receipts",
+      "breakpoints": true
     }
   ]
 }

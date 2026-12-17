@@ -2,6 +2,7 @@ import { ProductAlertOptions } from "./ProductAlertOptions";
 import { Suspense } from "react";
 import { ProductTerms } from "@/presentations/agrotrade/ProductTerms";
 import { EquipmentPartsButton } from "./decisions/EquipmentPartsButton";
+import { PickupNotice } from "./DeliveryNotice";
 import { machineTypes } from "@/lib/decisions/mega-panel";
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { ProductBadge } from "./badges/ProductBadge";
@@ -129,9 +130,9 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
           </Suspense> : (store.deliveryMethods.length > 0) && <div className={styles.fulfillment}>
             <h2>{productCopy.deliveryTitle}</h2>
             <ul>
-              {store.deliveryMethods.includes("pickup") && <li>{productCopy.pickup}
-                {store.contact.pickupAddress && <span className={styles.pickupAddress}>{store.contact.pickupAddress}</span>}
-              </li>}
+              {!preview && store.deliveryMethods.includes("pickup") && <Suspense fallback={null}>
+                <PickupNotice localAddress={store.contact.pickupAddress} addressClass={styles.pickupAddress}/>
+              </Suspense>}
             </ul>
             <Link href="/info/delivery" className={ui.quietAction}>{productCopy.deliveryDetails}</Link>
             <Link href="/info/returns" className={ui.quietAction}>დაბრუნების პირობები</Link>
