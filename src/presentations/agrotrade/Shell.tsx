@@ -33,7 +33,7 @@ export function AgrotradeHeader({ browsing, review, contact, children }: { brows
         </a>}
       </div>
     </div>
-    {children}
+    <Suspense fallback={<div aria-hidden="true" className={css.pendingMast}/>}>{children}</Suspense>
   </header>;
 }
 

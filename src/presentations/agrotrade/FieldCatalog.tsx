@@ -86,7 +86,7 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
           swiped.current = false;
         }}>
         {scene && <>
-          <FieldPhotos scene={scene} pages={pages}/>
+          <FieldPhotos scene={scene}/>
           <Locator scene={scene}/>
         </>}
         <div className={css.cover}>

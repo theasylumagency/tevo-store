@@ -1,3 +1,8 @@
+import { getStorefrontPresentation } from "@/config/presentation";
+import { getNavigation } from "@/lib/catalog";
+import { featuredCategories } from "@/lib/homepage/selection";
+import { catalogPage } from "@/presentations/agrotrade/catalog";
+import { regionPhotos } from "@/presentations/agrotrade/regionPhotos";
 import { Suspense } from "react";
 import { HomeContent } from "@/components/homepage/HomeContent";
 import { getCurrentHome, requestTime } from "@/lib/homepage/cache";
@@ -9,6 +14,25 @@ async function PublishedHome() {
   const now = doc.offer.start || doc.offer.end ? await requestTime() : 0;
   return <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, now)}/>;
 }
+// Use the same published category order as FieldCatalog. The selected URL
+// must match <picture> exactly, including on a cold mobile load.
+async function SceneHint() {
+  if (getStorefrontPresentation() !== "agrotrade") return null;
+  const [{ document: doc }, nav] = await Promise.all([getCurrentHome(), getNavigation()]);
+  if (!doc.layouts[doc.preset].includes("catalog") || doc.intro.photo || doc.intro.mobilePhoto) return null;
+  const first = featuredCategories(doc.categoryIds, nav)[0] ?? nav[0];
+  const scene = first && catalogPage(first).scene;
+  if (!scene) return null;
+  const urls = regionPhotos[scene.file];
+  return <>
+    <link rel="preload" as="image" href={urls.mobile} media="(max-width: 875px)" fetchPriority="high"/>
+    <link rel="preload" as="image" href={urls.desktop} media="(width > 875px)" fetchPriority="high"/>
+  </>;
+}
+
 export default function Home() {
-  return <Suspense fallback={<StorefrontLoading />}><PublishedHome/></Suspense>;
+  return <>
+    <Suspense><SceneHint/></Suspense>
+    <Suspense fallback={<StorefrontLoading />}><PublishedHome/></Suspense>
+  </>;
 }

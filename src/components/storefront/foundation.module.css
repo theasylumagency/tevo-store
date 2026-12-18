@@ -25,6 +25,8 @@
 .state .actions { justify-content: center; }
 .skeleton { border-radius: var(--store-radius); background: var(--line); opacity: .5; }
 .loading { display: grid; gap: 1rem; }
+/* Keep the footer below the viewport until the home route has its real content. */
+:global([data-storefront-presentation="agrotrade"]) .loading { min-block-size: 100svh; align-content: start; }
 .loadingGrid { display: grid; gap: 1.5rem; }
 .loadingMedia { height: clamp(12rem, 36vw, 28rem); }
 .loadingContent { display: grid; align-content: start; gap: 1rem; }
