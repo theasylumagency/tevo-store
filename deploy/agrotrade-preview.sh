@@ -126,7 +126,12 @@ webroot="$root/acme"
 install -d -m 755 "$webroot/.well-known/acme-challenge"
 cert="/etc/letsencrypt/live/$domain"
 write_vhost() {
-  local generated
+  local generated http2=""
+  # Preserve HTTP/2 when the managed host already has it enabled and tested.
+  # Leave older nginx installations and new hosts on their existing default.
+  if [[ -f "$conf" ]] && grep -Eq '^[[:space:]]*http2[[:space:]]+on;' "$conf"; then
+    http2="http2 on;"
+  fi
   generated=$(mktemp)
   cat >"$generated" <<NGINX
 $marker
@@ -141,6 +146,7 @@ NGINX
     cat >>"$generated" <<NGINX
 server {
     listen 443 ssl;
+$http2
     server_name $domain;
     ssl_certificate $cert/fullchain.pem;
     ssl_certificate_key $cert/privkey.pem;

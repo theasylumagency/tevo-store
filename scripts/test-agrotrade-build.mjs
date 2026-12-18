@@ -15,6 +15,7 @@ const env = {
 };
 const next = "node_modules/next/dist/bin/next";
 const run = (...args) => execFileSync(process.execPath, args, { env, stdio: "inherit" });
+execFileSync("bash", ["-n", "deploy/agrotrade-preview.sh"], { stdio: "inherit" });
 run(next, "build");
 const server = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", "3426"], { env, stdio: "inherit" });
 const stopped = once(server, "exit");
