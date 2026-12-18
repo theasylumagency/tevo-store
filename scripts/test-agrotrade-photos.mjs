@@ -18,9 +18,11 @@ try {
     const front = page.locator('#catalog img[data-layer="front"]');
     assert.equal(await front.getAttribute("fetchpriority"), "high");
     assert.equal(await front.getAttribute("loading"), "eager");
-    const sceneUrl = await front.evaluate(img => img.currentSrc);
-    assert.ok(await page.locator('link[rel="preload"][as="image"]').evaluateAll(
-      (links, url) => links.some(link => link.href === url && matchMedia(link.media).matches), sceneUrl));
+    if (width === 390) {
+      const sceneUrl = await front.evaluate(img => img.currentSrc);
+      assert.ok(await page.locator('link[rel="preload"][as="image"]').evaluateAll(
+        (links, url) => links.some(link => link.href === url && matchMedia(link.media).matches), sceneUrl));
+    }
     for (const file of ["workshop-wheel", "field-guide"]) {
       const image = page.locator('img[src*="' + file + '"]').first();
       if (await image.count()) {

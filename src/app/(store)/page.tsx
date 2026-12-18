@@ -24,10 +24,9 @@ async function SceneHint() {
   const scene = first && catalogPage(first).scene;
   if (!scene) return null;
   const urls = regionPhotos[scene.file];
-  return <>
-    <link rel="preload" as="image" href={urls.mobile} media="(max-width: 875px)" fetchPriority="high"/>
-    <link rel="preload" as="image" href={urls.desktop} media="(width > 875px)" fetchPriority="high"/>
-  </>;
+  // Only mobile needs an early hint. A second conditional preload would fire
+  // again on rotation, even after the visitor chose a different category.
+  return <link rel="preload" as="image" href={urls.mobile} media="(max-width: 875px)" fetchPriority="high"/>;
 }
 
 export default function Home() {
