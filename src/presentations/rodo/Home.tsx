@@ -42,20 +42,36 @@ function LeverDiagram() {
   </div>;
 }
 
+const campaignHero = "/rodo/v3/hero-image.webp";
+const heroSizes = "(max-width: 650px) 94vw, (max-width: 1280px) 45vw, 560px";
+
+function heroProps(src: string) {
+  return getImageProps({
+    src, alt: "", width: 1200, height: 900, sizes: heroSizes, loading: "eager",
+    // Keep the original as the non-srcset fallback and preserve its canonical URL.
+    overrideSrc: src,
+  }).props;
+}
+
+// This hint can be emitted with the shell, before request-time prices are ready.
+// An editor-selected crop is discovered by <picture> instead, never preload both.
+export function CampaignHeroHint() {
+  const { srcSet, sizes } = heroProps(campaignHero);
+  return <link rel="preload" as="image" imageSrcSet={srcSet} imageSizes={sizes} fetchPriority="high"/>;
+}
+
 /** Approved campaign image, replaceable through the homepage editor. */
 function HeroVisual({ model }: { model: HomePresentationModel }) {
   const { rodoHero } = model.doc;
-  const fallback = "/rodo/v3/hero-image.webp";
   const local = (file: string) => file && model.available.has(file) ? "/media/" + file : "";
-  const desktop = local(rodoHero.photo) || local(rodoHero.mobilePhoto) || fallback;
+  const desktop = local(rodoHero.photo) || local(rodoHero.mobilePhoto) || campaignHero;
   const mobile = local(rodoHero.mobilePhoto) || desktop;
   const src = model.previewScreen === "mobile" ? mobile : desktop;
-  const sizes = "(max-width: 650px) 94vw, (max-width: 1280px) 45vw, 560px";
-  const props = getImageProps({ src, alt: "", width: 1200, height: 900, sizes, unoptimized: src === fallback }).props;
-  const mobileProps = getImageProps({ src: mobile, alt: "", width: 800, height: 450, sizes, unoptimized: mobile === fallback }).props;
+  const props = heroProps(src);
+  const mobileProps = heroProps(mobile);
   return <div className={css.heroVisual} data-testid="rodo-hero-visual">
     <picture>
-      {!model.previewScreen && mobile !== desktop && <source media="(max-width: 650px)" srcSet={mobileProps.srcSet || mobile} sizes={sizes}/>}
+      {!model.previewScreen && mobile !== desktop && <source media="(max-width: 650px)" srcSet={mobileProps.srcSet || mobile} sizes={heroSizes}/>}
       {/* getImageProps allows browser-native art direction without fetching both crops. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img {...props} alt="" fetchPriority="high" className={css.heroPhoto} style={{ objectPosition: `${rodoHero.focalX}% ${rodoHero.focalY}%` }}/>

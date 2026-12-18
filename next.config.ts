@@ -28,7 +28,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   images: {
     // product photos are served from /public/media (a link to MEDIA_DIR, see scripts/link-media.mjs)
-    localPatterns: [{ pathname: "/media/**", search: "" }],
+    localPatterns: [
+      { pathname: "/media/**", search: "" },
+      { pathname: "/rodo/v3/hero-image.webp", search: "" },
+    ],
     formats: ["image/avif", "image/webp"],
   },
   turbopack: {

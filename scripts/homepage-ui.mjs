@@ -294,6 +294,11 @@ export async function testHomepage({ page, customer, editor, browser, base }) {
     const heroPhoto = home.getByTestId("rodo-hero-visual").locator("img");
     assert.equal(await heroPhoto.getAttribute("src"), "/rodo/v3/hero-image.webp", "approved RODO hero is the default");
     await heroPhoto.evaluate(img => img.decode());
+    const campaign = await heroPhoto.evaluate(img => ({
+      loading: img.loading, priority: img.fetchPriority, source: new URL(img.currentSrc).searchParams.get("url"),
+      hasSizes: !!img.sizes && img.srcset.includes("640w"),
+    }));
+    assert.deepEqual(campaign, { loading: "eager", priority: "high", source: "/rodo/v3/hero-image.webp", hasSizes: true });
   }
   const initialIron = lab ? await ironIds(home) : [];
   if (lab) {

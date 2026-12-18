@@ -9,6 +9,7 @@ import { getStore } from "@/config/store";
 import { getStorefrontPresentation } from "@/config/presentation";
 import { StandardShell } from "@/presentations/standard/Shell";
 import { LabShell } from "@/presentations/asylum-lab/Shell";
+import rodoStyles from "@/presentations/rodo/shell.module.css";
 import { RodoShell } from "@/presentations/rodo/Shell";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { CatalogPanelProvider } from "@/components/decisions/CatalogPanelProvider";
@@ -32,7 +33,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <EquipmentSelection storeId={store.id}><CatalogPanelProvider>
       <DecisionLinkSignals />
       <Suspense><ScheduledRefresh/></Suspense>
-      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<><Suspense><DeliveryNotice/></Suspense><Suspense><Header /></Suspense></>} footer={<Footer />}>{children}</Shell>
+      <Shell skipLink={<a href="#main-content" className="skip-link">{t("nav.skip")}</a>} header={<><Suspense fallback={presentation === "rodo" ? <div aria-hidden="true" className={rodoStyles.pendingDelivery}/> : null}><DeliveryNotice/></Suspense><Suspense><Header /></Suspense></>} footer={<Footer />}>{children}</Shell>
       </CatalogPanelProvider></EquipmentSelection>
       </ChoiceProvider>
     </CartProvider>

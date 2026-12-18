@@ -1,5 +1,5 @@
 import { RodoCatalogProvider } from "@/components/storefront/StoreCatalogLink";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { ShellProps } from "@/presentations/contracts";
 import theme from "./theme.module.css";
 import css from "./shell.module.css";
@@ -15,7 +15,10 @@ export function RodoShell({ header, footer, skipLink, children }: ShellProps) {
 }
 
 export function RodoHeaderFrame({ review, children }: { review?: ReactNode; children: ReactNode }) {
-  return <header data-storefront-header="rodo" className={`${theme.iron} ${css.header}`}>{review}{children}</header>;
+  return <header data-storefront-header="rodo" className={`${theme.iron} ${css.header}`}>
+    {review}
+    <Suspense fallback={<div className={css.pendingNavigation} aria-hidden="true"/>}>{children}</Suspense>
+  </header>;
 }
 
 export function RodoFooter({ links, contact, payments, storeName }: { links: ReactNode; contact: ReactNode; payments: ReactNode; storeName: string }) {
