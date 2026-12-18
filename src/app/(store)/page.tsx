@@ -1,3 +1,5 @@
+import { getStorefrontPresentation } from "@/config/presentation";
+import { CampaignHeroHint } from "@/presentations/rodo/Home";
 import { Suspense } from "react";
 import { HomeContent } from "@/components/homepage/HomeContent";
 import { getCurrentHome, requestTime } from "@/lib/homepage/cache";
@@ -9,6 +11,15 @@ async function PublishedHome() {
   const now = doc.offer.start || doc.offer.end ? await requestTime() : 0;
   return <HomeContent doc={doc} offerOpen={inWindow(doc.offer.start, doc.offer.end, now)}/>;
 }
+async function HomeImageHint() {
+  if (getStorefrontPresentation() !== "rodo") return null;
+  const { document: { rodoHero } } = await getCurrentHome();
+  return rodoHero?.photo || rodoHero?.mobilePhoto ? null : <CampaignHeroHint/>;
+}
+
 export default function Home() {
-  return <Suspense fallback={<StorefrontLoading />}><PublishedHome/></Suspense>;
+  return <>
+    <Suspense><HomeImageHint/></Suspense>
+    <Suspense fallback={<StorefrontLoading />}><PublishedHome/></Suspense>
+  </>;
 }
