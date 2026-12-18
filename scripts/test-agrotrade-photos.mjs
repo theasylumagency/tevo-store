@@ -13,13 +13,24 @@ try {
       if (region.test(response.url())) photos.push(response);
     });
     await page.goto(base, { waitUntil: "networkidle" });
-    assert.equal(photos.length, 8);
+    assert.equal(photos.length, 1, "cold visits should only request the current crop");
     assert.match(photos[0].url(), /\/kakheti\./);
-    for (const photo of photos) {
-      assert.match(photo.headers()["cache-control"], /max-age=31536000.*immutable/);
-      assert.equal((await photo.body()).length < 200000, width === 390);
-    }
     const front = page.locator('#catalog img[data-layer="front"]');
+    assert.equal(await front.getAttribute("fetchpriority"), "high");
+    assert.equal(await front.getAttribute("loading"), "eager");
+    if (width === 390) {
+      const sceneUrl = await front.evaluate(img => img.currentSrc);
+      assert.ok(await page.locator('link[rel="preload"][as="image"]').evaluateAll(
+        (links, url) => links.some(link => link.href === url && matchMedia(link.media).matches), sceneUrl));
+    }
+    for (const file of ["workshop-wheel", "field-guide"]) {
+      const image = page.locator('img[src*="' + file + '"]').first();
+      if (await image.count()) {
+        await image.scrollIntoViewIfNeeded();
+        await image.evaluate(img => img.decode());
+        assert.ok((await image.getAttribute("srcset"))?.includes("640w"));
+      }
+    }
     const buttons = page.locator("#catalog button");
     const cover = page.locator("#catalog a[data-region]");
     for (const index of [1, 2, 3, 4, 5, 6, 7, 0]) {
@@ -46,18 +57,21 @@ try {
       assert.ok(shortcuts.every(t => t.href.startsWith(category.href + "/") && t.count > 0));
       assert.equal(shortcuts.reduce((sum, t) => sum + t.count, 0), category.count);
     }
-    assert.equal(photos.length, 8, "switching should not fetch another photo");
+    assert.equal(photos.length, 8, "one fetch per visited category");
+    for (const photo of photos) {
+      assert.match(photo.headers()["cache-control"], /max-age=31536000.*immutable/);
+      assert.equal((await photo.body()).length < 200000, width === 390);
+    }
     if (width === 390) {
       await buttons.nth(7).click();
       await front.waitFor();
-      const warmed = Promise.withResolvers();
-      page.on("response", response => {
-        if (region.test(response.url()) && photos.length === 16) warmed.resolve();
-      });
+      const rendition = page.waitForResponse(response => region.test(response.url()));
       await page.setViewportSize({ width: 1440, height: 860 });
-      const timeout = setTimeout(() => warmed.reject(new Error("Missing full size scene after resize")), 10000);
-      await warmed.promise.finally(() => clearTimeout(timeout));
-      assert.equal(new Set(photos.map(r => r.url())).size, 16);
+      await rendition;
+      await page.waitForLoadState("networkidle");
+      assert.equal(await front.evaluate(i => i.naturalWidth), 1536);
+      assert.equal(photos.length, 9, "resize only requests the selected desktop crop");
+      assert.equal(new Set(photos.map(r => r.url())).size, 9);
     }
     await page.close();
   }

@@ -371,3 +371,10 @@ try {
   await stopped;
   await rm(fixtureDir, { recursive: true, force: true });
 }
+
+// The other CI builds exercise standard, lab and RODO. Check the preview once,
+// after its disposable runner has finished with the standard production build.
+if (process.env.GITHUB_ACTIONS === "true" && process.env.STOREFRONT_PRESENTATION === "standard" &&
+    process.env.GITHUB_BASE_REF === "feature/agrotrade-preview") {
+  await import("./test-agrotrade-build.mjs");
+}
