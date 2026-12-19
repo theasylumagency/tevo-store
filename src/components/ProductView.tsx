@@ -7,6 +7,7 @@ import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { ProductBadge } from "./badges/ProductBadge";
 import { badgeView } from "@/lib/badges/public";
 import Link from "next/link";
+import { categoryAncestors } from "@/lib/catalog/category-navigation";
 import { brandName, getIndex, type Product, getRelated, toSlug } from "@/lib/catalog";
 import { getAvailableMedia } from "@/lib/media";
 import { getStoreProfile } from "@/lib/settings";
@@ -46,6 +47,7 @@ export async function ProductView({ product: p, preview = false }: { product: Pr
   const code = p.codes.supplier ?? p.codes.ean;
   const crumbs = [
     { href: "/", label: t("nav.home") },
+    ...categoryAncestors(categories, cat),
     { href: `/catalog/${toSlug(cat.id)}`, label: cat.name },
     { href: typeHref, label: type.name_plural },
     { label: p.name },

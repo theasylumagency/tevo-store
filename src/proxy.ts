@@ -41,7 +41,7 @@ export async function proxy(request: NextRequest) {
   }
 
   try {
-    if (!isKnownPath(pathname, await knownRoutes())) {
+    if (!isKnownPath(pathname, await knownRoutes(pathname.startsWith("/catalog")))) {
       return NextResponse.rewrite(new URL("/_not-found-route", request.url));
     }
   } catch (e) {

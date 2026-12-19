@@ -1,3 +1,4 @@
+import { categoryIdsInTree } from "../catalog/category-tree";
 import type { Catalog } from "@/lib/catalog/types";
 import { blockNames, inWindow, normalizeHome, type Block, type HomeDocument, type HomeTarget } from "./model";
 import { tasksForType } from "@/lib/decisions/tasks";
@@ -36,8 +37,11 @@ export function assessHome(input: HomeDocument, catalog: Catalog, options: Asses
     checkTarget(doc.intro.target, "intro", false);
   }
   required(doc.catalogTitle, "კატეგორიების სექციას სათაური სჭირდება.", "catalog");
-  if (doc.categoryIds.length && doc.categoryIds.some(id => !catalog.categories.some(c => c.id === id && catalog.products.some(p => p.visible && p.category === id)))) {
-    warnings.push({ code: "missing_categories", block: "catalog", message: "ზოგი გამორჩეული კატეგორია ამჟამად ცარიელია. თუ არცერთი დარჩა, გამოჩნდება მთელი კატალოგი." });
+  if (doc.categoryIds.some(id => {
+    const scope = categoryIdsInTree(catalog.categories, id);
+    return !catalog.categories.some(c => c.id === id && !c.nav_hidden) || !catalog.products.some(p => p.visible && scope.has(p.category));
+  })) {
+    warnings.push({ code: "missing_categories", block: "catalog", message: "ზოგი გამორჩეული კატეგორია ცარიელია ან მენიუში დამალულია. თუ არცერთი დარჩა, გამოჩნდება მენიუს ძირითადი კატეგორიები." });
   }
   if (active.includes("seasonal") && (doc.seasonal.start || doc.seasonal.end)) {
     if (!doc.seasonal.start || !doc.seasonal.end || doc.seasonal.end <= doc.seasonal.start)

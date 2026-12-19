@@ -195,6 +195,14 @@ export const storeCatalogs = pgTable("store_catalogs", {
   policyVersion: integer("policy_version").notNull().default(1),
 });
 
+export const categoryPreferences = pgTable("category_preferences", {
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  revision: integer("revision").notNull(),
+  document: jsonb("document").$type<import("../lib/catalog/category-preferences").CategoryPreferences>().notNull(),
+  actor: text("actor").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.storeId, t.revision] })]);
+
 export const catalogEdits = pgTable("catalog_edits", {
   storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
   productId: text("product_id").notNull(),
