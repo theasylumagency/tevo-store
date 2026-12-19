@@ -85,6 +85,10 @@ export interface Product {
 }
 
 export interface Category {
+  /** Stable upstream key for the parent. Store overrides only affect navigation. */
+  parent_id?: string | null;
+  nav_hidden?: boolean;
+  photo?: string;
   id: string;
   name: string;
   position: number;
