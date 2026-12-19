@@ -6,6 +6,7 @@ import { schema } from "@/db";
 import { purchaseConditions } from "@/content/purchase-documents";
 import { pickupDetails } from "@/lib/delivery/pickup";
 import { storeProfileFromSettings } from "@/lib/settings";
+import { localityLabel } from "@/lib/delivery/tariff";
 import { formatTetri } from "@/lib/money";
 import { t } from "@/i18n";
 import type { StoreConfig } from "@/config/store";
@@ -33,6 +34,11 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
   deliveryFee: number, eventNote?: string, frozenConditions?: string | null) {
   const online = input.paymentMethod !== "cash";
   const total = quote.subtotal + deliveryFee;
+  const tariff = quote.tariff;
+  const destination = tariff?.destination;
+  const feeMinor = destination && tariff?.zonal ? tariff.zonal.fees[destination.zone] : tariff?.feeMinor;
+  if (input.deliveryMethod === "delivery" && tariff?.zonal && !destination)
+    throw new Error("Missing validated destination");
   const [row] = await tx.insert(orders).values({
     storeId: store.id,
     status: online ? "pending_payment" : "new",
@@ -44,12 +50,13 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
     customerEmail: input.email || null,
     deliveryMethod: input.deliveryMethod,
     region: input.deliveryMethod === "delivery" ? input.region || null : null,
-    city: input.deliveryMethod === "delivery" ? input.city || null : null,
+    city: input.deliveryMethod === "delivery" ? (destination ? localityLabel(destination) : input.city || null) : null,
     address: input.deliveryMethod === "delivery" ? input.address || null : null,
     comment: input.comment || null,
     subtotal: quote.subtotal,
     deliveryFee,
-    deliveryTariff: quote.tariff ? {revision:quote.tariff.revision,thresholdMinor:quote.tariff.thresholdMinor,feeMinor:quote.tariff.feeMinor} : null,
+    deliveryTariff: tariff ? {revision:tariff.revision,thresholdMinor:tariff.thresholdMinor,feeMinor,
+      zonal:tariff.zonal,destination} : null,
     pickupPoint:input.deliveryMethod==="pickup" ? quote.tariff?.pickupPoints?.find(p=>p.id===input.pickupId)??null : null,
     total,
     accessToken: newToken(),
@@ -78,7 +85,7 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
       [withNumber.region, withNumber.city, withNumber.address].filter(Boolean).join(", "),
       withNumber.pickupPoint && pickupDetails(withNumber.pickupPoint),
       input.comment,
-      !pickup && quote.tariff && `უფასო მიწოდების ზღვარი ${formatTetri(quote.tariff.thresholdMinor)} · ზღვარს ქვემოთ ${formatTetri(quote.tariff.feeMinor)}`,
+      !pickup && tariff && feeMinor !== undefined && `უფასო მიწოდების ზღვარი ${formatTetri(tariff.thresholdMinor)} · ამ მისამართზე ზღვარს ქვემოთ ${formatTetri(feeMinor)}`,
       conditions,
     ].filter(Boolean).join("\n\n");
     await tx.insert(schema.orderDocuments).values({ orderId: row.id, body });

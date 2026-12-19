@@ -57,6 +57,8 @@ export async function issueOfferAction(form: FormData) {
     .map(([k, value]) => [k.slice(6), parseOfferMoney(String(value))]));
   const result = /^\d+$/.test(revision) ? await issueOffer(id, Number(revision), {
     prices, pickupId:String(form.get("pickupId")||"")||undefined,deliveryMethod: String(form.get("deliveryMethod") ?? ""),
+    destinationId: form.get("destinationId") || undefined, postalCode: form.get("postalCode") || undefined,
+    displayedTariffRevision: form.has("tariffRevision") ? Number(form.get("tariffRevision")) : undefined,
     region: String(form.get("region") ?? ""), city: String(form.get("city") ?? ""),
     address: String(form.get("address") ?? ""), fulfilment: String(form.get("fulfilment") ?? ""),
     deliveryFee: parseOfferMoney(String(form.get("deliveryFee") ?? ""), true),
