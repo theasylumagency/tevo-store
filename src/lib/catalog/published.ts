@@ -1,9 +1,17 @@
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { getStore } from "@/config/store";
-import { getDb } from "@/db";
-import { khidiConnections, storeCatalogs } from "@/db/schema";
+import { getDb, type StoreDatabase } from "@/db";
+import { applyCategoryPreferences } from "./category-preferences";
+import { categoryPreferences, khidiConnections, storeCatalogs } from "@/db/schema";
 import { resolveSales, type SaleSnapshot } from "./sale-model";
 import type { Tx } from "./lock";
+
+/** Limit the revision history before joining it against the much larger publication. */
+export function latestCategoryRevision(db: StoreDatabase, storeId: string) {
+  return db.select({ storeId: categoryPreferences.storeId, revision: categoryPreferences.revision, document: categoryPreferences.document })
+    .from(categoryPreferences).where(eq(categoryPreferences.storeId, storeId))
+    .orderBy(desc(categoryPreferences.revision)).limit(1).as("menu");
+}
 
 export const publicColumns = { catalog: storeCatalogs.published, windows: storeCatalogs.saleWindows };
 
@@ -28,9 +36,12 @@ function publicSnapshot({ catalog, windows, bound }: SaleSnapshot & { bound: boo
 
 export async function readSaleSnapshot() {
   const db = await getDb(), storeId = getStore().id;
-  const [row] = await db.select(columns(storeId)).from(storeCatalogs).where(eq(storeCatalogs.storeId, storeId));
+  const menu = latestCategoryRevision(db, storeId);
+  const [row] = await db.select({ ...columns(storeId), preferences: menu.document }).from(storeCatalogs)
+    .leftJoin(menu, eq(menu.storeId, storeCatalogs.storeId))
+    .where(eq(storeCatalogs.storeId, storeId));
   if (!row) throw new Error("Store catalog has not been initialized");
-  return publicSnapshot(row);
+  return publicSnapshot({ ...row, catalog: applyCategoryPreferences(row.catalog, row.preferences) });
 }
 export async function readPublication() {
   return resolveSales(await readSaleSnapshot(), Date.now());

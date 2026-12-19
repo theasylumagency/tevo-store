@@ -34,7 +34,7 @@ const collection = z.object({
 const schema = z.object({
   preset: z.enum(presets), layouts: z.object({ catalog: layout, offer: layout, guide: layout }),
   intro: z.object({ title, text, ...media, target: target.default(defaults.intro.target) }), catalogTitle: title,
-  categoryIds: z.array(type.min(1)).max(24).refine(a => new Set(a).size === a.length).default([]),
+  categoryIds: z.array(type.min(1)).max(2000).refine(a => new Set(a).size === a.length).default([]),
   offer: z.object({ title, text, ...media, product: z.union([sku, z.literal("")]), start: date, end: date, fallback: z.enum(["hide", "picks"]) }),
   guide: z.object({ title, tasks: z.array(z.object({ title, text, type })).max(6) }),
   valiko: z.object({
@@ -49,7 +49,7 @@ const schema = z.object({
   })).max(MAX_RODO_GROUPS).refine(groups => new Set(groups.map(g => g.id)).size === groups.length).default([]),
   rodoHero: z.object(media).default(defaults.rodoHero),
   rodoFilmCovers: z.object({ valiko: photo, goga: photo, nino: photo }).default(defaults.rodoFilmCovers),
-  rodoCategoryPhotos: z.record(type.min(1), photo).refine(r => Object.keys(r).length <= 24).default({}),
+  rodoCategoryPhotos: z.record(type.min(1), photo).refine(r => Object.keys(r).length <= 2000).default({}),
   rodoFilmTitles: z.object({ valiko: title, goga: title, nino: title }).default(defaults.rodoFilmTitles),
   picks: collection,
   iron: z.object({ mode: z.enum(["auto", "manual", "hidden"]),

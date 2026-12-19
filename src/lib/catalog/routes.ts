@@ -4,11 +4,12 @@
  * product/category/legal slugs are answered with a real 404 here, before rendering starts.
  */
 import { LEGAL_SLUGS } from "@/content/legal";
-import { getStore } from "@/config/store";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { storeCatalogs } from "@/db/schema";
+import { storeCatalogs, categoryPreferences } from "@/db/schema";
 import { forStore } from "./lock";
 import { readPublication } from "./published";
+import { categoryNavigation } from "./category-navigation";
 import type { Catalog } from "./types";
 
 const slug = (id: string) => id.toLowerCase().replace(/_/g, "-");
@@ -16,42 +17,50 @@ const slug = (id: string) => id.toLowerCase().replace(/_/g, "-");
 export interface KnownRoutes { products: Set<string>; categories: Set<string>; types: Set<string>; info: Set<string> }
 
 export function buildRoutes(c: Catalog): KnownRoutes {
-  const visible = c.products.filter((p) => p.visible);
+  const visible = c.products.filter(p => p.visible);
+  const visibleTypes = new Set(visible.map(p => p.product_type));
   const categories = new Set<string>();
   const types = new Set<string>();
-  for (const cat of c.categories) {
-    for (const ty of cat.product_types) {
-      if (visible.some((p) => p.product_type === ty)) {
-        categories.add(slug(cat.id));
-        types.add(`${slug(cat.id)}/${slug(ty)}`);
-      }
-    }
-    if (visible.some((p) => p.category === cat.id)) categories.add(slug(cat.id));
+  for (const cat of categoryNavigation(c, true)) {
+    categories.add(cat.slug);
+    for (const ty of cat.types) types.add(cat.slug + "/" + ty.slug);
   }
-  return { products: new Set(visible.map((p) => p.slug)), categories, types, info: new Set(LEGAL_SLUGS) };
+  // Keep original type URLs working after all of their products are moved.
+  for (const type of c.product_types) {
+    if (!visibleTypes.has(type.id)) continue;
+    categories.add(slug(type.category));
+    types.add(slug(type.category) + "/" + slug(type.id));
+  }
+  return { products: new Set(visible.map(p => p.slug)), categories, types, info: new Set(LEGAL_SLUGS) };
 }
 
 const TTL_MS = 5 * 60_000;
-let cached: { at: number; revision?: number; routes: KnownRoutes } | null = null;
-let inflight: Promise<KnownRoutes> | null = null;
+let cached: { at: number; revision: string; routes: KnownRoutes } | null = null;
+const inflight = new Map<string, Promise<KnownRoutes>>();
 
-export async function knownRoutes(): Promise<KnownRoutes> {
-  // Proxy and route handlers can run in different processes. The local DB revision
-  // makes new slugs routable immediately even when the old five-minute cache is warm.
-  let revision: number | undefined;
-  if (getStore().id === "agrotrade") {
-    const [row] = await (await getDb()).select({ version: storeCatalogs.policyVersion })
-      .from(storeCatalogs).where(forStore());
-    revision = row?.version;
-  }
-  if (cached && cached.revision === revision && Date.now() - cached.at < TTL_MS) return cached.routes;
-  inflight ??= readPublication()
-    .then((c) => { cached = { at: Date.now(), revision, routes: buildRoutes(c) }; return cached.routes; })
-    .finally(() => { inflight = null; });
+export async function knownRoutes(checkRevision = true): Promise<KnownRoutes> {
+  // Local reparenting and Hub imports both change routable pairs. Proxy processes
+  // do not share the app's Next cache, so use the two small database revisions.
+  const fresh = cached && Date.now() - cached.at < TTL_MS;
+  if (!checkRevision && fresh && cached) return cached.routes;
   try {
-    return await inflight;
+    const [row] = await (await getDb()).select({
+      policy: storeCatalogs.policyVersion, preferences: categoryPreferences.revision,
+    }).from(storeCatalogs).leftJoin(categoryPreferences, eq(categoryPreferences.storeId, storeCatalogs.storeId))
+      .where(forStore()).orderBy(desc(categoryPreferences.revision)).limit(1);
+    const revision = String(row?.policy) + "/" + (row?.preferences ?? 0);
+    if (fresh && cached?.revision === revision) return cached.routes;
+    const existing = inflight.get(revision);
+    if (existing) return await existing;
+    const pending = readPublication().then(c => {
+      const routes = buildRoutes(c);
+      cached = { at: Date.now(), revision, routes };
+      return routes;
+    }).finally(() => inflight.delete(revision));
+    inflight.set(revision, pending);
+    return await pending;
   } catch (e) {
-    if (cached) return cached.routes;   // catalog source briefly down: keep serving the last known set
+    if (cached) return cached.routes;
     throw e;
   }
 }

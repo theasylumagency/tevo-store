@@ -4,10 +4,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { connection } from "next/server";
 import { resolveSales } from "./sale-model";
+import { getAvailableMedia } from "@/lib/media";
+import { categoryNavigation } from "./category-navigation";
 import { readSaleSnapshot } from "./published";
 import type { Catalog, Category, Product, ProductType, RelationType } from "./types";
 
 export * from "./types";
+export { categoryIdsInTree } from "./category-tree";
 
 export const toSlug = (id: string) => id.toLowerCase().replace(/_/g, "-");
 export const fromSlug = (slug: string) => slug.toUpperCase().replace(/-/g, "_");
@@ -79,23 +82,10 @@ export function indexCatalog(catalog: Catalog): CatalogIndex {
 export async function getUnpricedIndex() {
   return indexCatalog((await cachedSaleSnapshot()).catalog);
 }
-export async function getNavigation() {
-  const { catalog, visible, types } = await getUnpricedIndex();
-  return catalog.categories
-    .map((c) => ({
-      ...c,
-      slug: toSlug(c.id),
-      count: visible.filter((p) => p.category === c.id).length,
-      types: c.product_types
-        .map((t) => ({
-          id: t,
-          slug: toSlug(t),
-          name: types.get(t)?.name_plural ?? t,
-          count: visible.filter((p) => p.product_type === t).length,
-        }))
-        .filter((t) => t.count > 0),
-    }))
-    .filter((c) => c.count > 0);
+export async function getNavigation(options?: { includeHidden?: boolean }) {
+  const { catalog } = await getUnpricedIndex();
+  const media = catalog.categories.some(c => c.photo) ? new Set(await getAvailableMedia()) : undefined;
+  return categoryNavigation(catalog, options?.includeHidden, media);
 }
 
 export async function getProductBySlug(slug: string) {

@@ -14,15 +14,19 @@ const scenes: Partial<Record<string, Scene>> = {
   WORKSHOP_CONSTRUCTION: { file: "guria", place: "გურია", point: [40, 41], type: "WELDER", caption: "ხელოსანი ლითონის ჩარჩოს ამოწმებს", focus: "41%" },
 };
 
-export function catalogPage(category: NavigationCategory) {
-  const scene = scenes[category.id];
+export function catalogPage(category: NavigationCategory, children: NavigationCategory[] = [], fallbackPhoto?: string) {
+  // An independently chosen cover has no associated region or documented subject.
+  const scene = category.photo ? undefined : scenes[category.id];
   const href = "/catalog/" + category.slug;
   // The picture determines the first shortcut only. The cover always opens the whole category.
   const pictured = category.types.find(t => t.id === scene?.type);
   const types = pictured ? [pictured, ...category.types.filter(t => t !== pictured)] : category.types;
   return {
     id: category.id, name: category.name, count: category.count, href, scene,
-    types: types.map(t => ({ name: t.name, count: t.count, href: href + "/" + t.slug })),
+    photo: scene ? undefined : category.photo ?? fallbackPhoto,
+    types: children.length
+      ? children.map(c => ({ name: c.name, count: c.count, href: "/catalog/" + c.slug }))
+      : types.map(t => ({ name: t.name, count: t.count, href: href + "/" + t.slug })),
   };
 }
 

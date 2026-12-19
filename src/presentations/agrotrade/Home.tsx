@@ -142,7 +142,8 @@ export async function AgrotradeHome({ model }: { model: HomePresentationModel })
     {primaryOffer && <HomeSections model={{...model, sections: sections.filter(s => s.key === "offer")}}
       afterPrimaryOffer={null} offerIsPageHeading={false}/>}
     {hasCatalog && (categories.length ? <FieldCatalog key={categories.map(c => c.id).join(",")}
-      pages={categories.map(catalogPage)} title={doc.catalogTitle.trim() || "კატეგორიები"}/> :
+      pages={categories.map(c => catalogPage(c, model.childCategories[c.id], model.categoryPhotos[c.id]?.file))} title={doc.catalogTitle.trim() || "კატეგორიები"}/> :
+      model.hasProducts ? <Link href="/search">სრული კატალოგი <Arrow diagonal/></Link> :
       <p>კატალოგი მზადდება. პროდუქტის შესახებ შეგიძლია <Link href="/info/contact">დაგვიკავშირდე</Link>.</p>)}
     <Parts machines={machines} sizes={tireSizes(visible)} href={tire?.facets.includes("tire_size") ? "/catalog/" + toSlug(tire.category) + "/tire" : undefined}/>
     <Suspense><SeasonalShelf model={model}/></Suspense>

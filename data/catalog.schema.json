@@ -11,6 +11,7 @@
     "stats": {"type": "object"},
     "categories": {"type": "array", "items": {"type": "object", "required": ["id", "name", "position", "product_types"],
       "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "position": {"type": "integer"},
+                     "parent_id": {"type": ["string", "null"], "description": "Stable key of the parent category, null or omitted for roots"},
                      "product_types": {"type": "array", "items": {"type": "string"}}}}},
     "product_types": {"type": "array", "items": {"type": "object", "required": ["id", "name", "category", "facets"],
       "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "name_plural": {"type": "string"},

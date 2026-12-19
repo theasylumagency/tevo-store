@@ -1,5 +1,6 @@
 import { getStorefrontPresentation } from "@/config/presentation";
 import { getNavigation } from "@/lib/catalog";
+import { menuRoots } from "@/lib/catalog/category-navigation";
 import { featuredCategories } from "@/lib/homepage/selection";
 import { catalogPage } from "@/presentations/agrotrade/catalog";
 import { regionPhotos } from "@/presentations/agrotrade/regionPhotos";
@@ -20,7 +21,8 @@ async function SceneHint() {
   if (getStorefrontPresentation() !== "agrotrade") return null;
   const [{ document: doc }, nav] = await Promise.all([getCurrentHome(), getNavigation()]);
   if (!doc.layouts[doc.preset].includes("catalog") || doc.intro.photo || doc.intro.mobilePhoto) return null;
-  const first = featuredCategories(doc.categoryIds, nav)[0] ?? nav[0];
+  const roots = menuRoots(nav);
+  const first = doc.categoryIds.length ? featuredCategories(doc.categoryIds, nav)[0] ?? roots[0] : roots[0];
   const scene = first && catalogPage(first).scene;
   if (!scene) return null;
   const urls = regionPhotos[scene.file];
