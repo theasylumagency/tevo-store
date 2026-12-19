@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type TouchEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Arrow } from "./Brand";
 import { FieldPhotos } from "./FieldPhotos";
 import type { catalogPage } from "./catalog";
@@ -85,6 +86,8 @@ export function FieldCatalog({ pages, title }: { pages: Page[]; title: string })
           if (swiped.current && event.detail > 0) event.preventDefault();
           swiped.current = false;
         }}>
+        {active.photo && <Image key={active.photo} src={"/media/" + active.photo} alt="" fill className={css.scene}
+          style={{ zIndex: -2 }} sizes="(max-width: 875px) 100vw, 62vw"/>}
         {scene && <>
           <FieldPhotos scene={scene}/>
           <Locator scene={scene}/>

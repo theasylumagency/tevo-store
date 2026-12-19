@@ -95,3 +95,14 @@ test("seasonal guides follow the calendar in Georgia, including rollover at loca
     assert.equal(seasonAt(Date.parse("2026-"+time+"Z")).type,type);
   }
 });
+
+test("a store photo replaces the regional attribution, child shortcuts keep their own URLs", () => {
+  const parent = navigation[0];
+  const child = { ...navigation[1], parent_id: parent.id };
+  const page = catalogPage({ ...parent, photo: "homepage/tree.webp" }, [child]);
+  assert.equal(page.scene, undefined);
+  assert.equal(page.photo, "homepage/tree.webp");
+  assert.equal(page.href, "/catalog/" + parent.slug);
+  assert.deepEqual(page.types, [{ name: child.name, count: child.count, href: "/catalog/" + child.slug }]);
+  assert.equal(catalogPage({ ...parent, id: "CUSTOM" }, [], "originals/file.webp").photo, "originals/file.webp");
+});
