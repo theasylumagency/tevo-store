@@ -22,7 +22,7 @@ export function PayBadge({ status, storefront = false }: { status: string; store
   return <span className={`${storefront ? styles.storeBadge : "inline-block rounded px-2 py-0.5 text-xs"} ${tone}`}>{t(`pay.${status}` as MessageKey)}</span>;
 }
 
-export function OrderSummary({ order, items, presentation }: { order: Order; items: OrderItem[]; presentation?: "storefront" }) {
+export function OrderSummary({ order, items, presentation, sandbox }: { order: Order; items: OrderItem[]; presentation?: "storefront"; sandbox?: boolean }) {
   const label = paymentLabel(order);
   const tracking = shipmentTracking(order);
   const returned = refundedTetri(order.shipmentSnapshot?.refunds ?? []);
@@ -71,9 +71,10 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
         </div>
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>
           <h3 className="mb-1 font-semibold">{t("order.payment")}</h3>
-          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)} <PayBadge status={label} storefront={storefront} /></p>
-          {label === "partially_refunded" && <p>დაბრუნებულია {formatTetri(returned)} · გადახდილი დარჩა {formatTetri(order.total - returned)}</p>}
-          {order.paymentStatus === "paid" && order.deliveryMethod === "delivery" && order.deliveryFee === null && <p className="mt-2 leading-relaxed text-ink-2">{cartCopy.paidProductsOnly}</p>}
+          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)}{" "}
+            {sandbox ? <strong className="text-warn">ტესტი · {t(`pay.${label}` as MessageKey)}</strong> : <PayBadge status={label} storefront={storefront} />}</p>
+          {!sandbox && label === "partially_refunded" && <p>დაბრუნებულია {formatTetri(returned)} · გადახდილი დარჩა {formatTetri(order.total - returned)}</p>}
+          {!sandbox && order.paymentStatus === "paid" && order.deliveryMethod === "delivery" && order.deliveryFee === null && <p className="mt-2 leading-relaxed text-ink-2">{cartCopy.paidProductsOnly}</p>}
         </div>
       </aside>
     </div>

@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getOrderDocument, getOrderForCustomer } from "@/lib/orders/service";
 import { cookies } from "next/headers";
-import { externalBank } from "@/lib/payments/providers";
+import { externalBank, isSandboxBank, paymentsMode } from "@/lib/payments/providers";
 
 import { BankPaymentRefresh } from "@/components/cart/BankPaymentRefresh";
 import { cancelApplePaymentAction, cancelInstallmentAction, retryPaymentAction } from "@/app/actions/checkout";
@@ -41,6 +41,9 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
   const resume = awaiting && latest?.status === "pending" && latest.redirectUrl &&
     (latest.provider === "mock" || latest.redirectUrl.startsWith("https://"));
   const retry = awaiting && !latest?.hubPending && (!latest || ["created","cancelled","failed"].includes(latest.status));
+  const provider = order.bankProvider ?? latest?.provider;
+  const sandbox = isSandboxBank(provider) || (!provider && retry && order.paymentMethod !== "cash" &&
+    (paymentsMode() === "bank-sandbox" || (order.paymentMethod === "card" && !!order.khidiSyncedAt)));
   const presentation = customerOrderPresentation(order);
 
   return (
@@ -52,10 +55,11 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
         </div>
         <p className={styles.summaryHint}>{t("order.keep_link")}</p>
       </header>
-      <section className={styles.receiptFeedback} data-tone={presentation.tone} role={presentation.canRetryPayment ? "alert" : undefined}
+      <section className={styles.receiptFeedback} data-tone={sandbox ? "warning" : presentation.tone} role={presentation.canRetryPayment ? "alert" : undefined}
         data-testid={presentation.received ? "order-thanks" : "order-feedback"} aria-labelledby="order-feedback-heading">
-        <h2 id="order-feedback-heading">{presentation.title}</h2>
-        <p>{presentation.detail}</p>
+        <h2 id="order-feedback-heading">{sandbox ? (provider === "installment-simulation" ? "განვადების სიმულაცია" : "სატესტო გადახდა") : presentation.title}</h2>
+        {sandbox ? <p>თანხა რეალურად არ ჩამოგჭრიათ. {provider === "installment-simulation" && "განაცხადი ბანკში არ იგზავნება. "}
+          {awaiting && "არ შეიყვანოთ რეალური საბანკო ან ბარათის მონაცემები."}</p> : <p>{presentation.detail}</p>}
         {awaiting && sp.payment_blocked === "stock" && <p role="alert">ხელმისაწვდომობა შეიცვალა ან დასაზუსტებელია. გადახდამდე დაუკავშირდით მაღაზიას და მიუთითეთ შეკვეთის ნომერი.</p>}
         <BankPaymentRefresh paymentStatus={order.paymentStatus} watchBank={Boolean(awaiting && latest && (externalBank(latest.provider) || latest.provider === "bog-sandbox") && ["opening","pending"].includes(latest.status))}/>
         {awaiting && unsignedApple && <form action={cancelApplePaymentAction}>
@@ -63,7 +67,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
           <input type="hidden" name="attempt" value={latest.id}/>
           <button className={ui.quietAction}>Apple Pay-ის გაუქმება</button>
         </form>}
-        {awaiting && latest?.provider === "installment-simulation" && latest.status === "pending" && <p>განვადების განაცხადი მიღებულია. პასუხი ამ გვერდზე გამოჩნდება.</p>}
+        {awaiting && latest?.provider === "installment-simulation" && latest.status === "pending" && <p>სიმულაციის შედეგი ამ გვერდზე გამოჩნდება.</p>}
         {awaiting && (installment || latest?.provider === "installment-simulation") && latest?.status === "pending" && <form action={cancelInstallmentAction}>
           <input type="hidden" name="number" value={order.number!} /><input type="hidden" name="t" value={token} />
           <input type="hidden" name="attempt" value={latest.id} />
@@ -80,7 +84,7 @@ async function OrderView({ params, searchParams }: PageProps<"/order/[number]">)
       </section>
       {order.deliveryTariff && order.khidiSyncedAt && !deliveryCancelled(order) && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!} token={token}/>}
       <OrderSchedules order={order} items={items} token={token} bankPending={data.payments.some(p=>p.hubPending)}/>
-      <OrderSummary order={order} items={items} presentation="storefront" />
+      <OrderSummary order={order} items={items} presentation="storefront" sandbox={sandbox} />
       <div className={styles.receiptFooter}>
         {purchaseDocument && <a download={`order-${order.number}.txt`} className={ui.secondaryAction}
           href={`data:text/plain;charset=utf-8,${encodeURIComponent("\uFEFF" + purchaseDocument)}`}>შეკვეთისა და მიღებული პირობების ჩამოტვირთვა</a>}

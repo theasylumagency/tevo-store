@@ -5,6 +5,7 @@ import { formatTetri } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { pickupDetails } from "@/lib/delivery/pickup";
 import { paymentLabel } from "@/lib/orders/settlement";
+import { isSandboxBank } from "@/lib/payments/providers";
 import { t, type MessageKey } from "@/i18n";
 
 export type MessageEvent = "order_created" | "payment_succeeded" | "payment_failed" | "status_changed";
@@ -101,6 +102,8 @@ function textItems(items: OrderItem[], o: Order) {
 export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[], store: StoreConfig,
                               staff: { emails: string[]; telegram: string[] }, purchaseDocument?: string | null): OutgoingMessage[] {
   const out: OutgoingMessage[] = [];
+  const sandbox = isSandboxBank(o.bankProvider);
+  const testLabel = o.paymentMethod === "installment" ? "სატესტო განვადება" : "სატესტო გადახდა";
   const n = o.number!;
   const vars = { n, total: formatTetri(o.total)! };
   const orderLink = `${baseUrl()}/o/${o.shortCode}`;
@@ -112,7 +115,8 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
   const key = (suffix: string, ch: string, to: string) => `${o.id}:${suffix}:${ch}:${to}`;
   const customerEmail = (suffix: string, subjectKey: MessageKey, lead: string) => {
     if (!o.customerEmail) return;
-    const subject = [emailBrand(store), "№" + n, t(subjectKey)].join(" · ");
+    const subject = [emailBrand(store), "№" + n, sandbox ? testLabel : t(subjectKey)].join(" · ");
+    if (sandbox) lead = "ეს სატესტო ოპერაციაა. თანხა რეალურად არ ჩამოგჭრიათ. შეკვეთის სტატუსი იხილეთ ბმულზე.";
     // The accepted terms also promise a copy at formal confirmation.
     const copy = purchaseDocument && (event === "order_created" || event === "payment_succeeded" || (event === "status_changed" && o.status === "confirmed")) ? purchaseDocument : "";
     const location = point && !copy.includes(point) && ["new", "confirmed", "ready_for_pickup"].includes(o.status) ? point : "";
@@ -125,13 +129,14 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
       dedupe: key(suffix, "email", o.customerEmail) });
   };
   const staffNew = () => {
-    const subject = t("msg.staff.subject", vars);
+    const subject = sandbox ? `${testLabel} · №${n}` : t("msg.staff.subject", vars);
     const admin = `${baseUrl()}/admin/orders/${n}`;
     const who = `${o.customerName}, ${formatPhone(o.customerPhone)}`;
     const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ")
       : [t("msg.email.pickup"), point].filter(Boolean).join(" · ");
-    const pay = `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
-    const emailPay = o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
+    const pay = sandbox ? "სატესტო ოპერაციაა. თანხა არ ჩარიცხულა. საქონელს ნუ გასცემთ და ნუ გაგზავნით."
+      : `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
+    const emailPay = !sandbox && o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
     const emailSubject = emailBrand(store) + " · " + subject;
     for (const to of staff.emails) {
       out.push({ channel: "email", audience: "staff", recipient: to, subject: emailSubject,
