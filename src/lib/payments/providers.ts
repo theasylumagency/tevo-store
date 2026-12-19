@@ -63,6 +63,11 @@ export function installmentSimulationEnabled(store: string) {
   return paymentsMode() === "bank-sandbox" && process.env["TBC_INSTALLMENT_SIMULATOR_" + store.toUpperCase()] === "1";
 }
 
+/** Keep historical sandbox orders identifiable even after checkout switches to live. */
+export function isSandboxBank(id: string | null | undefined) {
+  return id === "bog-sandbox" || id === "flitt-sandbox" || id === "tbc-installment-sandbox" || id === "installment-simulation";
+}
+
 export function externalBank(id: string | undefined | null) {
   return id === "bog" || id === "tbc" || id === "tbc-installment" || id === "flitt-sandbox" || id === "tbc-installment-sandbox" || id === "installment-simulation";
 }

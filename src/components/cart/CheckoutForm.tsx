@@ -26,6 +26,7 @@ interface Props {
   deliveryMethods: DeliveryMethod[];
   regions: readonly string[];
   testMode: boolean;
+  bankSandbox?: boolean;
   installments: {id:string; bank:string}[];
   loanClientId?:string;
   wallets:WalletSettings;
@@ -38,7 +39,7 @@ export function CheckoutForm(props:Props) {
   return cart.ready ? <CheckoutFields {...props}/> : <PurchaseLoading checkout/>;
 }
 
-function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, installments, wallets, storeName, loanClientId, termsVersion }: Props) {
+function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, bankSandbox, installments, wallets, storeName, loanClientId, termsVersion }: Props) {
   const cart = useCart();
   const [v] = useState(() => readDraft(cart.draftKey,cart.checkoutId));
   const formRef = useRef<HTMLFormElement>(null);
@@ -254,7 +255,9 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
                   {method === "card" && <span className={styles.cardNetworks}>
                     <Image src="/payments/visa.svg" alt="Visa" width={32} height={20}/><Image src="/payments/mastercard.svg" alt="Mastercard" width={32} height={20}/>
                   </span>}</span>
-                  <span className={styles.choiceHint}>{t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
+                  <span className={styles.choiceHint}>{provider?.id === "installment-simulation" ? "განვადების სიმულაცია · განაცხადი ბანკში არ იგზავნება"
+                    : bankSandbox && method !== "cash" ? "სატესტო რეჟიმი · გამოიყენეთ მხოლოდ სატესტო მონაცემები"
+                    : t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
               </label>;
             })}
             {needsLoan && <button type="button" onClick={chooseLoan} className={ui.quietAction}>
@@ -303,6 +306,12 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, in
           </span>
         </label>
         <FieldError id="checkout-terms-error" msg={err("terms")} />
+        {bankSandbox && (payment !== "cash" || wallets.applePay || wallets.googlePay) &&
+          <p role="status" className={`${ui.notice} ${styles.warning}`}>
+            {payment === "installment" && installment === "installment-simulation"
+              ? "განვადება სიმულირებულია. განაცხადი ბანკში არ იგზავნება."
+              : "ონლაინ გადახდა სატესტოა. არ შეიყვანოთ რეალური საბანკო ან ბარათის მონაცემები."}
+          </p>}
         {paymentMessage && <p role="alert">{paymentMessage}</p>}
         <WalletButtons key={total} settings={wallets} total={total} name={storeName} disabled={blocked || !quote}
           validate={validateWallet} pay={payWallet} onBusy={setWalletBusy}

@@ -11,7 +11,7 @@ import { getOrderAdmin } from "@/lib/orders/service";
 import { onsiteDue, paymentLabel } from "@/lib/orders/settlement";
 import { notificationsForOrder } from "@/lib/messaging/outbox";
 import { TRANSITIONS, type OrderStatus } from "@/lib/orders/status";
-import { installmentSimulationEnabled } from "@/lib/payments/providers";
+import { installmentSimulationEnabled, isSandboxBank } from "@/lib/payments/providers";
 import { addNoteAction, changeStatusAction, installmentSimulationAction } from "@/app/actions/admin";
 import { OrderSummary } from "@/components/OrderSummary";
 import { OrderStatusTag, PaymentTag } from "@/components/admin/OrderTags";
@@ -60,6 +60,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
   const due = payments.length === 0 ? onsiteDue(order) : null;
   const hasReceipt = payments.some(p => p.provider === "onsite" && p.status === "succeeded");
   const payment = paymentLabel(order);
+  const sandbox = isSandboxBank(order.bankProvider ?? payments[0]?.provider);
   const next = payment === "refunded" ? [] : (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status => {
     if (!order.deliveryTariff && !order.shipmentSnapshot) return true;
     if (["ready_for_pickup", "shipped", "completed"].includes(status)) return false;
@@ -80,12 +81,13 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1>{order.number}</h1>
           <span data-testid="admin-status"><OrderStatusTag status={order.status} /></span>
-          <PaymentTag status={payment} />
+          {sandbox ? <strong className="tone" data-tone="wait">ტესტი · {t(`pay.${payment}` as MessageKey)}</strong> : <PaymentTag status={payment} />}
           <span className="text-sm text-ink-2">{dt.format(order.createdAt)} · {formatTetri(order.total)}</span>
         </div>
       </header>
 
-      {payments.some(p => p.hubPending) && <p role="status" className="desk-alert">ბანკის პასუხი მიღებულია. ხიდის დასტურს ველოდებით. საქონლის გაცემამდე გადაამოწმეთ ჯავშანი.</p>}
+      {sandbox && <p role="alert" className="desk-alert"><strong>სატესტო გადახდა.</strong> თანხა რეალურად არ ჩარიცხულა. ამ გადახდის საფუძველზე საქონელს ნუ გასცემთ და ნუ გაგზავნით.</p>}
+      {!sandbox && payments.some(p => p.hubPending) && <p role="status" className="desk-alert">ბანკის პასუხი მიღებულია. ხიდის დასტურს ველოდებით. საქონლის გაცემამდე გადაამოწმეთ ჯავშანი.</p>}
       {sp.stock === "check" && <p role="alert" className="desk-alert">გადაამოწმეთ ჯავშანი ხიდში. მომზადება და გაცემა საწყობის თანამშრომელმა უნდა დაადასტუროს.</p>}
       {sp.receipt === "rejected" && <p role="alert" className="desk-alert">თანხის მიღება ვერ დადასტურდა. გადაამოწმე შეკვეთის მიმდინარე სტატუსი, თანხა და ქვითრის ნომერი.</p>}
       {hasReceipt && sp.receipt === "duplicate" && <p role="status">თანხის მიღება უკვე აღრიცხულია. ჩანაწერი არ გაორებულა.</p>}
@@ -98,7 +100,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
       ) : <section className="next-step" data-done={next.length === 0 ? "" : undefined} aria-labelledby="next-step-title">
         <header><h2 id="next-step-title">{next.length ? "შემდეგი ნაბიჯი" : t("admin.change_status")}</h2>
           <p>{next.length === 0 ? (order.status === "cancelled" ? "შეკვეთა გაუქმებულია — სტატუსი აღარ იცვლება." : t("admin.no_transitions"))
-            : guidance[order.status as OrderStatus]}</p></header>
+            : sandbox ? "სტატუსის შეცვლამდე გადაამოწმე სატესტო ჯავშანი ხიდში." : guidance[order.status as OrderStatus]}</p></header>
         {forward.length > 0 && (
           <form action={changeStatusAction}>
             <input type="hidden" name="number" value={order.number!} />
@@ -170,7 +172,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
             ) : (
               <li key={p.id} className="py-2">
                 <div className="flex justify-between gap-2">
-                  <span>{walletLabel(p.raw) ?? t(`checkout.payment.${p.method}` as MessageKey)}</span>
+                  <span>{isSandboxBank(p.provider) && "ტესტი · "}{walletLabel(p.raw) ?? t(`checkout.payment.${p.method}` as MessageKey)}</span>
                   <span className="whitespace-nowrap">{formatTetri(p.amount)} · {attemptLabels[p.status] ?? p.status}</span>
                 </div>
                 <details className="tech-details"><summary>ტექნიკური დეტალები</summary>

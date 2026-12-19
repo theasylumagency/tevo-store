@@ -5,6 +5,7 @@ import type { Notification, Order } from "@/db/schema";
 import { getStore } from "@/config/store";
 import { formatTetri } from "@/lib/money";
 import { pickupNotice } from "@/lib/orders/presentation";
+import { isSandboxBank } from "@/lib/payments/providers";
 import { isShipmentSmsCurrent } from "@/lib/delivery/shipment-sms";
 import { shortLink } from "./templates";
 import { prepareSmsText } from "./sms";
@@ -35,6 +36,11 @@ function nextStep(order:Order,kind:SmsKind,prefs:SmsPreferences) {
   return isSmsEnabled("transit",prefs) ? "გაგზავნისას მოგწერთ." : "";
 }
 function orderBody(order:Order,kind:SmsKind,prefs:SmsPreferences,values:Record<string,string>={}) {
+  if (isSandboxBank(order.bankProvider)) {
+    const label = order.paymentMethod === "installment" ? "სატესტო განვადება" : "სატესტო გადახდა";
+    const detail = kind === "paid" ? "თანხა არ ჩამოგჭრიათ." : "სტატუსი შეიცვალა.";
+    return prepareSmsText(`${label} №${order.number}. ${detail} ${shortLink(order)}`);
+  }
   const pickup=order.deliveryMethod==="pickup";
   const warehouse=pickup ? order.pickupPoint?.name.trim() : "";
   const amount=formatTetri(order.total)!;
