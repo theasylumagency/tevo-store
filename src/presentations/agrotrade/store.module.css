@@ -52,6 +52,10 @@
   color: white;
 }
 .review::before { content: ""; width: .47rem; height: .47rem; border-radius: 50%; background: var(--yellow); }
+/* Reserve the mast and the second search row while priced navigation streams. */
+.pendingMast { height: 5.3rem; }
+@media (max-width: 1030px) { .pendingMast { height: 8rem; } }
+@media (max-width: 760px) { .pendingMast { height: 7.6rem; } }
 .mastRow {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;

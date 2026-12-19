@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { PairedStore, PairingApplication } from "../lib/khidi/types";
 import type { DecisionEvent } from "../lib/analytics/model";
 import type { RequestLine, RequestStatus, RequestHistory } from "../lib/requests/model";
@@ -112,7 +113,8 @@ export const payments = pgTable("payments", {
   raw: jsonb("raw"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("payments_order_idx").on(t.orderId), index("payments_ref_idx").on(t.provider, t.providerRef)]);
+}, (t) => [index("payments_order_idx").on(t.orderId), index("payments_ref_idx").on(t.provider, t.providerRef),
+  uniqueIndex("one_onsite_receipt_per_order").on(t.orderId).where(sql`${t.provider} = 'onsite'`)]);
 
 /** Outbox of customer / staff messages: queued first, then sent and retried independently of the order flow. */
 export const notifications = pgTable("notifications", {
@@ -192,6 +194,14 @@ export const storeCatalogs = pgTable("store_catalogs", {
   globalRule: jsonb("global_rule").$type<PriceRule>(),
   policyVersion: integer("policy_version").notNull().default(1),
 });
+
+export const categoryPreferences = pgTable("category_preferences", {
+  storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
+  revision: integer("revision").notNull(),
+  document: jsonb("document").$type<import("../lib/catalog/category-preferences").CategoryPreferences>().notNull(),
+  actor: text("actor").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.storeId, t.revision] })]);
 
 export const catalogEdits = pgTable("catalog_edits", {
   storeId: text("store_id").notNull().references(() => storeCatalogs.storeId),
@@ -392,6 +402,7 @@ export const khidiConnections = pgTable("khidi_connections", {
 });
 
 export const showcaseCheckouts = pgTable("showcase_checkouts", {
+  emailReceipt: jsonb("email_receipt").$type<{queued:number;sent:number;failed:number;skipped:number}>(),
   deliveryCheckedAt: timestamp("delivery_checked_at", {withTimezone:true}),
   hubKey: uuid("hub_key").notNull().unique().defaultRandom(),
   id: uuid("id").primaryKey(),

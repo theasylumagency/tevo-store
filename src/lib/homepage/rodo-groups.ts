@@ -1,3 +1,4 @@
+import { categoryIdsInTree } from "../catalog/category-tree";
 import type { Catalog, Product } from "../catalog/types";
 import { initialHome, newRodoGroup, type HomeDocument, type RodoGroup } from "./model";
 import { genuineOffer, homeEligible, homePrice } from "./selection";
@@ -26,9 +27,10 @@ function resolveGroup(group: RodoGroup, catalog: Catalog, sales: string[], used:
   const byId = new Map(visible.map(p => [p.id, p]));
   const type = catalog.product_types.find(t => t.id === group.value);
   const category = catalog.categories.find(c => c.id === group.value);
+  const scope = category && categoryIdsInTree(catalog.categories, category.id);
   let matches = group.source === "manual" ? group.ids.flatMap(id => byId.get(id) ?? [])
     : group.source === "type" ? visible.filter(p => p.product_type === group.value)
-    : group.source === "category" ? visible.filter(p => p.category === group.value)
+    : group.source === "category" ? visible.filter(p => scope?.has(p.category))
     : group.source === "offers" ? visible.filter(genuineOffer)
     : [...new Set(sales)].flatMap(id => { const p = byId.get(id); return p ? [p] : []; });
   if (group.source !== "manual" && group.source !== "sales") {

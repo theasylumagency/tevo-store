@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Order, OrderItem } from "@/db/schema";
+import { paymentLabel, refundedTetri } from "@/lib/orders/settlement";
+import { pickupNotice } from "@/lib/orders/presentation";
 import { formatTetri } from "@/lib/money";
-import { changeKindText,changeStateText,stateText,issueText,refundText } from "@/lib/delivery/shipment";
+import { changeKindText,changeStateText,stateText,issueText,refundText,shipmentTracking } from "@/lib/delivery/shipment";
 import { formatPhone } from "@/lib/phone";
 import { t, type MessageKey } from "@/i18n";
 import { OrderTotals } from "./OrderTotals";
@@ -10,7 +12,7 @@ import styles from "./cart/purchase.module.css";
 
 export function StatusBadge({ status, storefront = false }: { status: string; storefront?: boolean }) {
   const tone = status === "cancelled" ? "bg-line text-ink-2"
-    : status === "pending_payment" ? "bg-warn-soft text-warn"
+    : status === "pending_payment" || status === "pickup_blocked" ? "bg-warn-soft text-warn"
     : status === "completed" ? "bg-ink text-surface" : "bg-accent-soft text-accent";
   return <span className={`${storefront ? styles.storeBadge : "inline-block rounded px-2 py-0.5 text-xs font-medium"} ${tone}`}>{t(`status.${status}` as MessageKey)}</span>;
 }
@@ -20,8 +22,12 @@ export function PayBadge({ status, storefront = false }: { status: string; store
   return <span className={`${storefront ? styles.storeBadge : "inline-block rounded px-2 py-0.5 text-xs"} ${tone}`}>{t(`pay.${status}` as MessageKey)}</span>;
 }
 
-export function OrderSummary({ order, items, presentation }: { order: Order; items: OrderItem[]; presentation?: "storefront" }) {
+export function OrderSummary({ order, items, presentation, sandbox }: { order: Order; items: OrderItem[]; presentation?: "storefront"; sandbox?: boolean }) {
+  const label = paymentLabel(order);
+  const tracking = shipmentTracking(order);
+  const returned = refundedTetri(order.shipmentSnapshot?.refunds ?? []);
   const storefront = presentation === "storefront";
+  const blocked = storefront && pickupNotice(order) === "pickup_blocked";
   return (
     <div className={storefront ? styles.receiptGrid : "grid gap-6 lg:grid-cols-[1fr_320px]"}>
       <section className={storefront ? styles.receiptItems : "rounded-card border border-line bg-surface"}>
@@ -58,15 +64,17 @@ export function OrderSummary({ order, items, presentation }: { order: Order; ite
           {order.shipmentSnapshot?.changes?.map(c=><p key={c.id}>{changeKindText[c.kind]} · {changeStateText[c.state]}</p>)}
           {order.shipmentSnapshot?.refunds?.map(r=><p key={r.id}>{refundText[r.state]} · {formatTetri(r.amount)}</p>)}
           {order.pickupPoint && <p>{order.pickupPoint.name} · {order.pickupPoint.address} · {order.pickupPoint.hours}</p>}
-          {order.shipmentSnapshot && <section><h4>{stateText[order.shipmentSnapshot.summary]}</h4>{order.shipmentSnapshot.shipments.map((s,index)=>
-            <div key={s.id}><strong>გზავნილი {index+1} · {stateText[s.status]}</strong>{s.issue && <p>{issueText[s.issue]}</p>}
+          {tracking && <section><h4>{blocked ? t("status.pickup_blocked") : stateText[tracking.summary]}</h4>{tracking.shipments.map((s,index)=>
+            <div key={s.id}><strong>გზავნილი {index+1}{s.status && <> · {blocked && s.issue && s.status === "ready" ? t("status.pickup_blocked") : stateText[s.status]}</>}</strong>{s.issue && <p>{issueText[s.issue]}</p>}
               <ul>{s.items.map((i,k)=><li key={k}>{items.find(l=>l.productId===i.product)?.name??"ნივთი"} × {i.quantity}</li>)}</ul></div>)}</section>}
           {order.comment && <p className="mt-2 italic text-ink-2">„{order.comment}“</p>}
         </div>
         <div className={storefront ? styles.receiptDetail : "rounded-card border border-line bg-surface p-4"}>
           <h3 className="mb-1 font-semibold">{t("order.payment")}</h3>
-          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)} <PayBadge status={order.paymentStatus} storefront={storefront} /></p>
-          {order.paymentStatus === "paid" && order.deliveryMethod === "delivery" && order.deliveryFee === null && <p className="mt-2 leading-relaxed text-ink-2">{cartCopy.paidProductsOnly}</p>}
+          <p className={storefront ? styles.receiptPayment : "flex items-center gap-2"}>{t(`checkout.payment.${order.paymentMethod}` as MessageKey)}{" "}
+            {sandbox ? <strong className="text-warn">ტესტი · {t(`pay.${label}` as MessageKey)}</strong> : <PayBadge status={label} storefront={storefront} />}</p>
+          {!sandbox && label === "partially_refunded" && <p>დაბრუნებულია {formatTetri(returned)} · გადახდილი დარჩა {formatTetri(order.total - returned)}</p>}
+          {!sandbox && order.paymentStatus === "paid" && order.deliveryMethod === "delivery" && order.deliveryFee === null && <p className="mt-2 leading-relaxed text-ink-2">{cartCopy.paidProductsOnly}</p>}
         </div>
       </aside>
     </div>

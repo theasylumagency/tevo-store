@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb,schema } from "@/db";
 import { GEORGIA_REGIONS,getStore } from "@/config/store";
 import { deliveryResource } from "@/lib/delivery/remote";
-import { changeKindText } from "@/lib/delivery/shipment";
+import { changeKindText, deliveryCancelled } from "@/lib/delivery/shipment";
 import { getOrderAdmin,getOrderForCustomer } from "@/lib/orders/service";
 
 const inputSchema=z.object({id:z.uuid(),number:z.string().regex(/^[A-Z]{1,8}-\d{1,16}$/),
@@ -23,6 +23,7 @@ export async function submitDeliveryChange(source:"staff"|"customer",token:strin
   try {
     return await db.transaction(async tx=>{
       const [order]=await tx.select().from(orders).where(and(eq(orders.id,detail.order.id),eq(orders.storeId,getStore().id))).for("update");
+      if(!order || deliveryCancelled(order))return "გაუქმებული შეკვეთის შეცვლა შეუძლებელია.";
       const [binding]=await tx.select().from(showcaseCheckouts).where(and(eq(showcaseCheckouts.orderId,order.id),
         eq(showcaseCheckouts.storeId,order.storeId),eq(showcaseCheckouts.state,"accepted")));
       if(!binding?.fulfillmentId)return "შეკვეთის ცვლილებისთვის დაუკავშირდით მაღაზიას.";

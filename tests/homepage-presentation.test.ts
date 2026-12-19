@@ -95,3 +95,22 @@ test("RODO's directory keeps featured categories first and includes the rest", (
   assert.deepEqual(standard.categories.map(c => c.id), ["SECOND"]);
   assert.equal(standard.introTarget, "/search");
 });
+
+test("a home category uses the store cover unless a home-specific cover is available", () => {
+  const input = sources();
+  const root = { ...input.nav[0], photo: "homepage/tree.webp" };
+  const child = { ...root, id: "CHILD", parent_id: root.id };
+  input.nav = [child, root];
+  input.media.push(root.photo);
+  const doc = initialHome();
+  const view = buildHomePresentation(doc, false, { ...input, presentation: "rodo" });
+  assert.deepEqual(view.categories, [root]);
+  assert.deepEqual(view.childCategories[root.id], [child]);
+  assert.deepEqual(view.categoryPhotos[root.id], { file: root.photo, editorial: true });
+  doc.rodoCategoryPhotos[root.id] = "homepage/missing.webp";
+  assert.equal(buildHomePresentation(doc, false, { ...input, presentation: "rodo" }).categoryPhotos[root.id].file, root.photo);
+  doc.rodoCategoryPhotos[root.id] = input.media[0];
+  assert.equal(buildHomePresentation(doc, false, { ...input, presentation: "rodo" }).categoryPhotos[root.id].file, input.media[0]);
+  doc.categoryIds = [child.id];
+  assert.deepEqual(buildHomePresentation(doc, false, input).categories, [child]);
+});

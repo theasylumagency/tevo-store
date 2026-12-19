@@ -24,10 +24,17 @@ async function Form() {
   if (isShowcaseCatalog(catalog) && !manual) return <p role="status">სატესტო კატალოგში შეძენა გამორთულია.</p>;
   const store = getStore();
   const routes = await checkoutRouting();
-  const onlineAllowed = !manual || ["bog-sandbox","bank-sandbox","live"].includes(paymentsMode());
+  const mode = paymentsMode();
+  const bankSandbox = store.id === "agrotrade" && mode === "bank-sandbox";
+  const onlineAllowed = !manual || ["bog-sandbox","bank-sandbox","live"].includes(mode);
   const methods = routes.methods.filter(m => m === "cash" || onlineAllowed);
   return (
     <><p className={ui.lead}>შეავსეთ საკონტაქტო ინფორმაცია და აირჩიეთ მიღებისა და გადახდის წესი. რეგისტრაცია საჭირო არ არის.</p>
+    {bankSandbox && <p className={`${ui.notice} ${styles.warning}`} role="status">
+      <strong>ონლაინ გადახდა სატესტო რეჟიმშია.</strong>{" "}
+      არ შეიყვანოთ რეალური საბანკო ან ბარათის მონაცემები.
+      {routes.installments.some(p => p.id === "installment-simulation") && " თიბისის განვადება სიმულირებულია. განაცხადი ბანკში არ იგზავნება."}
+    </p>}
     <CheckoutForm termsVersion={store.termsVersion} paymentMethods={methods}
                   installments={routes.installments.map(p => ({id:p.id, bank:bankName(p.id)}))}
                   loanClientId={routes.installments.some(p => p.id === "bog") ? process.env["BOG_CLIENT_ID_" + store.id.toUpperCase()] : undefined}
@@ -35,7 +42,7 @@ async function Form() {
                     googlePay:onlineAllowed && store.paymentMethods.includes("card") ? routes.googlePay?.config : undefined}}
                   storeName={store.name}
                   deliveryMethods={store.deliveryMethods} regions={GEORGIA_REGIONS}
-                  testMode={!manual && paymentsMode() === "test"} /></>
+                  bankSandbox={bankSandbox} testMode={!manual && mode === "test"} /></>
   );
 }
 

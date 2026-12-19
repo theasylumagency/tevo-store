@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth/admin";
+import { paymentLabel } from "@/lib/orders/settlement";
+import { isSandboxBank } from "@/lib/payments/providers";
 import { listOrders } from "@/lib/orders/service";
 import { ORDER_STATUSES } from "@/lib/orders/status";
 import { OrderStatusTag, PaymentTag } from "@/components/admin/OrderTags";
@@ -61,7 +63,9 @@ async function Orders({ searchParams }: PageProps<"/admin/orders">) {
                   <td className="px-4 py-3">{o.customerName}<span className="block text-xs text-ink-2">{formatPhone(o.customerPhone)}</span></td>
                   <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatTetri(o.total)}</td>
                   <td className="px-4 py-3"><OrderStatusTag status={o.status} /></td>
-                  <td className="px-4 py-3"><PaymentTag status={o.paymentStatus} /></td>
+                  <td className="px-4 py-3">{isSandboxBank(o.bankProvider)
+                    ? <strong className="tone" data-tone="wait">ტესტი · {t(`pay.${paymentLabel(o)}` as MessageKey)}</strong>
+                    : <PaymentTag status={paymentLabel(o)} />}</td>
                 </tr>
               ))}
             </tbody>

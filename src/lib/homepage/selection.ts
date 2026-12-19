@@ -1,3 +1,4 @@
+import { categoryIdsInTree } from "../catalog/category-tree";
 import type { Catalog, Category, Product } from "@/lib/catalog/types";
 import { normalizeHome, type Block, type HomeCollection, type HomeDocument, type HomeTarget } from "./model";
 
@@ -48,7 +49,9 @@ export function resolveHomeTarget(target: HomeTarget, catalog: Catalog, catalogH
   }
   if (target.kind === "category") {
     const category = catalog.categories.find(c => c.id === target.value);
-    return category && visible.some(p => p.category === category.id) ? "/catalog/" + slug(category.id) : null;
+    if (!category) return null;
+    const ids = categoryIdsInTree(catalog.categories, category.id);
+    return visible.some(p => ids.has(p.category)) ? "/catalog/" + slug(category.id) : null;
   }
   const type = catalog.product_types.find(t => t.id === target.value);
   return type && visible.some(p => p.product_type === type.id) ? "/catalog/" + slug(type.category) + "/" + slug(type.id) : null;

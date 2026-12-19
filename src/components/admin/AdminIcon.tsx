@@ -3,6 +3,7 @@ const paths = {
   desk: "M3 3h18v18H3z M3 9h18 M9 9v12",
   requests: "M4 4h16v12H9l-5 4z M8 8h8 M8 12h5",
   orders: "M5 5h14v16l-3-2-4 2-4-2-3 2z M9 3h6v4H9z M9 11h6 M9 15h4",
+  categories: "M3 3h7v6H3z M14 6h7v6h-7z M14 15h7v6h-7z M6 9v9h8 M6 12h8",
   catalog: "m12 3 9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9 M7 5l9 5",
   voice: "M5 20l4-1L20 8l-4-4L5 15z M13 7l4 4",
   pricing: "M3 4h9l9 9-8 8-10-10z M8 8h.01",

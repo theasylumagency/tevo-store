@@ -3,7 +3,6 @@ import { requestTime } from "@/lib/homepage/cache";
 import { selectCollection } from "@/lib/homepage/selection";
 import { cardDetails, type CardDetails } from "@/lib/catalog/card-details";
 import { machineMenu, seasonAt, type Machine } from "./selection";
-import guidePhoto from "../../../public/agrotrade/field-guide.webp";
 import Image from "next/image";
 import Link from "next/link";
 import { HomeSections } from "@/components/homepage/HomeBlocks";
@@ -58,7 +57,7 @@ function Introduction({ model }: { model: HomePresentationModel }) {
     </div>
     {photo && <picture>
       {!previewScreen && available.has(doc.intro.mobilePhoto) && <source media="(max-width: 650px)" srcSet={"/media/" + doc.intro.mobilePhoto}/>}
-      <Image src={"/media/" + photo} alt="" fill sizes="(max-width: 650px) 100vw, 50vw" preload unoptimized
+      <Image src={"/media/" + photo} alt="" fill sizes="(max-width: 650px) 100vw, 50vw" loading="eager" fetchPriority="high" unoptimized
         style={{ objectPosition: doc.intro.focalX + "% " + doc.intro.focalY + "%" }}/>
     </picture>}
   </section>;
@@ -68,7 +67,7 @@ function Parts({ sizes, href, machines }: { sizes: string[]; href?: string; mach
   return <section className={css.parts} aria-label="ნაწილების შერჩევა">
     {href && sizes.length > 0 && <div className={css.tires}>
       <div className={css.detail}>
-        <Image src="/agrotrade/workshop-wheel.webp" alt="მოტობლოკის საბურავის გვერდი" fill unoptimized/>
+        <Image src="/agrotrade/workshop-wheel.webp" alt="მოტობლოკის საბურავის გვერდი" fill sizes="(max-width: 655px) 94vw, (max-width: 960px) 36vw, (max-width: 1600px) 25vw, 400px"/>
         <svg className={css.leader} aria-hidden="true" viewBox="0 0 1250 833" preserveAspectRatio="xMidYMid slice">
           <path d="M808 236H650l-114 114H0" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
           <circle cx="808" cy="236" r="39" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
@@ -120,7 +119,7 @@ async function SeasonalShelf({ model }: { model: HomePresentationModel }) {
     </section>}
     {visibleGuide && !sections.some(s => s.key === "advice" || s.key === "guide") &&
       <Link href={guide.href} className={css.guide} data-field-guide="">
-        <div className={css.guidePhoto}><Image src={guidePhoto} alt="" fill unoptimized/></div>
+        <div className={css.guidePhoto}><Image src="/agrotrade/field-guide.webp" alt="" fill sizes="(max-width: 810px) 94vw, (max-width: 1600px) 50vw, 800px"/></div>
         <div className={css.guideCopy}>
           <h2>{guide.title}</h2><p>{guide.copy}</p>
           <strong>{guide.type === "FEED_MILL" ? "საფქვავების ნახვა" : "შერჩევის გზამკვლევი"} <Arrow/></strong>
@@ -143,7 +142,8 @@ export async function AgrotradeHome({ model }: { model: HomePresentationModel })
     {primaryOffer && <HomeSections model={{...model, sections: sections.filter(s => s.key === "offer")}}
       afterPrimaryOffer={null} offerIsPageHeading={false}/>}
     {hasCatalog && (categories.length ? <FieldCatalog key={categories.map(c => c.id).join(",")}
-      pages={categories.map(catalogPage)} title={doc.catalogTitle.trim() || "კატეგორიები"}/> :
+      pages={categories.map(c => catalogPage(c, model.childCategories[c.id], model.categoryPhotos[c.id]?.file))} title={doc.catalogTitle.trim() || "კატეგორიები"}/> :
+      model.hasProducts ? <Link href="/search">სრული კატალოგი <Arrow diagonal/></Link> :
       <p>კატალოგი მზადდება. პროდუქტის შესახებ შეგიძლია <Link href="/info/contact">დაგვიკავშირდე</Link>.</p>)}
     <Parts machines={machines} sizes={tireSizes(visible)} href={tire?.facets.includes("tire_size") ? "/catalog/" + toSlug(tire.category) + "/tire" : undefined}/>
     <Suspense><SeasonalShelf model={model}/></Suspense>

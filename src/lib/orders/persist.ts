@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { StoreDatabase } from "@/db";
 import { schema } from "@/db";
 import { purchaseConditions } from "@/content/purchase-documents";
+import { pickupDetails } from "@/lib/delivery/pickup";
 import { storeProfileFromSettings } from "@/lib/settings";
 import { localityLabel } from "@/lib/delivery/tariff";
 import { formatTetri } from "@/lib/money";
@@ -18,11 +19,11 @@ const newToken = () => randomBytes(24).toString("base64url");
 const B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const newShortCode = () => Array.from(randomBytes(8), b => B62[b % 62]).join("");
 
-export async function captureConditions(tx: Transaction, store: StoreConfig, version: string) {
+export async function captureConditions(tx: Transaction, store: StoreConfig, version: string, options: { localPickup: boolean }) {
   if (version !== store.termsVersion) return null;
   const [settings] = await tx.select({ data: schema.storeSettings.data }).from(schema.storeSettings)
     .where(eq(schema.storeSettings.storeId, store.id));
-  return purchaseConditions(storeProfileFromSettings(store, settings?.data));
+  return purchaseConditions(storeProfileFromSettings(store, settings?.data), options);
 }
 
 /** Internal persistence only. Callers must authenticate/validate their own quote
@@ -70,16 +71,22 @@ export async function insertValidatedOrder(tx: Transaction, store: StoreConfig,
     orderId: row.id, productId: l.productId, slug: l.slug, name: l.name, model: l.model, brand: l.brand,
     unitPrice: l.unitPrice, quantity: l.qty, lineTotal: l.lineTotal,
   })));
-  const conditions = frozenConditions === undefined ? await captureConditions(tx, store, input.termsVersion) : frozenConditions;
+  const pickup = withNumber.deliveryMethod === "pickup";
+  const conditions = frozenConditions === undefined
+    ? await captureConditions(tx, store, input.termsVersion, { localPickup: pickup && !quote.tariff })
+    : frozenConditions;
   if (conditions) {
     const body = [
       t("order.title", { n: number }),
       withNumber.createdAt.toLocaleDateString("ka-GE", { timeZone: "Asia/Tbilisi" }),
       ...quote.lines.map(l => `${l.name} · ${l.qty} × ${formatTetri(l.unitPrice)} = ${formatTetri(l.lineTotal)}`),
-      `${t("cart.delivery")}: ${formatTetri(deliveryFee)}`, `${t("cart.total")}: ${formatTetri(total)}`,
+      `${t(pickup ? "msg.email.pickup" : "cart.delivery")}: ${formatTetri(deliveryFee)}`, `${t("cart.total")}: ${formatTetri(total)}`,
       t(`checkout.payment.${input.paymentMethod}`), t(`checkout.delivery.${input.deliveryMethod}`),
-      [withNumber.region, withNumber.city, withNumber.address].filter(Boolean).join(", "), withNumber.pickupPoint && [withNumber.pickupPoint.name,withNumber.pickupPoint.address,withNumber.pickupPoint.hours].join(" · "), input.comment, input.deliveryMethod === "delivery" && tariff && feeMinor !== undefined &&
-        `უფასო მიწოდების ზღვარი ${formatTetri(tariff.thresholdMinor)} · ამ მისამართზე ზღვარს ქვემოთ ${formatTetri(feeMinor)}`, conditions,
+      [withNumber.region, withNumber.city, withNumber.address].filter(Boolean).join(", "),
+      withNumber.pickupPoint && pickupDetails(withNumber.pickupPoint),
+      input.comment,
+      !pickup && tariff && feeMinor !== undefined && `უფასო მიწოდების ზღვარი ${formatTetri(tariff.thresholdMinor)} · ამ მისამართზე ზღვარს ქვემოთ ${formatTetri(feeMinor)}`,
+      conditions,
     ].filter(Boolean).join("\n\n");
     await tx.insert(schema.orderDocuments).values({ orderId: row.id, body });
   }

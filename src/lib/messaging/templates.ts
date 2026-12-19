@@ -3,6 +3,9 @@ import type { Order, OrderItem } from "@/db/schema";
 import type { StoreConfig } from "@/config/store";
 import { formatTetri } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { pickupDetails } from "@/lib/delivery/pickup";
+import { paymentLabel } from "@/lib/orders/settlement";
+import { isSandboxBank } from "@/lib/payments/providers";
 import { t, type MessageKey } from "@/i18n";
 
 export type MessageEvent = "order_created" | "payment_succeeded" | "payment_failed" | "status_changed";
@@ -44,6 +47,15 @@ const STATUS_TEXT: Partial<Record<string, MessageKey>> = {
 
 export function emailBrand(store: StoreConfig) {
   return store.id === "rodo" ? "RODO" : store.name;
+}
+
+function cancellationNote(o: Order) {
+  const instruction = t(o.deliveryMethod === "pickup" ? "msg.email.cancel.pickup" : "msg.email.cancel.delivery");
+  const payment = paymentLabel(o);
+  const refund = payment === "refunded" ? t("msg.email.cancel.refunded")
+    : payment === "partially_refunded" ? t("msg.email.cancel.partial")
+    : payment === "paid" ? t("msg.email.cancel.payment") : "";
+  return [instruction, refund].filter(Boolean).join(" ");
 }
 
 function deliveryLine(o: Order) {
@@ -90,28 +102,41 @@ function textItems(items: OrderItem[], o: Order) {
 export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[], store: StoreConfig,
                               staff: { emails: string[]; telegram: string[] }, purchaseDocument?: string | null): OutgoingMessage[] {
   const out: OutgoingMessage[] = [];
+  const sandbox = isSandboxBank(o.bankProvider);
+  const testLabel = o.paymentMethod === "installment" ? "სატესტო განვადება" : "სატესტო გადახდა";
   const n = o.number!;
-  const vars = { store: store.shortName, n, total: formatTetri(o.total)!, link: shortLink(o),
-                 phone: store.contact.phone ?? "", status: t(`status.${o.status}` as MessageKey) };
+  const vars = { n, total: formatTetri(o.total)! };
   const orderLink = `${baseUrl()}/o/${o.shortCode}`;
+  const pickup = o.deliveryMethod === "pickup";
+  const point = pickup && o.pickupPoint ? pickupDetails(o.pickupPoint) : "";
+  const thanks = t(store.id === "agrotrade" ? "msg.email.thanks.formal" : "msg.email.thanks");
+  // A receipt can arrive after fulfillment. Direct buyers to current status, never ask them to wait again.
+  const next = t(pickup ? "msg.email.next.pickup" : "msg.email.next.delivery");
   const key = (suffix: string, ch: string, to: string) => `${o.id}:${suffix}:${ch}:${to}`;
-  const customerEmail = (suffix: string, subjectKey: MessageKey, leadKey: MessageKey) => {
+  const customerEmail = (suffix: string, subjectKey: MessageKey, lead: string) => {
     if (!o.customerEmail) return;
-    const subject = emailBrand(store) + " · " + t(subjectKey, vars), lead = t(leadKey, vars);
+    const subject = [emailBrand(store), "№" + n, sandbox ? testLabel : t(subjectKey)].join(" · ");
+    if (sandbox) lead = "ეს სატესტო ოპერაციაა. თანხა რეალურად არ ჩამოგჭრიათ. შეკვეთის სტატუსი იხილეთ ბმულზე.";
+    // The accepted terms also promise a copy at formal confirmation.
     const copy = purchaseDocument && (event === "order_created" || event === "payment_succeeded" || (event === "status_changed" && o.status === "confirmed")) ? purchaseDocument : "";
+    const location = point && !copy.includes(point) && ["new", "confirmed", "ready_for_pickup"].includes(o.status) ? point : "";
+    const contact = [store.contact.phone, store.contact.email].filter(Boolean).join(" · ");
     out.push({ channel: "email", audience: "customer", recipient: o.customerEmail, subject,
-      body: `${lead}\n\n${textItems(items, o)}\n\n${t("msg.email.link")}: ${orderLink}${copy ? "\n\n" + copy : ""}`,
-      html: emailShell(store, subject, `<p style="margin:0 0 16px">${esc(lead)}</p>${itemsTable(items, o)}
-        <p style="margin:20px 0 0"><a href="${esc(orderLink)}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
+      body: [subject, lead, location, textItems(items, o), `${t("msg.email.link")} · ${orderLink}`, contact, copy].filter(Boolean).join("\n\n"),
+      html: emailShell(store, subject, `<p style="margin:0 0 16px;white-space:pre-line">${esc(lead)}</p>
+        ${location ? `<p>${esc(location)}</p>` : ""}${itemsTable(items, o)}
+        <p style="margin:20px 0 0"><a href="${esc(orderLink)}" style="background:#2f6b3a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${t("msg.email.link")}</a></p>${copy ? `<div style="margin-top:32px;border-top:1px solid #ddd;padding-top:16px;white-space:pre-wrap">${esc(copy)}</div>` : ""}`),
       dedupe: key(suffix, "email", o.customerEmail) });
   };
   const staffNew = () => {
-    const subject = t("msg.staff.subject", vars);
+    const subject = sandbox ? `${testLabel} · №${n}` : t("msg.staff.subject", vars);
     const admin = `${baseUrl()}/admin/orders/${n}`;
     const who = `${o.customerName}, ${formatPhone(o.customerPhone)}`;
-    const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ") : t("checkout.delivery.pickup");
-    const pay = `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
-    const emailPay = o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
+    const where = o.deliveryMethod === "delivery" ? [o.region, o.city, o.address].filter(Boolean).join(", ")
+      : [t("msg.email.pickup"), point].filter(Boolean).join(" · ");
+    const pay = sandbox ? "სატესტო ოპერაციაა. თანხა არ ჩარიცხულა. საქონელს ნუ გასცემთ და ნუ გაგზავნით."
+      : `${t(`checkout.payment.${o.paymentMethod}` as MessageKey)} — ${t(`pay.${o.paymentStatus}` as MessageKey)}`;
+    const emailPay = !sandbox && o.paymentMethod === "installment" && o.paymentStatus === "paid" ? t("msg.email.installment.staff") : pay;
     const emailSubject = emailBrand(store) + " · " + subject;
     for (const to of staff.emails) {
       out.push({ channel: "email", audience: "staff", recipient: to, subject: emailSubject,
@@ -132,7 +157,7 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
         `💳 ${tgEsc(pay)}`,
         "",
         lines,
-        `${tgEsc(t("cart.delivery"))}: ${tgEsc(fee)}`,
+        `${tgEsc(deliveryLine(o).label)}: ${tgEsc(fee)}`,
         `<b>${tgEsc(t("cart.total"))}: ${formatTetri(o.total)}</b>`,
         ...(o.comment ? ["", `💬 <i>${tgEsc(o.comment)}</i>`] : []),
       ].join("\n");
@@ -142,19 +167,25 @@ export function buildMessages(event: MessageEvent, o: Order, items: OrderItem[],
     }
   };
 
-  if (event === "order_created" && o.status === "new") {           // cash: confirmed right away
-    customerEmail("created", "msg.email.created.subject", "msg.email.created.lead");
+  if (event === "order_created" && o.status === "new" && o.paymentMethod === "cash") {
+    const cash = o.paymentStatus === "unpaid" && o.deliveryFee !== null
+      ? t(pickup ? "msg.email.cash.pickup" : "msg.email.cash.delivery", vars) : "";
+    customerEmail("created", "msg.email.created.subject", [thanks, cash].filter(Boolean).join(" ") + "\n\n" + next);
     staffNew();
   }
-  if (event === "payment_succeeded" && o.paymentStatus==="paid" && o.status!=="cancelled") {
-    if (o.paymentMethod === "installment") customerEmail("paid", "msg.email.installment.subject", "msg.email.installment.lead");
-    else customerEmail("paid", "msg.email.paid.subject", "msg.email.paid.lead");
+  if (event === "payment_succeeded" && o.paymentMethod !== "cash" && o.paymentStatus==="paid" && o.status!=="cancelled") {
+    const installment = o.paymentMethod === "installment";
+    const payment = t(installment ? "msg.email.installment.lead" : "msg.email.paid.lead", vars);
+    customerEmail("paid", installment ? "msg.email.installment.subject" : "msg.email.paid.subject", thanks + " " + payment + "\n\n" + next);
     staffNew();
   }
   if (event === "status_changed" && (o.paymentMethod==="cash" || ["paid","refunded"].includes(o.paymentStatus))) {
-    const k = o.status === "completed" && o.deliveryMethod === "pickup" ? "msg.email.collected" : STATUS_TEXT[o.status];
+    const k = o.status === "completed" && pickup ? "msg.email.collected" : STATUS_TEXT[o.status];
     if (k) {
-      customerEmail(`status_${o.status}`, "msg.email.status.subject", k);
+      const lead = o.status === "cancelled" ? cancellationNote(o) : o.status === "confirmed" ? next
+        : o.status === "ready_for_pickup" ? t("msg.email.ready") : o.status === "shipped" ? t("msg.email.shipped")
+        : t("msg.email.finished");
+      customerEmail(`status_${o.status}`, k, lead);
     }
   }
   return out;
