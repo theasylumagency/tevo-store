@@ -1,18 +1,21 @@
 import { OrderSchedules } from "@/components/cart/OrderSchedules";
 import { DeliveryChangeForm } from "@/components/cart/DeliveryChangeForm";
+import { deliveryCancelled } from "@/lib/delivery/shipment";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
-import { isAdmin } from "@/lib/auth/admin";
+import { currentStaff } from "@/lib/auth/admin";
 import { getOrderAdmin } from "@/lib/orders/service";
+import { onsiteDue, paymentLabel } from "@/lib/orders/settlement";
 import { notificationsForOrder } from "@/lib/messaging/outbox";
 import { TRANSITIONS, type OrderStatus } from "@/lib/orders/status";
 import { installmentSimulationEnabled } from "@/lib/payments/providers";
 import { addNoteAction, changeStatusAction, installmentSimulationAction } from "@/app/actions/admin";
 import { OrderSummary } from "@/components/OrderSummary";
 import { OrderStatusTag, PaymentTag } from "@/components/admin/OrderTags";
+import { OnsiteReceipt } from "@/components/admin/OnsiteReceipt";
 import { AdminIcon } from "@/components/admin/AdminIcon";
 import { formatTetri } from "@/lib/money";
 import { t, type MessageKey } from "@/i18n";
@@ -46,15 +49,23 @@ const dt = new Intl.DateTimeFormat("ka-GE", { dateStyle: "short", timeStyle: "me
 
 async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number]">) {
   await connection();
-  if (!(await isAdmin())) redirect("/admin/login");
+  const staff = await currentStaff();
+  if (staff?.role !== "admin") redirect("/admin/login");
   const { number } = await params;
   const data = await getOrderAdmin(number);
   if (!data) notFound();
   const { order, items, payments, events } = data;
   const sp = await searchParams;
   const notes = await notificationsForOrder(order.id);
-  const next = (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status=>!(order.deliveryTariff || order.shipmentSnapshot) || (!["ready_for_pickup","shipped","completed"].includes(status)
-    && !(status==="cancelled" && (order.paymentStatus==="paid" || (order.status==="pending_payment" && payments.some(p=>["created","opening","pending"].includes(p.status)))))));
+  const due = payments.length === 0 ? onsiteDue(order) : null;
+  const hasReceipt = payments.some(p => p.provider === "onsite" && p.status === "succeeded");
+  const payment = paymentLabel(order);
+  const next = payment === "refunded" ? [] : (TRANSITIONS[order.status as OrderStatus] ?? []).filter(status => {
+    if (!order.deliveryTariff && !order.shipmentSnapshot) return true;
+    if (["ready_for_pickup", "shipped", "completed"].includes(status)) return false;
+    const pending = order.status === "pending_payment" && payments.some(p => ["created", "opening", "pending"].includes(p.status));
+    return status !== "cancelled" || (order.paymentStatus !== "paid" && !pending);
+  });
 
   const delivery = order.deliveryMethod === "delivery";
   const forward = next.filter(s => s !== "cancelled");
@@ -69,14 +80,22 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1>{order.number}</h1>
           <span data-testid="admin-status"><OrderStatusTag status={order.status} /></span>
-          <PaymentTag status={order.paymentStatus} />
+          <PaymentTag status={payment} />
           <span className="text-sm text-ink-2">{dt.format(order.createdAt)} · {formatTetri(order.total)}</span>
         </div>
       </header>
 
       {payments.some(p => p.hubPending) && <p role="status" className="desk-alert">ბანკის პასუხი მიღებულია. ხიდის დასტურს ველოდებით. საქონლის გაცემამდე გადაამოწმეთ ჯავშანი.</p>}
       {sp.stock === "check" && <p role="alert" className="desk-alert">გადაამოწმეთ ჯავშანი ხიდში. მომზადება და გაცემა საწყობის თანამშრომელმა უნდა დაადასტუროს.</p>}
-      <section className="next-step" data-done={next.length === 0 ? "" : undefined} aria-labelledby="next-step-title">
+      {sp.receipt === "rejected" && <p role="alert" className="desk-alert">თანხის მიღება ვერ დადასტურდა. გადაამოწმე შეკვეთის მიმდინარე სტატუსი, თანხა და ქვითრის ნომერი.</p>}
+      {hasReceipt && sp.receipt === "duplicate" && <p role="status">თანხის მიღება უკვე აღრიცხულია. ჩანაწერი არ გაორებულა.</p>}
+      {hasReceipt && sp.receipt === "recorded" && <p role="status">თანხის მიღება დადასტურებულია.</p>}
+      {due !== null ? (
+        staff.id ? <OnsiteReceipt key={order.id + "-" + due} orderId={order.id} number={number} due={due} /> :
+          <p role="status" className="desk-alert">თანხის მიღების დასადასტურებლად შედი ადმინისტრატორის პირადი ანგარიშით.</p>
+      ) : payment === "awaiting_receipt" ? (
+        <p role="status" className="desk-alert">თანხის მიღების დადასტურება ჯერ შეუძლებელია. გადაამოწმე ჩაბარება, შეკვეთის ცვლილებები და საბოლოო ჯამი.</p>
+      ) : <section className="next-step" data-done={next.length === 0 ? "" : undefined} aria-labelledby="next-step-title">
         <header><h2 id="next-step-title">{next.length ? "შემდეგი ნაბიჯი" : t("admin.change_status")}</h2>
           <p>{next.length === 0 ? (order.status === "cancelled" ? "შეკვეთა გაუქმებულია — სტატუსი აღარ იცვლება." : t("admin.no_transitions"))
             : guidance[order.status as OrderStatus]}</p></header>
@@ -99,9 +118,9 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
             <button name="to" value="cancelled" data-testid="to-cancelled" className="btn-danger">{actionLabels.cancelled}</button>
           </form>
         </details>}
-      </section>
+      </section>}
 
-      {order.deliveryTariff && order.khidiSyncedAt && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!}
+      {order.deliveryTariff && order.khidiSyncedAt && !deliveryCancelled(order) && <DeliveryChangeForm id={crypto.randomUUID()} number={order.number!}
         locality={order.deliveryTariff.destination && order.region && order.city ? {region:order.region,city:order.city} : undefined} staff/>}
       <OrderSchedules order={order} items={items} staff bankPending={payments.some(p=>p.hubPending)}/>
       <OrderSummary order={order} items={items} />
@@ -140,7 +159,16 @@ async function Detail({ params, searchParams }: PageProps<"/admin/orders/[number
             </form>
           )}
           <ul className="divide-y divide-line text-sm">
-            {payments.map((p) => (
+            {payments.map((p) => p.provider === "onsite" ? (
+              <li key={p.id} className="space-y-1 py-2">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span>{onsiteLabel(p.raw)}</span>
+                  <strong>{formatTetri(p.amount)}</strong>
+                </div>
+                <p>მიღება დადასტურდა · {dt.format(p.createdAt)}</p>
+                {p.providerRef && <p className="break-all text-ink-2">ქვითარი №{p.providerRef}</p>}
+              </li>
+            ) : (
               <li key={p.id} className="py-2">
                 <div className="flex justify-between gap-2">
                   <span>{walletLabel(p.raw) ?? t(`checkout.payment.${p.method}` as MessageKey)}</span>
@@ -175,6 +203,11 @@ export default function AdminOrderPage(props: PageProps<"/admin/orders/[number]"
   return <Suspense fallback={<AdminLoading/>}><Detail {...props} /></Suspense>;
 }
 
+
+function onsiteLabel(raw: unknown) {
+  const method = (raw as { instrument?: string } | null)?.instrument;
+  return method === "terminal" ? "ბარათი ტერმინალით" : method === "cash" ? "ნაღდი ფული" : "ადგილზე გადახდა";
+}
 
 function walletLabel(raw: unknown) {
   const wallet = (raw as {wallet?:string} | null)?.wallet;

@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getStore } from "@/config/store";
 import { readPublication } from "@/lib/catalog/published";
+import { deliveryInfo } from "@/lib/delivery/local-pickup";
+import { deliveryOptions } from "@/lib/delivery/pickup";
 import { newRequestToken } from "@/lib/requests/service";
 import type { RequestDelivery } from "@/lib/requests/model";
 import { RequestForm } from "@/components/requests/RequestForm";
@@ -22,10 +24,11 @@ async function RequestContent({ searchParams }: PageProps<"/request">) {
     <p className={ui.stateCopy}>მოთხოვნისთვის ხელახლა შეარჩიეთ პროდუქტი.</p>
     <StoreCatalogLink className={ui.primaryAction}>კატალოგი</StoreCatalogLink>
   </section>;
-  const initialDelivery: RequestDelivery = sp.delivery === "delivery" && store.deliveryMethods.includes("delivery") ? "delivery"
-    : sp.delivery === "pickup" && store.deliveryMethods.includes("pickup") ? "pickup" : "undecided";
+  const { methods } = deliveryOptions(store.deliveryMethods, await deliveryInfo());
+  const initialDelivery: RequestDelivery = sp.delivery === "delivery" && methods.includes("delivery") ? "delivery"
+    : sp.delivery === "pickup" && methods.includes("pickup") ? "pickup" : "undecided";
   return <RequestForm key={product?.id ?? "cart"} product={product ? { productId: product.id, name: product.name, slug: product.slug } : null}
-    token={newRequestToken()} methods={store.deliveryMethods} maxQuantity={store.maxQuantityPerLine} initialDelivery={initialDelivery} />;
+    token={newRequestToken()} methods={methods} maxQuantity={store.maxQuantityPerLine} initialDelivery={initialDelivery} />;
 }
 
 export default function RequestPage(props: PageProps<"/request">) {

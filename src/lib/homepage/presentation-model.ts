@@ -2,6 +2,8 @@ import type { StorefrontPresentation } from "@/config/presentation";
 import type { StoreConfig } from "@/config/store";
 import type { badgeView } from "@/lib/badges/public";
 import type { CatalogIndex, getNavigation } from "@/lib/catalog";
+import { menuRoots } from "@/lib/catalog/category-navigation";
+import { categoryIdsInTree } from "@/lib/catalog/category-tree";
 import { mainImage } from "@/lib/catalog/product-media";
 import { availableTasks, tasksForType } from "@/lib/decisions/tasks";
 import { contactPresentation } from "@/lib/contact-presentation";
@@ -29,17 +31,20 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const available = new Set(media);
   const introPhoto = available.has(doc.intro.photo) ? doc.intro.photo :
     available.has(doc.intro.mobilePhoto) ? doc.intro.mobilePhoto : "";
-  const chosenCategories = featuredCategories(doc.categoryIds, nav);
+  const roots = menuRoots(nav);
+  const chosenCategories = doc.categoryIds.length ? featuredCategories(doc.categoryIds, nav) : roots;
   const rodo = sources.presentation === "rodo";
   const categories = rodo && doc.categoryIds.length
-    ? [...chosenCategories, ...nav.filter(c => !doc.categoryIds.includes(c.id))]
-    : chosenCategories.length ? chosenCategories : nav;
-  // A chosen work-process photo wins; otherwise the first in-stock catalog photo keeps the card illustrated.
+    ? [...chosenCategories, ...roots.filter(c => !doc.categoryIds.includes(c.id))]
+    : chosenCategories.length ? chosenCategories : roots;
+  // Retain a dedicated home cover before using the menu photo or an available product image.
   const categoryPhotos: Record<string, { file: string; editorial: boolean }> = {};
   for (const category of categories) {
-    const chosen = doc.rodoCategoryPhotos[category.id];
+    const cover = rodo && doc.rodoCategoryPhotos[category.id];
+    const chosen = cover && available.has(cover) ? cover : category.photo;
     if (chosen && available.has(chosen)) { categoryPhotos[category.id] = { file: chosen, editorial: true }; continue; }
-    const candidates = index.visible.filter(p => p.category === category.id);
+    const ids = categoryIdsInTree(index.catalog.categories, category.id);
+    const candidates = index.visible.filter(p => ids.has(p.category));
     const ranked = [...candidates.filter(p => p.availability.status === "in_stock"), ...candidates.filter(p => p.availability.status !== "in_stock")];
     const file = ranked.map(p => mainImage(p)?.file).find(file => !!file && available.has(file));
     if (file) categoryPhotos[category.id] = { file, editorial: false };
@@ -73,6 +78,8 @@ export function buildHomePresentation(doc: HomeDocument, offerOpen: boolean, sou
   const rodoGroups = selectRodoGroups(doc, index.catalog, sales);
   return {
     doc, offer, picks, seasonal, popular, sections, available, review, introPhoto, categories, categoryPhotos,
+    hasProducts: index.visible.length > 0,
+    childCategories: Object.fromEntries(categories.map(c => [c.id, nav.filter(child => child.parent_id === c.id)])) as Record<string, typeof nav>,
     rodoGroups, rodoClosingGroups: selectRodoClosingGroups(doc, index.catalog, rodoGroups),
     introTarget, hasIntroAction, badges, brands: index.brands, contact, entryBrands, entryTasks,
     primaryOffer, primaryGuide, offerPhoto, adviceHref, selectedServices,

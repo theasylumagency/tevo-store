@@ -24,12 +24,17 @@ export function withdrawalTemplate(store: StoreConfig) {
   ].filter(Boolean).join("\n\n");
 }
 
-export function purchaseConditions(store: StoreConfig): string {
+export function purchaseConditions(store: StoreConfig, { localPickup }: { localPickup: boolean }): string {
   const fill = (value: string) => value.replace(/\{\{([a-zA-Z.]+)\}\}/g, (_, key: string) =>
     legalValue(store, key) || "მონაცემი ჯერ გამოქვეყნებული არ არის");
   const sections = (["terms", "contact", "delivery", "returns", "warranty"] as const).map(slug => {
     const page = LEGAL[slug];
-    return [t(page.title), ...page.blocks.flatMap(b => [b.h, b.p, ...(b.ul ?? [])]).filter((s): s is string => !!s).map(fill)].join("\n");
+    // The order summary carries the chosen Khidi point. Only standalone pickup
+    // uses the generic warehouse line. Leave legal and service addresses intact.
+    const lines = page.blocks.flatMap(b => [b.h, b.p, ...(b.ul ?? [])])
+      .filter((s): s is string => !!s)
+      .filter(s => localPickup || slug !== "contact" || !s.includes("{{contact.pickupAddress}}"));
+    return [t(page.title), ...lines.map(fill)].join("\n");
   });
   return [t("legal.version", { v: store.termsVersion }), ...sections, withdrawalTemplate(store)].join("\n\n");
 }

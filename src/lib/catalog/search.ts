@@ -28,6 +28,7 @@ export interface SearchTaxon {
   href: string;
   count: number;
   aliases?: string[];
+  ancestors?: string[];
 }
 
 export interface CatalogSearchIndex {
@@ -62,7 +63,20 @@ const TYPE_ALIASES: Record<string, string[]> = { MOTOBLOCK: ["კულტივ
 export function createSearchIndex(catalog: Catalog, products: Product[] = catalog.products): CatalogSearchIndex {
   const visible = products.filter((product) => product.visible);
   const brands = new Map(catalog.brands.map((brand) => [brand.id, brand]));
-  const count = (key: "product_type" | "category", id: string) => visible.filter((p) => p[key] === id).length;
+  const parents = new Map(catalog.categories.map(c => [c.id, c.parent_id]));
+  const ancestors = new Map(catalog.categories.map(c => {
+    const path = new Set<string>();
+    let id = c.parent_id;
+    while (id && id !== c.id && !path.has(id)) {
+      path.add(id);
+      id = parents.get(id);
+    }
+    return [c.id, [...path]];
+  }));
+  const counts = new Map<string, number>();
+  for (const p of visible) {
+    for (const id of [p.category, ...(ancestors.get(p.category) ?? [])]) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
   return {
     products: visible.map((p) => {
       const image = p.media.find((m) => m.role === "main") ?? p.media[0];
@@ -79,10 +93,11 @@ export function createSearchIndex(catalog: Catalog, products: Product[] = catalo
     }),
     types: catalog.product_types.map((type) => ({
       id: type.id, label: type.name_plural, aliases: [type.name, type.id.toLowerCase().replace(/_/g, " "), ...(TYPE_ALIASES[type.id] ?? [])],
-      href: `/catalog/${slug(type.category)}/${slug(type.id)}`, count: count("product_type", type.id),
+      href: `/catalog/${slug(type.category)}/${slug(type.id)}`, count: visible.filter(p => p.product_type === type.id).length,
     })).filter((type) => type.count > 0),
     categories: catalog.categories.map((category) => ({
-      id: category.id, label: category.name, href: `/catalog/${slug(category.id)}`, count: count("category", category.id),
+      id: category.id, label: category.name, href: `/catalog/${slug(category.id)}`, count: counts.get(category.id) ?? 0,
+      ...(ancestors.get(category.id)?.length ? { ancestors: ancestors.get(category.id) } : {}),
     })).filter((category) => category.count > 0),
     brands: catalog.brands.map((brand) => ({ id: brand.id, name: brand.name, ...(brand.name_ka ? { nameKa: brand.name_ka } : {}) })),
   };
@@ -170,6 +185,7 @@ function prepare(index: CatalogSearchIndex): PreparedIndex {
     add(brand?.name, 100); add(brand?.nameKa, 100);
     add(type?.label, 110); type?.aliases?.forEach((alias) => add(alias, 110));
     add(category?.label, 40);
+    category?.ancestors?.forEach(id => add(categories.get(id)?.label, 35));
     item.aliases.forEach((alias) => add(alias, 25));
     return { item, terms: [...terms.values()], identifiers: [item.model, ...item.codes].filter((value): value is string => Boolean(value)).map(identifier) };
   });
@@ -266,7 +282,12 @@ function corrections(token: Term, prepared: PreparedIndex): { term: Term; distan
 
 function taxonResults(taxa: SearchTaxon[], matches: SearchMatch[], key: "typeId" | "categoryId", query: Term[]) {
   const counts = new Map<string, number>();
-  matches.forEach(({ item }) => counts.set(item[key], (counts.get(item[key]) ?? 0) + 1));
+  const parents = new Map(taxa.map(t => [t.id, t.ancestors]));
+  for (const { item } of matches) {
+    const id = item[key];
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+    parents.get(id)?.forEach(parent => counts.set(parent, (counts.get(parent) ?? 0) + 1));
+  }
   return taxa.filter((taxon) => counts.has(taxon.id)).map((taxon) => {
     const tokens = words([taxon.label, ...(taxon.aliases ?? [])].join(" ")).map((raw) => ({ ...term(raw), weight: 1, correctable: false }));
     const direct = query.every((token) => tokens.some((candidate) => matchTerm(token, candidate)));

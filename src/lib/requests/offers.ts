@@ -1,4 +1,7 @@
 import { isShowcaseCatalog } from "@/lib/catalog/types";
+import { currentTariff } from "@/lib/delivery/remote";
+import { allowsLocalPickup } from "@/lib/delivery/local-pickup";
+import { publishedPickupPoints } from "@/lib/delivery/pickup";
 import { destinationId, postalCode, resolveTariff } from "@/lib/delivery/destinations";
 import { deliveryCharge, localityLabel } from "@/lib/delivery/tariff";
 import { lockedPublication } from "@/lib/catalog/published";
@@ -54,8 +57,9 @@ export async function issueOffer(id: string, revision: number, input: unknown): 
     const resolved=await resolveTariff(tx,v);
     if ("error" in resolved) return resolved.error==="cart_changed" ? "invalid" : "unavailable";
     const {tariff}=resolved;
-    const pickup=v.deliveryMethod==="pickup" ? tariff?.pickupPoints?.find(p=>p.id===v.pickupId) : undefined;
-    if(deliveryCharge(tariff,subtotal,v.deliveryMethod)!==v.deliveryFee || (v.deliveryMethod==="pickup" && tariff && !pickup)) return "invalid";
+    const pickup = v.deliveryMethod === "pickup" ? publishedPickupPoints(tariff).find(p=>p.id===v.pickupId) : undefined;
+    if (v.deliveryMethod === "pickup" && !pickup && (tariff || v.pickupId || !await allowsLocalPickup(tx))) return "invalid";
+    if (deliveryCharge(tariff,subtotal,v.deliveryMethod)!==v.deliveryFee) return "invalid";
     const total = subtotal + v.deliveryFee;
     if (!Number.isSafeInteger(total) || total > 2_147_483_647) return "invalid";
     const now = new Date();
@@ -135,6 +139,14 @@ export async function decideOffer(input: CustomerOfferInput): Promise<{ result: 
     const publication = await lockedPublication(tx, store.id);
     if (!publication || isShowcaseCatalog(publication) || !offerStockStillValid(offer, publication, store.maxQuantityPerLine)) return { result: "unavailable" as const };
     if (!activeOffer(offer)) return { result: "expired" as const };
+    if (offer.deliveryMethod === "pickup") {
+      // A previously issued offer cannot revive an unpublished pickup point.
+      const tariff = await currentTariff(tx);
+      if (tariff) {
+        const point = publishedPickupPoints(tariff).find(p => p.id === offer.pickupId);
+        if (!point || point.address !== offer.address) return { result:"unavailable" as const };
+      } else if (offer.pickupId || !await allowsLocalPickup(tx)) return { result:"unavailable" as const };
+    }
     const order = await insertValidatedOrder(tx, store, {
       pickupId:offer.pickupId, name: request.customerName, phone: request.customerPhone, paymentMethod: "cash", deliveryMethod: offer.deliveryMethod,
       region: offer.region, city: offer.city, address: offer.address, termsVersion: offer.termsVersion,

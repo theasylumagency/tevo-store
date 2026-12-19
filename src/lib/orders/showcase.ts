@@ -49,7 +49,7 @@ export async function stageAttempt(tx: Tx, id: string, payload: FrozenCheckout) 
   const [catalog] = await tx.select({ key: schema.storeCatalogs.pairedStoreKey }).from(schema.storeCatalogs)
     .where(eq(schema.storeCatalogs.storeId, storeId)).for("share");
   if (catalog?.key !== active.storeKey) throw new ReservationFailure("pending");
-  const conditions = await captureConditions(tx, getStore(), payload.input.termsVersion);
+  const conditions = await captureConditions(tx, getStore(), payload.input.termsVersion, { localPickup: false });
   await tx.insert(attempts).values({ id, storeId, storeKey: active.storeKey, fingerprint: checkoutFingerprint(payload.input),
     state: "pending", confirmBy: new Date(Date.now() + 15 * 60_000), payload: { ...payload, conditions } }).onConflictDoNothing();
   await existingAttempt(tx, id, payload.input);

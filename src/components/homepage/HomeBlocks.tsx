@@ -98,9 +98,9 @@ export function HomeSections({ model, afterPrimaryOffer, offerIsPageHeading = mo
           </span>}
           <span className={css.categoryIcon}><CategoryIcon category={c.id} size={26}/></span>
           <h3>{c.name}</h3>
-          <p className={css.categoryTypes}>{c.types.slice(0, 3).map(type => type.name).join(" · ")}</p>
+          <p className={css.categoryTypes}>{(model.childCategories[c.id]?.length ? model.childCategories[c.id] : c.types).slice(0, 3).map(item => item.name).join(" · ")}</p>
           <span className={css.cardFoot}><span>{c.count} პროდუქტი</span><ChevronIcon size={18}/></span>
-        </Link>)}</div> : <div className={foundation.state}>
+        </Link>)}</div> : model.hasProducts ? <Link href="/search" className={foundation.quietAction}>სრული კატალოგი<ChevronIcon size={18}/></Link> : <div className={foundation.state}>
           <h3 className={foundation.stateTitle}>პროდუქტები ჯერ არ ჩანს</h3>
           <p className={foundation.stateCopy}>გთხოვ, მოგვიანებით სცადო ან დაგვიკავშირდე პროდუქტის შესარჩევად.</p>
           <Link href="/info/contact" className={foundation.secondaryAction}>დაგვიკავშირდი</Link>

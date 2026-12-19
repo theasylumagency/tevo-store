@@ -3,7 +3,8 @@ import { GEORGIA_REGIONS, getStore } from "@/config/store";
 import type { PurchaseRequest } from "@/db/schema";
 import { OfferDetails } from "./OfferDetails";
 import { OfferAmounts } from "./OfferAmounts";
-import { currentTariff } from "@/lib/delivery/remote";
+import { deliveryInfo } from "@/lib/delivery/local-pickup";
+import { deliveryOptions } from "@/lib/delivery/pickup";
 
 const field = "w-full rounded-card border border-line px-3 py-2";
 const panel = "space-y-3 rounded-card border border-line bg-surface p-4";
@@ -17,10 +18,11 @@ const resultText: Record<string, string> = {
 const money = (tetri: number | null | undefined) => tetri == null ? "" : (tetri / 100).toFixed(2);
 export async function AdminOffer({ request, result }: { request: PurchaseRequest; result?: string }) {
   const store = getStore();
-  const tariff=await currentTariff();
+  const policy = await deliveryInfo();
   const latest = request.offers.at(-1);
-  const editable = request.status !== "closed" && !request.convertedOrderId && store.paymentMethods.includes("cash") && store.deliveryMethods.length > 0 && request.offers.length < 30;
   const preferred = latest?.deliveryMethod ?? (request.deliveryMethod === "undecided" ? store.deliveryMethods[0] : request.deliveryMethod);
+  const { methods, selected, points } = deliveryOptions(store.deliveryMethods, policy, preferred === "pickup" ? "pickup" : "delivery");
+  const editable = request.status !== "closed" && !request.convertedOrderId && store.paymentMethods.includes("cash") && methods.length > 0 && request.offers.length < 30;
   return <section className={panel} data-testid="admin-offer">
     <h2 className="text-lg font-semibold">სრული შეთავაზება</h2>
     {result && resultText[result] && <p role="status" className="rounded-card bg-line/30 p-3">{resultText[result]}</p>}
@@ -39,8 +41,8 @@ export async function AdminOffer({ request, result }: { request: PurchaseRequest
       <p className="text-sm text-ink-2">გამოქვეყნებამდე გადაამოწმეთ ზუსტი რაოდენობა და ყველა პირობა. შეცვლა ძველ ვერსიას გააუქმებს. ეს ფასები მხოლოდ ამ მოთხოვნას ეხება და კატალოგს არ ცვლის.</p>
       <OfferAmounts lines={request.lines.map(line => ({ productId: line.productId, name: line.name, qty: line.qty,
         initialPrice: money(latest?.lines.find(p => p.productId === line.productId)?.unitPrice ?? line.unitPrice) }))}
-        tariff={tariff} methods={store.deliveryMethods} preferred={preferred==="pickup"?"pickup":"delivery"} />
-      {!tariff?.zonal && <>
+        tariff={policy.tariff && {...policy.tariff, pickupPoints:points}} methods={methods} preferred={selected} />
+      {!policy.tariff?.zonal && <>
       <label className="block space-y-1"><span>რეგიონი (მიწოდებისთვის აუცილებელია)</span>
         <select className={field} name="region" defaultValue={latest?.region ?? ""}><option value="">აირჩიეთ</option>{GEORGIA_REGIONS.map(r => <option key={r}>{r}</option>)}</select>
       </label>

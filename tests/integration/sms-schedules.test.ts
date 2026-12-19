@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { getDb,schema } from "../../src/db";
 import { saveSmsPreferences } from "../../src/lib/messaging/preferences";
-import { addDays,localDay } from "../../src/lib/messaging/schedule-rules";
+import { addDays,dayLabel,localDay } from "../../src/lib/messaging/schedule-rules";
 import { enqueueOrderSms,prepareOrderSms,markDateIncluded } from "../../src/lib/messaging/order-sms";
 import { invalidateDeliveryDate, isScheduleCurrent, processReminders, readDeliveryDate, saveSchedule,
   schedulesForOrder } from "../../src/lib/messaging/schedules";
@@ -25,9 +25,15 @@ test("delivery dates supersede stale SMS and email, reminders require private cu
   assert.equal((await notices()).length,2);
   assert.equal((await readDeliveryDate(db,order))?.day,tomorrow);
   const first=await notices();
+  assert.match(first.find(n=>n.channel==="email")!.body,/შეთანხმებული თარიღია/);
+  assert.match(first.find(n=>n.channel==="sms")!.body,/მიწოდების დღეა/);
   for(const notice of first)assert.equal(await isScheduleCurrent(notice,order),true);
   await saveSchedule({...dateForm,revision:1,day:due});
   assert.equal((await notices()).length,4);
+  const correction=(await notices()).filter(n=>n.dedupeKey.endsWith(":2"));
+  assert.match(correction.find(n=>n.channel==="email")!.body,/მიწოდების ახალი თარიღია/);
+  assert.match(correction.find(n=>n.channel==="sms")!.body,/მიწოდების ახალი დღეა/);
+  for(const notice of correction)assert.ok(notice.body.includes(dayLabel(due)));
   for(const notice of first)assert.equal(await isScheduleCurrent(notice,order),false);
   const [shipped]=await db.update(schema.orders).set({status:"shipped"}).where(eq(schema.orders.id,order.id)).returning();
   await enqueueOrderSms(db,shipped,"transit",{dedupe:"full"});

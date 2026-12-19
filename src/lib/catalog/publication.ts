@@ -1,3 +1,4 @@
+import { categoryConflict } from "./category-preferences";
 import { z } from "zod";
 import { catalogProductIdPattern, type Catalog, type Product } from "./types";
 import { toTetri } from "../money";
@@ -96,7 +97,11 @@ const product = z.looseObject({
 const catalog = z.looseObject({
   schema_version: text.regex(/^1\./), generated_at: text.refine(v => Number.isFinite(Date.parse(v))), source: z.looseObject({ kind: text }),
   brands: z.array(z.looseObject({ id: text, name: text, name_ka: text.optional() })),
-  categories: z.array(z.looseObject({ id: text, name: text, position: z.number(), product_types: strings })),
+  // Presentation fields (photo and menu visibility) are local to the store.
+  categories: z.array(z.object({
+    id: text.regex(/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/), name: text.min(1),
+    position: z.number(), product_types: strings, parent_id: text.min(1).nullish(),
+  })),
   product_types: z.array(z.looseObject({ id: text, name: text, name_plural: text, category: text, facets: strings })),
   attribute_vocabulary: z.record(text, z.looseObject({ label: text, type: z.enum(["enum","bool","text"]) })),
   spec_vocabulary: z.array(z.looseObject({ key: text, label: text, group: text, unit: optionalText })),
@@ -111,10 +116,17 @@ export function validateImport(input: Catalog): Catalog {
   const data = parsed.data;
   const ids = new Set(data.products.map(p => p.id));
   const slugs = new Set(data.products.map(p => p.slug));
-  const categories = new Set(data.categories.map(c => c.id));
+  const categories = new Map(data.categories.map(c => [c.id, new Set(c.product_types)]));
   const types = new Map(data.product_types.map(t => [t.id, t.category]));
+  if (categories.size !== data.categories.length || types.size !== data.product_types.length ||
+      data.categories.some(c => c.parent_id && !categories.has(c.parent_id)) ||
+      data.product_types.some(t => !categories.has(t.category)) || categoryConflict(data.categories, [])) {
+    throw new CatalogInputError("კატეგორიების სტრუქტურა არასწორია. გადაამოწმე კოდები და მშობელი კატეგორიები.");
+  }
+  // A type retains its original URL. A second location requires explicit feed membership.
   if (ids.size !== data.products.length || slugs.size !== data.products.length ||
-      data.products.some(p => !categories.has(p.category) || types.get(p.product_type) !== p.category)) {
+      data.products.some(p => !types.has(p.product_type) || !categories.has(p.category) ||
+        (types.get(p.product_type) !== p.category && !categories.get(p.category)?.has(p.product_type)))) {
     throw new CatalogInputError("შეამოწმე პროდუქტის კოდი, მისამართი და კატეგორია.");
   }
   return data;

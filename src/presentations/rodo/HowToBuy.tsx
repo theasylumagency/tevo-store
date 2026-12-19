@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { type DeliveryMethod } from "@/config/store";
 import { checkoutRouting } from "@/lib/payments/routing";
+import { deliveryInfo } from "@/lib/delivery/local-pickup";
+import { deliveryOptions } from "@/lib/delivery/pickup";
 import type { ContactPresentation } from "@/lib/contact-presentation";
 import { t } from "@/i18n";
 import css from "./howtobuy.module.css";
@@ -23,10 +25,13 @@ function PaymentPending() {
   return <ul className={css.facts}><li><span>{t("footer.payments.hint")}</span></li></ul>;
 }
 
-function DeliveryFacts({ methods, pickupAddress }: { methods: DeliveryMethod[]; pickupAddress: string | null }) {
+async function DeliveryFacts({ methods: configured, pickupAddress }: { methods: DeliveryMethod[]; pickupAddress: string | null }) {
+  await connection();
+  const info = await deliveryInfo();
+  const { methods } = deliveryOptions(configured, info);
   return <ul className={css.facts} data-how-to-buy-delivery={methods.join(" ")}>
     {methods.includes("delivery") && <li><strong>{t("checkout.delivery.delivery")}</strong><span>{t("checkout.delivery.delivery.hint")}</span></li>}
-    {methods.includes("pickup") && <li><strong>თვითგატანა</strong><span>{pickupAddress ?? t("checkout.delivery.pickup.hint")}</span></li>}
+    {methods.includes("pickup") && <li><strong>თვითგატანა</strong><span>{info.localPickup && pickupAddress ? pickupAddress : t("checkout.delivery.pickup.hint")}</span></li>}
   </ul>;
 }
 
@@ -44,8 +49,8 @@ export function HowToBuy({ contact, delivery, pickupAddress }: {
       facts: <ul className={css.facts}><li><span>მიღების დეტალებს ტელეფონით შეგითანხმებთ.</span></li></ul> },
     { id: "pay", title: "გადაიხადე", text: "აირჩიე გადახდის ის გზა, რომელიც შეკვეთის გაფორმებისას ეკრანზე გამოჩნდება.",
       facts: <Suspense fallback={<PaymentPending/>}><PaymentFacts/></Suspense> },
-    { id: "receive", title: "მიიღე", text: delivery.includes("delivery") ? "მოგიტანთ მისამართზე, ან თავად წაიღებ." : "შეკვეთას თავად წაიღებ.",
-      facts: <DeliveryFacts methods={delivery} pickupAddress={pickupAddress}/> },
+    { id: "receive", title: "მიიღე", text: "შეკვეთის გაფორმებისას ნახავ, როგორ შეგიძლია ნივთის მიღება.",
+      facts: <Suspense fallback={null}><DeliveryFacts methods={delivery} pickupAddress={pickupAddress}/></Suspense> },
   ];
   return <section className={css.section} aria-labelledby="how-to-buy-title" data-testid="how-to-buy">
     <header className={css.head}>

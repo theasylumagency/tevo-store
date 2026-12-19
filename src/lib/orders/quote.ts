@@ -1,5 +1,7 @@
 import "server-only";
 import { currentTariff } from "@/lib/delivery/remote";
+import { allowsLocalPickup } from "@/lib/delivery/local-pickup";
+import { isShowcaseCatalog } from "@/lib/catalog/types";
 import { deliveryCharge, type DeliveryTariff } from "@/lib/delivery/tariff";
 import { indexCatalog, mainImage, type Catalog } from "@/lib/catalog";
 import { getStore } from "@/config/store";
@@ -28,6 +30,7 @@ export interface Quote {
   problems: QuoteProblem[];
   subtotal: number;
   tariff?: DeliveryTariff | null;
+  localPickup?: boolean;
   deliveryFee: number | null;
   total: number;
   catalogVersion: string;
@@ -36,7 +39,9 @@ export interface Quote {
 /** The only place prices for an order are decided: always from the catalog, never from the browser. */
 export async function quoteCart(input: CartInputLine[]): Promise<Quote> {
   const [catalog, tariff] = await Promise.all([readPublication(), currentTariff()]);
-  return quotePublication(input, catalog, tariff);
+  const quote = quotePublication(input, catalog, tariff);
+  if (!tariff && !isShowcaseCatalog(catalog)) quote.localPickup = await allowsLocalPickup();
+  return quote;
 }
 
 export function quotePublication(input: CartInputLine[], catalog: Catalog, tariff: DeliveryTariff | null = null): Quote {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { releaseHomeAction, saveHomeDraftAction, uploadHomePhotoAction } from "@/app/actions/homepage";
 import type { Catalog, Product } from "@/lib/catalog/types";
+import { categoryIdsInTree } from "@/lib/catalog/category-tree";
 import {
   blockNames, blocks, collectionSortNames, localTime, normalizeHome, presets, serviceNames, valikoFilms,
   type Block, type HomeCollection, type HomeDocument, type HomeSchedule, type ServiceItem,
@@ -175,7 +176,10 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
   const products = useMemo(() => catalog.products.filter(p => p.visible), [catalog]);
   const types = useMemo(() => catalog.product_types.filter(t => products.some(p => p.product_type === t.id))
     .map(t => ({ value: t.id, label: t.name_plural })), [catalog, products]);
-  const categories = useMemo(() => catalog.categories.filter(c => products.some(p => p.category === c.id))
+  const categories = useMemo(() => catalog.categories.filter(c => {
+    const ids = categoryIdsInTree(catalog.categories, c.id);
+    return !c.nav_hidden && products.some(p => ids.has(p.category));
+  })
     .map(c => ({ value: c.id, label: c.name })), [catalog, products]);
   const photoSet = useMemo(() => new Set(photos.map(p => p.value)), [photos]);
   const diagnostics = useMemo(() => assessHome(doc, catalog, { now, media: [...photoSet], sales }), [doc, catalog, now, photoSet, sales]);
@@ -433,17 +437,18 @@ export function HomeEditor({ draft, published, revision, updatedAt, catalog, pho
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!doc.categoryIds.length}
             onChange={e => update("categoryIds", e.target.checked ? [] : categories.map(c => c.value))}/>{presentation === "rodo" ? "კატალოგის ძირითადი რიგითობა" : "ყველა კატეგორიის ჩვენება"}</label>
           {!!doc.categoryIds.length && <ol className="space-y-2">{doc.categoryIds.map((id, index) => <li key={id} className="flex flex-wrap items-center gap-2 rounded-card border border-line p-2">
-            <span className="mr-auto text-sm">{categories.find(c => c.value === id)?.label ?? id}</span>
+            <span className="mr-auto text-sm">{categories.find(c => c.value === id)?.label ?? (catalog.categories.find(c => c.id === id)?.name ?? id) + " · არ ჩანს"}</span>
             <button type="button" className={button} disabled={!index} aria-label="კატეგორია ზემოთ" onClick={() => update("categoryIds", move(doc.categoryIds, index, -1))}>↑</button>
             <button type="button" className={button} disabled={index === doc.categoryIds.length - 1} aria-label="კატეგორია ქვემოთ" onClick={() => update("categoryIds", move(doc.categoryIds, index, 1))}>↓</button>
             <button type="button" className={button} disabled={doc.categoryIds.length === 1} onClick={() => update("categoryIds", doc.categoryIds.filter(value => value !== id))}>ამოღება</button>
           </li>)}</ol>}
           {!!doc.categoryIds.length && categories.some(c => !doc.categoryIds.includes(c.value)) && <Choice label="კატეგორიის დამატება" value="" empty="აირჩიე კატეგორია"
             options={categories.filter(c => !doc.categoryIds.includes(c.value))} onChange={id => { if (id) update("categoryIds", [...doc.categoryIds, id]); }}/>}
-          <p className="text-xs text-ink-2">{presentation === "rodo" ? "არჩეული კატეგორიები გამოჩნდება პირველ რიგში. დანარჩენი კატეგორიები მათ შემდეგ დაემატება." : "აქ იცვლება მთავარ გვერდზე გამორჩეული კატეგორიები. კატალოგის სახელები და სტრუქტურა საერთო კატალოგში იმართება."}</p>
+          <p className="text-xs text-ink-2">{presentation === "rodo" ? "არჩეული კატეგორიები გამოჩნდება პირველ რიგში. დანარჩენი კატეგორიები მათ შემდეგ დაემატება." : "აქ ირჩევ, რომელი კატეგორიები გამოჩნდება მთავარ გვერდზე."}</p>
+          <Link href="/admin/categories" target="_blank" rel="noopener" className="text-sm text-accent underline">კატეგორიების სახელები, ფოტოები და მენიუს წყობა ↗</Link>
           {presentation === "rodo" && <div className="space-y-3 border-t border-line pt-3" data-testid="rodo-category-photos">
             <h3 className="text-sm font-semibold">კატეგორიების ფოტოები</h3>
-            <p className="text-xs text-ink-2">სასურველია სამუშაო პროცესის ფოტო. ფოტოს თავზე მუქი გამჭვირვალე ფენა და ტექსტი დაიდება. „ნაგულისხმევი“ ნიშნავს კატეგორიის პირველ ხელმისაწვდომ კატალოგის ფოტოს.</p>
+            <p className="text-xs text-ink-2">სასურველია სამუშაო პროცესის ფოტო. ფოტოს თავზე მუქი გამჭვირვალე ფენა და ტექსტი დაიდება. თუ ფოტოს აქ არ აირჩევ, გამოჩნდება კატეგორიის ფოტო ან ერთ-ერთი პროდუქტის სურათი.</p>
             {categories.map(({ value: id, label }) => <PhotoField key={id} label={label}
               value={doc.rodoCategoryPhotos[id] ?? ""} photos={photos} uploading={uploading} onUpload={uploadPhoto}
               onChange={file => edit(prev => { const next = { ...prev.rodoCategoryPhotos }; if (file) next[id] = file; else delete next[id]; return { ...prev, rodoCategoryPhotos: next }; })}/>)}
