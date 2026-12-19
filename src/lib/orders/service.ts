@@ -1,6 +1,6 @@
 import { hasStaffReservations, isShowcaseCatalog } from "@/lib/catalog/types";
 import { lockedPublication } from "@/lib/catalog/published";
-import { currentTariff } from "@/lib/delivery/remote";
+import { resolveTariff } from "@/lib/delivery/destinations";
 import { allowsLocalPickup } from "@/lib/delivery/local-pickup";
 import { publishedPickupPoints } from "@/lib/delivery/pickup";
 import { siteUrl } from "@/lib/site";
@@ -27,6 +27,8 @@ const { orders, orderItems, orderEvents, payments } = schema;
 export interface CheckoutInput {
   checkoutId?: string;
   pickupId?: string;
+  destinationId?: string;
+  postalCode?: string;
   displayedDeliveryFee?: number;
   displayedTariffRevision?: number;
   bankProvider?: string;
@@ -88,7 +90,9 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const manual = hasStaffReservations(catalog);
     if ((store.id === "agrotrade" || isShowcaseCatalog(catalog)) && !manual) throw new CheckoutError("stock_unconfirmed");
     if (manual && online && !bankCard) throw new CheckoutError("method_unavailable");
-    const quote = quotePublication(input.items, catalog, await currentTariff(tx));
+    const resolved = await resolveTariff(tx,input);
+    if ("error" in resolved) throw new CheckoutError(resolved.error);
+    const quote = quotePublication(input.items, catalog, resolved.tariff);
     if (quote.problems.some(p => p.kind === "stock_unconfirmed")) throw new CheckoutError("stock_unconfirmed", quote.problems);
     if (!quote.lines.length) throw new CheckoutError("empty_cart", quote.problems);
     const pricesChanged = input.displayedPrices && quote.lines.some(l => input.displayedPrices![l.productId] !== l.unitPrice);
@@ -96,6 +100,8 @@ export async function createOrder(input: CheckoutInput & { termsVersion: string 
     const deliveryFee = input.deliveryMethod === "delivery" ? quote.deliveryFee : 0;
     // Unknown delivery is not free; an ordinary order requires complete terms.
     if (deliveryFee === null) throw new CheckoutError("delivery_unconfirmed");
+    if (!Number.isSafeInteger(quote.subtotal + deliveryFee) || quote.subtotal + deliveryFee > 2147483647)
+      throw new CheckoutError("cart_changed");
     if (input.deliveryMethod === "pickup") {
       if (!quote.tariff) {
         if (manual || !await allowsLocalPickup(tx)) throw new CheckoutError("delivery_unconfirmed");
@@ -405,6 +411,18 @@ export async function unsyncedOrders(limit = 50) {
   const items = rows.length
     ? await db.select().from(orderItems).where(inArray(orderItems.orderId, rows.map((r) => r.id))) : [];
   return rows.map((row) => {
+    // Staff offers and local orders may still use the legacy pull path. Keep the full
+    // settlement, postcode, street, contact data and guest links at the storefront.
+    if (row.deliveryTariff?.zonal) {
+      const tariff = row.deliveryTariff;
+      return {
+        id:row.id,number:row.number,status:row.status,paymentMethod:row.paymentMethod,paymentStatus:row.paymentStatus,
+        deliveryMethod:row.deliveryMethod,subtotal:row.subtotal,deliveryFee:row.deliveryFee,total:row.total,
+        currency:row.currency,createdAt:row.createdAt,updatedAt:row.updatedAt,
+        deliveryTariff:{revision:tariff.revision,destinationId:tariff.destination?.id,pickupId:row.pickupPoint?.id},
+        items:items.filter(i=>i.orderId===row.id),
+      };
+    }
     const { accessToken, ...o } = row;
     void accessToken;   // never leaves the store
     return { ...o, items: items.filter((i) => i.orderId === o.id) };

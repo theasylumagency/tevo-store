@@ -14,6 +14,8 @@ import { deliveryOptions } from "@/lib/delivery/pickup";
 import { t, type MessageKey } from "@/i18n";
 import { formatTetri } from "@/lib/money";
 import ui from "@/components/storefront/foundation.module.css";
+import { deliveryCharge } from "@/lib/delivery/tariff";
+import { DestinationPicker, useDestination } from "./DestinationPicker";
 import { readDraft, saveDraft } from "./checkout-draft";
 import { useCart } from "./CartProvider";
 import { CartThumbnail, QuoteFeedback, Totals, useQuote } from "./CartView";
@@ -60,11 +62,18 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
     }
   }
   const [state, action, pending] = useActionState<CheckoutState, FormData>((_previous,data) => submit(data), {});
-  const { quote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
+  const { quote:rawQuote, notes, loading, failed, retry, canCheckout, pricePending, stockPending } = useQuote(state.quote);
   const [preferredDelivery, setDelivery] = useState<DeliveryMethod>(deliveryMethods.find(m => m === v.deliveryMethod) ?? deliveryMethods[0]);
   const [pickupId, setPickupId] = useState(v.pickupId ?? "");
-  const options = deliveryOptions(deliveryMethods, quote, preferredDelivery, pickupId);
+  const options = deliveryOptions(deliveryMethods, rawQuote, preferredDelivery, pickupId);
   const delivery = options.selected;
+  const tariff = rawQuote?.tariff;
+  const zonal = Boolean(tariff?.zonal);
+  const directory = useDestination(zonal && delivery === "delivery" ? tariff?.revision : undefined,cart);
+  const needsDestination = delivery === "delivery" && zonal && !directory.selected;
+  const quote = rawQuote && tariff?.zonal
+    ? {...rawQuote, deliveryFee:deliveryCharge(tariff,rawQuote.subtotal,delivery,directory.selected?.zone)}
+    : rawQuote;
   const initialInstallment = installments.find(i => i.id === v.paymentChoice);
   const [payment, setPayment] = useState<PaymentMethod>((initialInstallment ? "installment" : paymentMethods.find(m => m === v.paymentChoice)) ?? paymentMethods[0]);
   const [installment,setInstallment] = useState(initialInstallment?.id ?? installments[0]?.id ?? "");
@@ -90,7 +99,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
     else if (state.formError) formRef.current?.querySelector<HTMLElement>("#checkout-error")?.focus();
   }, [state]);
 
-  const deliveryPending = delivery === "delivery" && quote?.deliveryFee === null;
+  const deliveryPending = delivery === "delivery" && quote?.deliveryFee === null && !needsDestination;
   useDecisionSignals(cart.ready && cart.items.length > 0 ? [
     "checkout_view",
     ...(deliveryPending ? ["checkout_delivery_unknown" as const] : []),
@@ -111,12 +120,12 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
   const field = styles.field;
   const prior = cart.recovery;
   const reviewing = Boolean(cart.checkoutId && (!prior || prior.state !== "missing"));
-  const blocked = reviewing || walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || options.needsPoint;
+  const blocked = reviewing || walletBusy || pending || Boolean(state.ok) || !canCheckout || !delivery || deliveryPending || options.needsPoint || needsDestination;
   const fieldsDisabled = reviewing || walletBusy || pending || Boolean(state.ok);
   const total = (quote?.subtotal ?? 0) + (delivery === "delivery" ? quote?.deliveryFee ?? 0 : 0);
   const needsLoan = payment === "installment" && installment === "bog";
   function validateWallet() {
-    if (!formRef.current?.reportValidity()) return false;
+    if (blocked || !formRef.current?.reportValidity()) return false;
     walletDraft.current = new FormData(formRef.current);
     return true;
   }
@@ -129,11 +138,12 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
     const result = await submit(data);
     if (!result.ok) {
       setPaymentMessage(t(result.formError ?? "checkout.error.required"));
+      if ("quote" in result && result.quote) retry();
     }
     return result;
   }
   async function chooseLoan() {
-    if (!loanClientId) return;
+    if (blocked || !loanClientId) return;
     try {
       await loadPaymentScript("https://webstatic.bog.ge/bog-sdk/bog-sdk.js?version=2&client_id=" + encodeURIComponent(loanClientId));
       const bank = window as Window & {BOG?:{Calculator:{open:(args:object)=>void}}};
@@ -224,6 +234,10 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
             </label>}
             <fieldset className={styles.addressFields} hidden={delivery !== "delivery"} disabled={delivery !== "delivery" || fieldsDisabled}>
               <legend className="sr-only">მიწოდების მისამართი</legend>
+              {zonal ? <div className={styles.fullWidth}>
+                <DestinationPicker directory={directory} fee={pricePending ? null : quote?.deliveryFee} recheck={retry}
+                  error={err("destinationId") || err("region") || err("city") || err("postalCode") ? "გთხოვთ, ხელახლა აირჩიოთ დასახლება." : undefined}/>
+              </div> : loading ? <p className={styles.loadingNote} role="status">მიწოდების პირობები იტვირთება…</p> : <>
               <label className={styles.label}><span className={styles.labelText}>{t("checkout.region")}</span>
                 <select name="region" value={addressDraft.region} onChange={(event) => setAddressDraft({ ...addressDraft, region: event.target.value })} autoComplete="address-level1" required aria-invalid={Boolean(err("region"))} aria-describedby={err("region") ? "checkout-region-error" : undefined} className={field}>
                   <option value="">აირჩიეთ რეგიონი</option>
@@ -231,7 +245,8 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
                 </select><FieldError id="checkout-region-error" msg={err("region")} /></label>
               <label className={styles.label}><span className={styles.labelText}>{t("checkout.city")}</span>
                 <input name="city" value={addressDraft.city} onChange={(event) => setAddressDraft({ ...addressDraft, city: event.target.value })} maxLength={120} autoComplete="address-level2" required aria-invalid={Boolean(err("city"))} aria-describedby={err("city") ? "checkout-city-error" : undefined} className={field} /><FieldError id="checkout-city-error" msg={err("city")} /></label>
-              <label className={`${styles.label} ${styles.fullWidth}`}><span className={styles.labelText}>{t("checkout.address")}</span>
+              </>}
+              <label className={`${styles.label} ${styles.fullWidth}`}><span className={styles.labelText}>{zonal ? "ქუჩა, ნომერი ან მისამართის სხვა დეტალები" : t("checkout.address")}</span>
                 <input name="address" value={addressDraft.address} onChange={(event) => setAddressDraft({ ...addressDraft, address: event.target.value })} maxLength={300} autoComplete="street-address" required aria-invalid={Boolean(err("address"))} aria-describedby={err("address") ? "checkout-address-error" : undefined} className={field} /><FieldError id="checkout-address-error" msg={err("address")} /></label>
             </fieldset>
             <label className={styles.label}><span className={styles.labelText}>{t("checkout.comment")}</span>
@@ -260,7 +275,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
                     : t(`checkout.payment.${method}.hint` as MessageKey)}</span></span>
               </label>;
             })}
-            {needsLoan && <button type="button" onClick={chooseLoan} className={ui.quietAction}>
+            {needsLoan && <button type="button" disabled={blocked} onClick={chooseLoan} className={ui.quietAction}>
               {loan?.total === total ? `განვადება · ${loan.month} თვე — შეცვლა` : "განვადების პირობების არჩევა"}
             </button>}
             <FieldError id="checkout-payment-error" msg={err("paymentMethod")} />
@@ -290,6 +305,9 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
         {quote && delivery && !pricePending && <Totals quote={quote} delivery={delivery} />}
         {pricePending && <p className={`${ui.notice} ${styles.warning}`}>პროდუქტის ფასი დასაზუსტებელია. შეკვეთის გასაგრძელებლად გადახედეთ კალათას.</p>}
         {stockPending && <p className={`${ui.notice} ${styles.warning}`}>მარაგის დაზუსტებამდე შეკვეთა ვერ გაფორმდება. <Link href="/request" className="underline underline-offset-4">მოთხოვნის გაგზავნა</Link>.</p>}
+        {needsDestination && quote?.deliveryFee !== null && <p className={styles.summaryHint}>
+          შეკვეთის გასაფორმებლად აირჩიეთ დასახლება მიწოდების მისამართში.
+        </p>}
         {deliveryPending && <p className={`${ui.notice} ${styles.warning}`} data-testid="delivery-confirmation-required">მიწოდების ტარიფი დროებით მიუწვდომელია. <button type="button" onClick={retry}>ხელახლა შემოწმება</button></p>}
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm underline">
           <Link href="/info/delivery" target="_blank">{t("legal.delivery")}</Link>
@@ -313,7 +331,7 @@ function CheckoutFields({ paymentMethods, deliveryMethods, regions, testMode, ba
               : "ონლაინ გადახდა სატესტოა. არ შეიყვანოთ რეალური საბანკო ან ბარათის მონაცემები."}
           </p>}
         {paymentMessage && <p role="alert">{paymentMessage}</p>}
-        <WalletButtons key={total} settings={wallets} total={total} name={storeName} disabled={blocked || !quote}
+        <WalletButtons key={total} settings={wallets} total={needsDestination || deliveryPending ? 0 : total} name={storeName} disabled={blocked || !quote}
           validate={validateWallet} pay={payWallet} onBusy={setWalletBusy}
           finish={url => window.location.assign(url)}/>
         <button type="submit" disabled={blocked || !payment} data-testid="place-order"

@@ -42,12 +42,14 @@ export async function AdminOffer({ request, result }: { request: PurchaseRequest
       <OfferAmounts lines={request.lines.map(line => ({ productId: line.productId, name: line.name, qty: line.qty,
         initialPrice: money(latest?.lines.find(p => p.productId === line.productId)?.unitPrice ?? line.unitPrice) }))}
         tariff={policy.tariff && {...policy.tariff, pickupPoints:points}} methods={methods} preferred={selected} />
+      {!policy.tariff?.zonal && <>
       <label className="block space-y-1"><span>რეგიონი (მიწოდებისთვის აუცილებელია)</span>
         <select className={field} name="region" defaultValue={latest?.region ?? ""}><option value="">აირჩიეთ</option>{GEORGIA_REGIONS.map(r => <option key={r}>{r}</option>)}</select>
       </label>
       <label className="block space-y-1"><span>ქალაქი ან სოფელი (მიწოდებისთვის აუცილებელია)</span>
         <input className={field} name="city" maxLength={120} defaultValue={latest?.city ?? request.locality ?? ""} />
       </label>
+      </>}
       <label className="block space-y-1"><span>ზუსტი მისამართი (მიწოდების ან თვითგატანის)</span>
         <input className={field} name="address" minLength={3} maxLength={300} required defaultValue={latest?.address ?? ""} />
       </label>

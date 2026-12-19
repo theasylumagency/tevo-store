@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { GEORGIA_REGIONS, getStore } from "@/config/store";
+import { destinationId, postalCode } from "@/lib/delivery/destinations";
 import { quoteCart, type Quote } from "@/lib/orders/quote";
 import { applyPaymentResult, changeStatus, CheckoutError, createOrder, getOrderForCustomer, getPayment, orderUrl, startPayment }
   from "@/lib/orders/service";
@@ -36,6 +37,8 @@ const formSchema = z.object({
   email: z.union([z.literal(""), z.email().max(200)]).optional(),
   deliveryMethod: z.enum(["pickup", "delivery"]),
   region: z.string().max(80).optional(),
+  destinationId: destinationId.optional(),
+  postalCode: postalCode.optional(),
   city: z.string().trim().max(120).optional(),
   address: z.string().trim().max(300).optional(),
   comment: z.string().trim().max(1000).optional(),
@@ -91,7 +94,9 @@ export async function placeOrderAction(_prev: CheckoutState, form: FormData): Pr
     displayedPrices = z.record(z.string(), z.number().int().nonnegative()).parse(JSON.parse(String(form.get("prices"))));
   } catch { /* Re-quote a form opened before displayed prices were introduced. */ }
   const walletKind = form.get("walletKind");
-  const parsed = formSchema.safeParse({ ...values, bankProvider: form.get("bankProvider") || undefined,
+  const parsed = formSchema.safeParse({ ...values,
+    destinationId: form.get("destinationId") || undefined, postalCode: form.get("postalCode") || undefined,
+    bankProvider: form.get("bankProvider") || undefined,
     walletKind:walletKind || undefined, walletBank:form.get("walletBank") || undefined,
     sheetTotal: form.has("sheetTotal") ? Number(form.get("sheetTotal")) : undefined,
     loan:form.has("loanMonth") ? {month:Number(form.get("loanMonth")), type:form.get("loanType")} : undefined });
